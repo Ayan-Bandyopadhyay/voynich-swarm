@@ -5,6 +5,19 @@ on: pull_request
 permissions:
   contents: read
 jobs:
+  # Every pull request, code or data: what is tracked must work in a fresh checkout. This job is
+  # expected to be green on code PRs too (the advisory job below is not: it wants one experiment).
+  fresh-checkout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: No tracked symlinks or local-only directories
+        run: python3 -m unittest -v tests.test_tracked_tree
+      - name: Pinned inputs fetch into an empty checkout (no cache)
+        run: python3 -m vs fetch
   advisory:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
