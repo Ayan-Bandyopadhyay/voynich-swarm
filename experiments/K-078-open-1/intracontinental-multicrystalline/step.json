@@ -1,12 +1,3202 @@
 {
-  "title": "Test Tiltman position observations in two EVA transcriptions",
+  "title": "Tiltman’s mapped position observations on public folios",
   "program": "L2",
   "on_path": false,
   "hard": false,
-  "statement": "Preregister operational tests for Tiltman’s paragraph-opening D/H forms, line-ending E variant and line-initial G plus stem, using modern EVA k/t/p/f, m and y respectively. Report page and physical-folio results in ZL and Takahashi on public practice evaluation pages. The original plate is degraded and this mapping follows Zandbergen’s EVA rendering; do not conflate the two transcriptions with independent manuscript samples.",
+  "statement": "On public practice evaluation folios, 83 of 104 ZL and 87 of 115 Takahashi recognized paragraph openings begin with k/t/p/f. Among those opening gallows, p/f versus k/t counts are 49/34 and 50/37 respectively. ZL m occurs at 89 of 648 eligible line-final glyph sites versus 52 of 26,217 other eligible glyph sites; IT counts are 92/650 versus 53/26,319. A y-initial word whose headless form was observed noninitially on training pages has line-initial versus internal corrected odds ratios 4.54 in ZL and 4.60 in IT. These are operational tests of three Tiltman observations, not exact transcription of his historical sample. ZL and IT represent the same pages, the original Plate 17 is degraded, and the modern evaluator treats the first paragraph line on each page as an opening even when a paragraph may continue from a previous page.",
   "check": "Run the frozen code, examine results by physical folio and section, and test these exact operational definitions on genuinely unobserved project-held-out pages, with alternative mapping and uncertainty sensitivity.",
   "source": "J. H. Tiltman, The Voynich Manuscript: The Most Mysterious Manuscript in the World (1967), Plate 17 and 1951 report, https://www.info-quest.org/documents/PDF/voynich-manuscript-mysterious.pdf (sha256 2297136842d348b1b921862e0366a25074ad6552286788e3893b38892bf6deae); EVA rendering https://voynich.nu/a2_char.html#literature .",
   "script_sha256": "71809d85785ea33cad2064ce8c2b4f39d9821df4ad6998d7af51aa315f4efb1f",
   "python": "import collections,json,math,random,re\nfrom vs import corpus\nSEED=78051;REPS=2000\nGROUPS={'all':lambda p:True,'herbal_H':lambda p:p.section=='H','biological_B':lambda p:p.section=='B','text_T':lambda p:p.section=='T'}\ndef fid(p):\n m=re.match(r'^f(\\d+)',p.id);return int(m.group(1)) if m else None\ndef good(w):return bool(re.fullmatch('[a-z]+',w))\ndef rows(p,stems):\n out={'m_site':[0,0,0,0],'paragraph_gallows':[0,0,0,0,0,0],'y_stem':[0,0,0,0]};first=True\n for ln in p.lines:\n  if ln.unit!='P' or not ln.words:continue\n  opening=ln.para_start or first;first=ln.para_end\n  for i,w in enumerate(ln.words):\n   if not good(w):continue\n   for j,c in enumerate(w):\n    final=i==len(ln.words)-1 and j==len(w)-1\n    out['m_site'][(0 if final else 2)+(0 if c=='m' else 1)]+=1\n   if i==0:\n    gallows=w[0] in 'ktpf';variant=w[0] in 'pf'\n    if opening:\n     out['paragraph_gallows'][0 if gallows else 1]+=1\n     if gallows:out['paragraph_gallows'][2 if variant else 3]+=1\n    elif gallows:out['paragraph_gallows'][4 if variant else 5]+=1\n   selected=w.startswith('y') and len(w)>1 and w[1:] in stems\n   out['y_stem'][(0 if i==0 else 2)+(0 if selected else 1)]+=1\n return out\ndef ratio(c):\n a,b,c,d=(x+.5 for x in c);return a*d/(b*c)\ndef q(v,p):\n v=sorted(v);i=(len(v)-1)*p;a=math.floor(i);b=math.ceil(i);return v[a]+(v[b]-v[a])*(i-a)\nout={'design':{'seed':SEED,'bootstrap_replicates':REPS,'mapping':'Tiltman E (variant) = EVA m; G = EVA y; D/H with variants = EVA k/f and t/p, following Plate 17 and Zandbergen’s EVA rendering; mapping is uncertain where original plate is degraded','word_filter':'certain lowercase P-line words, preserving uncertain token positions as gaps; only the actual last word can supply the line-final site','m_site':'[m at final glyph of line, non-m there, m at other glyph sites, non-m at other sites]','paragraph_gallows':'[opening token starts ktpf, opening other, opening p/f, opening k/t, nonopening line-initial p/f, nonopening line-initial k/t]','y_stem':'[line-first y+stem whose stem occurred noninitially in training, other line-first words, noninitial y+stem, other noninitial words]','inference':'0.5-corrected OR for m_site and y_stem, folio bootstrap percentile intervals with at least 4 folios. Paragraph opening is a proportion, not an OR. Practice evaluation is public, ZL and IT share physical pages.'},'witnesses':{}}\nfor trans in ('zl','it'):\n train,ev=corpus.split_pages('practice',trans);stems={w for p in train for ln in p.lines if ln.unit=='P' for i,w in enumerate(ln.words) if i>0 and good(w)};out['witnesses'][trans]={}\n for name,pred in GROUPS.items():\n  pages=[p for p in ev if pred(p) and fid(p) is not None];clusters={};perpage=[]\n  for p in pages:\n   data=rows(p,stems);perpage.append({'page':p.id,'cells':data});cluster=clusters.setdefault(fid(p),{k:[0]*len(data[k]) for k in data})\n   for k in data:cluster[k]=[x+y for x,y in zip(cluster[k],data[k])]\n  sums={k:[sum(c[k][i] for c in clusters.values()) for i in range(6 if k=='paragraph_gallows' else 4)] for k in ('m_site','paragraph_gallows','y_stem')};results={'folios':len(clusters),'pages':len(pages),'cells':sums,'per_page':perpage}\n  for metric in ('m_site','y_stem'):\n   cells=sums[metric];result={'odds_ratio_0_5':ratio(cells) if sum(cells) else None,'interval':None}\n   if len(clusters)>=4 and sum(cells):\n    r=random.Random(f'{SEED}/{trans}/{name}/{metric}');cs=list(clusters.values());vals=[]\n    for _ in range(REPS):\n     sample=r.choices(cs,k=len(cs));vals.append(ratio([sum(x[metric][i] for x in sample) for i in range(4)]))\n    result['interval']=[q(vals,.025),q(vals,.975)]\n   results[metric]=result\n  a,b,*_=sums['paragraph_gallows'];results['paragraph_initial_gallows_rate']=a/(a+b) if a+b else None\n  out['witnesses'][trans][name]=results\njson.dump(out,open('/tmp/k078_tiltman_results.json','w'),indent=2)\n",
-  "design_amendment": "Before inspecting the first output, the paragraph-gallows counters were amended to separately retain the p/f and k/t openings; the initial code accidentally counted those subclasses only on non-opening lines."
+  "design_amendment": "Before inspecting the first output, the paragraph-gallows counters were amended to separately retain the p/f and k/t openings; the initial code accidentally counted those subclasses only on non-opening lines.",
+  "design": "The original plate was checked along with Zandbergen’s EVA rendering: Tiltman’s E variant is operationalized as m, G as y, and D/H with their variants as k/f and t/p. Mapped G-prefix forms count only if the headless exact word is seen on a noninitial training line; the definition is conservative and training-dependent. m is measured at actual last-glyph line sites versus all other glyph sites in certain lowercase paragraph words. A page begins with opening=True and P-line paragraph markers update it; uncertain tokens are not shifted to the line edge. Folio-cluster bootstrap intervals are descriptive and omitted for strata with fewer than four physical folios. These public practice pages have been examined in prior research and are not the scorer’s hidden evaluation.",
+  "reproduction": "Save python to /tmp/k078_tiltman.py and run PYTHONPATH=. python3 /tmp/k078_tiltman.py from a checkout with pinned ZL and Takahashi files. Outputs include page-level cells. The prior design amendment adds the separate opening p/f versus k/t counts before results were inspected.",
+  "results": {
+    "design": {
+      "seed": 78051,
+      "bootstrap_replicates": 2000,
+      "mapping": "Tiltman E (variant) = EVA m; G = EVA y; D/H with variants = EVA k/f and t/p, following Plate 17 and Zandbergen’s EVA rendering; mapping is uncertain where original plate is degraded",
+      "word_filter": "certain lowercase P-line words, preserving uncertain token positions as gaps; only the actual last word can supply the line-final site",
+      "m_site": "[m at final glyph of line, non-m there, m at other glyph sites, non-m at other sites]",
+      "paragraph_gallows": "[opening token starts ktpf, opening other, opening p/f, opening k/t, nonopening line-initial p/f, nonopening line-initial k/t]",
+      "y_stem": "[line-first y+stem whose stem occurred noninitially in training, other line-first words, noninitial y+stem, other noninitial words]",
+      "inference": "0.5-corrected OR for m_site and y_stem, folio bootstrap percentile intervals with at least 4 folios. Paragraph opening is a proportion, not an OR. Practice evaluation is public, ZL and IT share physical pages."
+    },
+    "witnesses": {
+      "zl": {
+        "all": {
+          "folios": 30,
+          "pages": 34,
+          "cells": {
+            "m_site": [
+              89,
+              559,
+              52,
+              26165
+            ],
+            "paragraph_gallows": [
+              83,
+              21,
+              49,
+              34,
+              9,
+              45
+            ],
+            "y_stem": [
+              65,
+              581,
+              116,
+              4699
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f1v",
+              "cells": {
+                "m_site": [
+                  1,
+                  9,
+                  1,
+                  381
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  9,
+                  2,
+                  80
+                ]
+              }
+            },
+            {
+              "page": "f2v",
+              "cells": {
+                "m_site": [
+                  0,
+                  8,
+                  1,
+                  278
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  0,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f6r",
+              "cells": {
+                "m_site": [
+                  4,
+                  10,
+                  4,
+                  375
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  6,
+                  66
+                ]
+              }
+            },
+            {
+              "page": "f7v",
+              "cells": {
+                "m_site": [
+                  0,
+                  9,
+                  0,
+                  355
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  9,
+                  0,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f11r",
+              "cells": {
+                "m_site": [
+                  0,
+                  7,
+                  0,
+                  241
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  7,
+                  2,
+                  49
+                ]
+              }
+            },
+            {
+              "page": "f11v",
+              "cells": {
+                "m_site": [
+                  0,
+                  6,
+                  1,
+                  200
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  5,
+                  1,
+                  41
+                ]
+              }
+            },
+            {
+              "page": "f13v",
+              "cells": {
+                "m_site": [
+                  0,
+                  10,
+                  0,
+                  281
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  2,
+                  57
+                ]
+              }
+            },
+            {
+              "page": "f14r",
+              "cells": {
+                "m_site": [
+                  0,
+                  13,
+                  0,
+                  331
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  11,
+                  3,
+                  59
+                ]
+              }
+            },
+            {
+              "page": "f29v",
+              "cells": {
+                "m_site": [
+                  0,
+                  12,
+                  0,
+                  415
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  11,
+                  3,
+                  79
+                ]
+              }
+            },
+            {
+              "page": "f30v",
+              "cells": {
+                "m_site": [
+                  0,
+                  11,
+                  0,
+                  320
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  1,
+                  51
+                ]
+              }
+            },
+            {
+              "page": "f35v",
+              "cells": {
+                "m_site": [
+                  0,
+                  21,
+                  0,
+                  402
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  18,
+                  1,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f41r",
+              "cells": {
+                "m_site": [
+                  1,
+                  10,
+                  0,
+                  527
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  9,
+                  77
+                ]
+              }
+            },
+            {
+              "page": "f42r",
+              "cells": {
+                "m_site": [
+                  2,
+                  21,
+                  1,
+                  647
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  2,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  21,
+                  0,
+                  116
+                ]
+              }
+            },
+            {
+              "page": "f45r",
+              "cells": {
+                "m_site": [
+                  3,
+                  8,
+                  0,
+                  383
+                ],
+                "paragraph_gallows": [
+                  3,
+                  0,
+                  1,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  8,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f50v",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  493
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  5,
+                  84
+                ]
+              }
+            },
+            {
+              "page": "f52r",
+              "cells": {
+                "m_site": [
+                  2,
+                  6,
+                  8,
+                  308
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  8,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f53v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  4,
+                  377
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  4,
+                  9,
+                  3,
+                  57
+                ]
+              }
+            },
+            {
+              "page": "f54v",
+              "cells": {
+                "m_site": [
+                  5,
+                  11,
+                  6,
+                  402
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  2,
+                  14,
+                  7,
+                  70
+                ]
+              }
+            },
+            {
+              "page": "f58v",
+              "cells": {
+                "m_site": [
+                  10,
+                  29,
+                  7,
+                  1746
+                ],
+                "paragraph_gallows": [
+                  4,
+                  0,
+                  2,
+                  2,
+                  2,
+                  7
+                ],
+                "y_stem": [
+                  5,
+                  34,
+                  13,
+                  321
+                ]
+              }
+            },
+            {
+              "page": "f66v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  1,
+                  576
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  12,
+                  3,
+                  98
+                ]
+              }
+            },
+            {
+              "page": "f67r2",
+              "cells": {
+                "m_site": [
+                  2,
+                  33,
+                  2,
+                  548
+                ],
+                "paragraph_gallows": [
+                  1,
+                  12,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  6,
+                  29,
+                  7,
+                  84
+                ]
+              }
+            },
+            {
+              "page": "f70r1",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f70r2",
+              "cells": {
+                "m_site": [
+                  4,
+                  10,
+                  2,
+                  418
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  2,
+                  12,
+                  1,
+                  86
+                ]
+              }
+            },
+            {
+              "page": "f72r1",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f72v2",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f76r",
+              "cells": {
+                "m_site": [
+                  2,
+                  45,
+                  0,
+                  2662
+                ],
+                "paragraph_gallows": [
+                  3,
+                  1,
+                  3,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  46,
+                  5,
+                  508
+                ]
+              }
+            },
+            {
+              "page": "f78r",
+              "cells": {
+                "m_site": [
+                  2,
+                  37,
+                  0,
+                  1337
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  4,
+                  36,
+                  3,
+                  244
+                ]
+              }
+            },
+            {
+              "page": "f78v",
+              "cells": {
+                "m_site": [
+                  2,
+                  30,
+                  0,
+                  1313
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  30,
+                  4,
+                  258
+                ]
+              }
+            },
+            {
+              "page": "f82v",
+              "cells": {
+                "m_site": [
+                  3,
+                  30,
+                  0,
+                  1538
+                ],
+                "paragraph_gallows": [
+                  5,
+                  1,
+                  1,
+                  4,
+                  2,
+                  1
+                ],
+                "y_stem": [
+                  3,
+                  31,
+                  0,
+                  271
+                ]
+              }
+            },
+            {
+              "page": "f88r",
+              "cells": {
+                "m_site": [
+                  4,
+                  12,
+                  7,
+                  616
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  4,
+                  12,
+                  1,
+                  117
+                ]
+              }
+            },
+            {
+              "page": "f102v1",
+              "cells": {
+                "m_site": [
+                  3,
+                  11,
+                  0,
+                  589
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  2,
+                  0,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  2,
+                  12,
+                  3,
+                  100
+                ]
+              }
+            },
+            {
+              "page": "f107r",
+              "cells": {
+                "m_site": [
+                  12,
+                  39,
+                  1,
+                  2473
+                ],
+                "paragraph_gallows": [
+                  14,
+                  0,
+                  11,
+                  3,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  7,
+                  44,
+                  12,
+                  424
+                ]
+              }
+            },
+            {
+              "page": "f111v",
+              "cells": {
+                "m_site": [
+                  13,
+                  37,
+                  3,
+                  2814
+                ],
+                "paragraph_gallows": [
+                  8,
+                  0,
+                  7,
+                  1,
+                  0,
+                  3
+                ],
+                "y_stem": [
+                  3,
+                  48,
+                  3,
+                  511
+                ]
+              }
+            },
+            {
+              "page": "f113r",
+              "cells": {
+                "m_site": [
+                  8,
+                  43,
+                  3,
+                  2819
+                ],
+                "paragraph_gallows": [
+                  15,
+                  0,
+                  9,
+                  6,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  6,
+                  44,
+                  0,
+                  478
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 79.72466062385634,
+            "interval": [
+              43.40645618906377,
+              145.05092561794575
+            ]
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 4.543780145324915,
+            "interval": [
+              2.9674796457952044,
+              6.86028485389272
+            ]
+          },
+          "paragraph_initial_gallows_rate": 0.7980769230769231
+        },
+        "herbal_H": {
+          "folios": 18,
+          "pages": 19,
+          "cells": {
+            "m_site": [
+              24,
+              203,
+              27,
+              7292
+            ],
+            "paragraph_gallows": [
+              28,
+              4,
+              13,
+              15,
+              4,
+              18
+            ],
+            "y_stem": [
+              21,
+              203,
+              64,
+              1297
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f1v",
+              "cells": {
+                "m_site": [
+                  1,
+                  9,
+                  1,
+                  381
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  9,
+                  2,
+                  80
+                ]
+              }
+            },
+            {
+              "page": "f2v",
+              "cells": {
+                "m_site": [
+                  0,
+                  8,
+                  1,
+                  278
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  0,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f6r",
+              "cells": {
+                "m_site": [
+                  4,
+                  10,
+                  4,
+                  375
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  6,
+                  66
+                ]
+              }
+            },
+            {
+              "page": "f7v",
+              "cells": {
+                "m_site": [
+                  0,
+                  9,
+                  0,
+                  355
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  9,
+                  0,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f11r",
+              "cells": {
+                "m_site": [
+                  0,
+                  7,
+                  0,
+                  241
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  7,
+                  2,
+                  49
+                ]
+              }
+            },
+            {
+              "page": "f11v",
+              "cells": {
+                "m_site": [
+                  0,
+                  6,
+                  1,
+                  200
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  5,
+                  1,
+                  41
+                ]
+              }
+            },
+            {
+              "page": "f13v",
+              "cells": {
+                "m_site": [
+                  0,
+                  10,
+                  0,
+                  281
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  2,
+                  57
+                ]
+              }
+            },
+            {
+              "page": "f14r",
+              "cells": {
+                "m_site": [
+                  0,
+                  13,
+                  0,
+                  331
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  11,
+                  3,
+                  59
+                ]
+              }
+            },
+            {
+              "page": "f29v",
+              "cells": {
+                "m_site": [
+                  0,
+                  12,
+                  0,
+                  415
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  11,
+                  3,
+                  79
+                ]
+              }
+            },
+            {
+              "page": "f30v",
+              "cells": {
+                "m_site": [
+                  0,
+                  11,
+                  0,
+                  320
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  1,
+                  51
+                ]
+              }
+            },
+            {
+              "page": "f35v",
+              "cells": {
+                "m_site": [
+                  0,
+                  21,
+                  0,
+                  402
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  18,
+                  1,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f41r",
+              "cells": {
+                "m_site": [
+                  1,
+                  10,
+                  0,
+                  527
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  9,
+                  77
+                ]
+              }
+            },
+            {
+              "page": "f42r",
+              "cells": {
+                "m_site": [
+                  2,
+                  21,
+                  1,
+                  647
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  2,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  21,
+                  0,
+                  116
+                ]
+              }
+            },
+            {
+              "page": "f45r",
+              "cells": {
+                "m_site": [
+                  3,
+                  8,
+                  0,
+                  383
+                ],
+                "paragraph_gallows": [
+                  3,
+                  0,
+                  1,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  8,
+                  69
+                ]
+              }
+            },
+            {
+              "page": "f50v",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  493
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  5,
+                  84
+                ]
+              }
+            },
+            {
+              "page": "f52r",
+              "cells": {
+                "m_site": [
+                  2,
+                  6,
+                  8,
+                  308
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  8,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f53v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  4,
+                  377
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  4,
+                  9,
+                  3,
+                  57
+                ]
+              }
+            },
+            {
+              "page": "f54v",
+              "cells": {
+                "m_site": [
+                  5,
+                  11,
+                  6,
+                  402
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  2,
+                  14,
+                  7,
+                  70
+                ]
+              }
+            },
+            {
+              "page": "f66v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  1,
+                  576
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  12,
+                  3,
+                  98
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 31.926066562430197,
+            "interval": [
+              18.52832609618117,
+              65.57947566485026
+            ]
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 2.1253071253071254,
+            "interval": [
+              1.181034569697294,
+              3.5119250342230974
+            ]
+          },
+          "paragraph_initial_gallows_rate": 0.875
+        },
+        "biological_B": {
+          "folios": 2,
+          "pages": 3,
+          "cells": {
+            "m_site": [
+              7,
+              97,
+              0,
+              4188
+            ],
+            "paragraph_gallows": [
+              6,
+              2,
+              1,
+              5,
+              2,
+              2
+            ],
+            "y_stem": [
+              8,
+              97,
+              7,
+              773
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f78r",
+              "cells": {
+                "m_site": [
+                  2,
+                  37,
+                  0,
+                  1337
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  4,
+                  36,
+                  3,
+                  244
+                ]
+              }
+            },
+            {
+              "page": "f78v",
+              "cells": {
+                "m_site": [
+                  2,
+                  30,
+                  0,
+                  1313
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  30,
+                  4,
+                  258
+                ]
+              }
+            },
+            {
+              "page": "f82v",
+              "cells": {
+                "m_site": [
+                  3,
+                  30,
+                  0,
+                  1538
+                ],
+                "paragraph_gallows": [
+                  5,
+                  1,
+                  1,
+                  4,
+                  2,
+                  1
+                ],
+                "y_stem": [
+                  3,
+                  31,
+                  0,
+                  271
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 644.3846153846154,
+            "interval": null
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 8.991111111111111,
+            "interval": null
+          },
+          "paragraph_initial_gallows_rate": 0.75
+        },
+        "text_T": {
+          "folios": 1,
+          "pages": 1,
+          "cells": {
+            "m_site": [
+              2,
+              45,
+              0,
+              2662
+            ],
+            "paragraph_gallows": [
+              3,
+              1,
+              3,
+              0,
+              1,
+              0
+            ],
+            "y_stem": [
+              1,
+              46,
+              5,
+              508
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f76r",
+              "cells": {
+                "m_site": [
+                  2,
+                  45,
+                  0,
+                  2662
+                ],
+                "paragraph_gallows": [
+                  3,
+                  1,
+                  3,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  46,
+                  5,
+                  508
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 292.5824175824176,
+            "interval": null
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 2.9824046920821115,
+            "interval": null
+          },
+          "paragraph_initial_gallows_rate": 0.75
+        }
+      },
+      "it": {
+        "all": {
+          "folios": 30,
+          "pages": 34,
+          "cells": {
+            "m_site": [
+              92,
+              558,
+              53,
+              26266
+            ],
+            "paragraph_gallows": [
+              87,
+              28,
+              50,
+              37,
+              9,
+              43
+            ],
+            "y_stem": [
+              73,
+              578,
+              127,
+              4616
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f1v",
+              "cells": {
+                "m_site": [
+                  1,
+                  9,
+                  1,
+                  381
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  2,
+                  78
+                ]
+              }
+            },
+            {
+              "page": "f2v",
+              "cells": {
+                "m_site": [
+                  0,
+                  8,
+                  0,
+                  280
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  0,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f6r",
+              "cells": {
+                "m_site": [
+                  3,
+                  11,
+                  4,
+                  376
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  4,
+                  67
+                ]
+              }
+            },
+            {
+              "page": "f7v",
+              "cells": {
+                "m_site": [
+                  0,
+                  9,
+                  0,
+                  355
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  9,
+                  0,
+                  64
+                ]
+              }
+            },
+            {
+              "page": "f11r",
+              "cells": {
+                "m_site": [
+                  0,
+                  7,
+                  0,
+                  247
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  7,
+                  2,
+                  48
+                ]
+              }
+            },
+            {
+              "page": "f11v",
+              "cells": {
+                "m_site": [
+                  0,
+                  6,
+                  1,
+                  201
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  5,
+                  1,
+                  40
+                ]
+              }
+            },
+            {
+              "page": "f13v",
+              "cells": {
+                "m_site": [
+                  0,
+                  10,
+                  0,
+                  282
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  3,
+                  54
+                ]
+              }
+            },
+            {
+              "page": "f14r",
+              "cells": {
+                "m_site": [
+                  0,
+                  13,
+                  0,
+                  336
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  11,
+                  4,
+                  60
+                ]
+              }
+            },
+            {
+              "page": "f29v",
+              "cells": {
+                "m_site": [
+                  0,
+                  12,
+                  0,
+                  416
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  11,
+                  3,
+                  80
+                ]
+              }
+            },
+            {
+              "page": "f30v",
+              "cells": {
+                "m_site": [
+                  0,
+                  11,
+                  0,
+                  330
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  11,
+                  1,
+                  51
+                ]
+              }
+            },
+            {
+              "page": "f35v",
+              "cells": {
+                "m_site": [
+                  0,
+                  21,
+                  0,
+                  403
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  18,
+                  2,
+                  64
+                ]
+              }
+            },
+            {
+              "page": "f41r",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  524
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  13,
+                  73
+                ]
+              }
+            },
+            {
+              "page": "f42r",
+              "cells": {
+                "m_site": [
+                  2,
+                  21,
+                  1,
+                  658
+                ],
+                "paragraph_gallows": [
+                  2,
+                  4,
+                  2,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  22,
+                  0,
+                  117
+                ]
+              }
+            },
+            {
+              "page": "f45r",
+              "cells": {
+                "m_site": [
+                  4,
+                  7,
+                  0,
+                  391
+                ],
+                "paragraph_gallows": [
+                  3,
+                  0,
+                  1,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  11,
+                  8,
+                  67
+                ]
+              }
+            },
+            {
+              "page": "f50v",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  492
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  5,
+                  82
+                ]
+              }
+            },
+            {
+              "page": "f52r",
+              "cells": {
+                "m_site": [
+                  2,
+                  6,
+                  9,
+                  307
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  8,
+                  52
+                ]
+              }
+            },
+            {
+              "page": "f53v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  4,
+                  377
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  5,
+                  8,
+                  2,
+                  60
+                ]
+              }
+            },
+            {
+              "page": "f54v",
+              "cells": {
+                "m_site": [
+                  5,
+                  11,
+                  6,
+                  404
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  3,
+                  13,
+                  6,
+                  68
+                ]
+              }
+            },
+            {
+              "page": "f58v",
+              "cells": {
+                "m_site": [
+                  10,
+                  29,
+                  6,
+                  1763
+                ],
+                "paragraph_gallows": [
+                  4,
+                  2,
+                  2,
+                  2,
+                  2,
+                  7
+                ],
+                "y_stem": [
+                  5,
+                  34,
+                  14,
+                  312
+                ]
+              }
+            },
+            {
+              "page": "f66v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  1,
+                  574
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  12,
+                  2,
+                  98
+                ]
+              }
+            },
+            {
+              "page": "f67r2",
+              "cells": {
+                "m_site": [
+                  2,
+                  32,
+                  2,
+                  543
+                ],
+                "paragraph_gallows": [
+                  1,
+                  12,
+                  0,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  6,
+                  28,
+                  8,
+                  77
+                ]
+              }
+            },
+            {
+              "page": "f70r1",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f70r2",
+              "cells": {
+                "m_site": [
+                  5,
+                  9,
+                  3,
+                  411
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  1,
+                  85
+                ]
+              }
+            },
+            {
+              "page": "f72r1",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f72v2",
+              "cells": {
+                "m_site": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "paragraph_gallows": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            },
+            {
+              "page": "f76r",
+              "cells": {
+                "m_site": [
+                  2,
+                  44,
+                  0,
+                  2664
+                ],
+                "paragraph_gallows": [
+                  3,
+                  1,
+                  3,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  45,
+                  7,
+                  492
+                ]
+              }
+            },
+            {
+              "page": "f78r",
+              "cells": {
+                "m_site": [
+                  3,
+                  38,
+                  0,
+                  1348
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  4,
+                  37,
+                  4,
+                  242
+                ]
+              }
+            },
+            {
+              "page": "f78v",
+              "cells": {
+                "m_site": [
+                  2,
+                  30,
+                  0,
+                  1326
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  31,
+                  5,
+                  255
+                ]
+              }
+            },
+            {
+              "page": "f82v",
+              "cells": {
+                "m_site": [
+                  3,
+                  31,
+                  0,
+                  1539
+                ],
+                "paragraph_gallows": [
+                  5,
+                  1,
+                  1,
+                  4,
+                  2,
+                  1
+                ],
+                "y_stem": [
+                  3,
+                  31,
+                  0,
+                  264
+                ]
+              }
+            },
+            {
+              "page": "f88r",
+              "cells": {
+                "m_site": [
+                  4,
+                  12,
+                  8,
+                  614
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  4,
+                  12,
+                  1,
+                  117
+                ]
+              }
+            },
+            {
+              "page": "f102v1",
+              "cells": {
+                "m_site": [
+                  3,
+                  11,
+                  0,
+                  593
+                ],
+                "paragraph_gallows": [
+                  3,
+                  0,
+                  2,
+                  1,
+                  0,
+                  3
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  3,
+                  100
+                ]
+              }
+            },
+            {
+              "page": "f107r",
+              "cells": {
+                "m_site": [
+                  12,
+                  39,
+                  1,
+                  2473
+                ],
+                "paragraph_gallows": [
+                  15,
+                  0,
+                  10,
+                  5,
+                  0,
+                  3
+                ],
+                "y_stem": [
+                  8,
+                  43,
+                  15,
+                  422
+                ]
+              }
+            },
+            {
+              "page": "f111v",
+              "cells": {
+                "m_site": [
+                  14,
+                  37,
+                  3,
+                  2823
+                ],
+                "paragraph_gallows": [
+                  7,
+                  0,
+                  6,
+                  1,
+                  1,
+                  3
+                ],
+                "y_stem": [
+                  5,
+                  46,
+                  1,
+                  509
+                ]
+              }
+            },
+            {
+              "page": "f113r",
+              "cells": {
+                "m_site": [
+                  7,
+                  44,
+                  3,
+                  2835
+                ],
+                "paragraph_gallows": [
+                  16,
+                  0,
+                  10,
+                  6,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  7,
+                  44,
+                  2,
+                  465
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 81.31430985868356,
+            "interval": [
+              43.38960472129019,
+              148.51912300990608
+            ]
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 4.600305048553562,
+            "interval": [
+              3.0012849605827814,
+              7.082683959817399
+            ]
+          },
+          "paragraph_initial_gallows_rate": 0.7565217391304347
+        },
+        "herbal_H": {
+          "folios": 18,
+          "pages": 19,
+          "cells": {
+            "m_site": [
+              25,
+              202,
+              27,
+              7334
+            ],
+            "paragraph_gallows": [
+              28,
+              9,
+              13,
+              15,
+              3,
+              18
+            ],
+            "y_stem": [
+              22,
+              205,
+              66,
+              1276
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f1v",
+              "cells": {
+                "m_site": [
+                  1,
+                  9,
+                  1,
+                  381
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  2,
+                  78
+                ]
+              }
+            },
+            {
+              "page": "f2v",
+              "cells": {
+                "m_site": [
+                  0,
+                  8,
+                  0,
+                  280
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  0,
+                  53
+                ]
+              }
+            },
+            {
+              "page": "f6r",
+              "cells": {
+                "m_site": [
+                  3,
+                  11,
+                  4,
+                  376
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  11,
+                  4,
+                  67
+                ]
+              }
+            },
+            {
+              "page": "f7v",
+              "cells": {
+                "m_site": [
+                  0,
+                  9,
+                  0,
+                  355
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  9,
+                  0,
+                  64
+                ]
+              }
+            },
+            {
+              "page": "f11r",
+              "cells": {
+                "m_site": [
+                  0,
+                  7,
+                  0,
+                  247
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  7,
+                  2,
+                  48
+                ]
+              }
+            },
+            {
+              "page": "f11v",
+              "cells": {
+                "m_site": [
+                  0,
+                  6,
+                  1,
+                  201
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  5,
+                  1,
+                  40
+                ]
+              }
+            },
+            {
+              "page": "f13v",
+              "cells": {
+                "m_site": [
+                  0,
+                  10,
+                  0,
+                  282
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  10,
+                  3,
+                  54
+                ]
+              }
+            },
+            {
+              "page": "f14r",
+              "cells": {
+                "m_site": [
+                  0,
+                  13,
+                  0,
+                  336
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  11,
+                  4,
+                  60
+                ]
+              }
+            },
+            {
+              "page": "f29v",
+              "cells": {
+                "m_site": [
+                  0,
+                  12,
+                  0,
+                  416
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  0,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  11,
+                  3,
+                  80
+                ]
+              }
+            },
+            {
+              "page": "f30v",
+              "cells": {
+                "m_site": [
+                  0,
+                  11,
+                  0,
+                  330
+                ],
+                "paragraph_gallows": [
+                  0,
+                  1,
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  11,
+                  1,
+                  51
+                ]
+              }
+            },
+            {
+              "page": "f35v",
+              "cells": {
+                "m_site": [
+                  0,
+                  21,
+                  0,
+                  403
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  3,
+                  18,
+                  2,
+                  64
+                ]
+              }
+            },
+            {
+              "page": "f41r",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  524
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  13,
+                  73
+                ]
+              }
+            },
+            {
+              "page": "f42r",
+              "cells": {
+                "m_site": [
+                  2,
+                  21,
+                  1,
+                  658
+                ],
+                "paragraph_gallows": [
+                  2,
+                  4,
+                  2,
+                  0,
+                  0,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  22,
+                  0,
+                  117
+                ]
+              }
+            },
+            {
+              "page": "f45r",
+              "cells": {
+                "m_site": [
+                  4,
+                  7,
+                  0,
+                  391
+                ],
+                "paragraph_gallows": [
+                  3,
+                  0,
+                  1,
+                  2,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  0,
+                  11,
+                  8,
+                  67
+                ]
+              }
+            },
+            {
+              "page": "f50v",
+              "cells": {
+                "m_site": [
+                  2,
+                  9,
+                  0,
+                  492
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  1,
+                  2
+                ],
+                "y_stem": [
+                  1,
+                  10,
+                  5,
+                  82
+                ]
+              }
+            },
+            {
+              "page": "f52r",
+              "cells": {
+                "m_site": [
+                  2,
+                  6,
+                  9,
+                  307
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  0,
+                  8,
+                  8,
+                  52
+                ]
+              }
+            },
+            {
+              "page": "f53v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  4,
+                  377
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  0,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  5,
+                  8,
+                  2,
+                  60
+                ]
+              }
+            },
+            {
+              "page": "f54v",
+              "cells": {
+                "m_site": [
+                  5,
+                  11,
+                  6,
+                  404
+                ],
+                "paragraph_gallows": [
+                  1,
+                  0,
+                  1,
+                  0,
+                  0,
+                  4
+                ],
+                "y_stem": [
+                  3,
+                  13,
+                  6,
+                  68
+                ]
+              }
+            },
+            {
+              "page": "f66v",
+              "cells": {
+                "m_site": [
+                  2,
+                  11,
+                  1,
+                  574
+                ],
+                "paragraph_gallows": [
+                  2,
+                  1,
+                  1,
+                  1,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  12,
+                  2,
+                  98
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 33.585589225589224,
+            "interval": [
+              17.865031940467116,
+              83.48282746379637
+            ]
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 2.1016958454530488,
+            "interval": [
+              1.0550393598631944,
+              3.9902796222290777
+            ]
+          },
+          "paragraph_initial_gallows_rate": 0.7567567567567568
+        },
+        "biological_B": {
+          "folios": 2,
+          "pages": 3,
+          "cells": {
+            "m_site": [
+              8,
+              99,
+              0,
+              4213
+            ],
+            "paragraph_gallows": [
+              8,
+              2,
+              3,
+              5,
+              2,
+              2
+            ],
+            "y_stem": [
+              8,
+              99,
+              9,
+              761
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f78r",
+              "cells": {
+                "m_site": [
+                  3,
+                  38,
+                  0,
+                  1348
+                ],
+                "paragraph_gallows": [
+                  2,
+                  0,
+                  1,
+                  1,
+                  0,
+                  0
+                ],
+                "y_stem": [
+                  4,
+                  37,
+                  4,
+                  242
+                ]
+              }
+            },
+            {
+              "page": "f78v",
+              "cells": {
+                "m_site": [
+                  2,
+                  30,
+                  0,
+                  1326
+                ],
+                "paragraph_gallows": [
+                  1,
+                  1,
+                  1,
+                  0,
+                  0,
+                  1
+                ],
+                "y_stem": [
+                  1,
+                  31,
+                  5,
+                  255
+                ]
+              }
+            },
+            {
+              "page": "f82v",
+              "cells": {
+                "m_site": [
+                  3,
+                  31,
+                  0,
+                  1539
+                ],
+                "paragraph_gallows": [
+                  5,
+                  1,
+                  1,
+                  4,
+                  2,
+                  1
+                ],
+                "y_stem": [
+                  3,
+                  31,
+                  0,
+                  264
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 719.894472361809,
+            "interval": null
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 6.847659349378471,
+            "interval": null
+          },
+          "paragraph_initial_gallows_rate": 0.8
+        },
+        "text_T": {
+          "folios": 1,
+          "pages": 1,
+          "cells": {
+            "m_site": [
+              2,
+              44,
+              0,
+              2664
+            ],
+            "paragraph_gallows": [
+              3,
+              1,
+              3,
+              0,
+              1,
+              0
+            ],
+            "y_stem": [
+              2,
+              45,
+              7,
+              492
+            ]
+          },
+          "per_page": [
+            {
+              "page": "f76r",
+              "cells": {
+                "m_site": [
+                  2,
+                  44,
+                  0,
+                  2664
+                ],
+                "paragraph_gallows": [
+                  3,
+                  1,
+                  3,
+                  0,
+                  1,
+                  0
+                ],
+                "y_stem": [
+                  2,
+                  45,
+                  7,
+                  492
+                ]
+              }
+            }
+          ],
+          "m_site": {
+            "odds_ratio_0_5": 299.3820224719101,
+            "interval": null
+          },
+          "y_stem": {
+            "odds_ratio_0_5": 3.608058608058608,
+            "interval": null
+          },
+          "paragraph_initial_gallows_rate": 0.75
+        }
+      }
+    }
+  }
 }
