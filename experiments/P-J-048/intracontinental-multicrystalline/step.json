@@ -1,0 +1,40 @@
+{
+  "title": "Quantify same-leaf covariance sensitivity of the radiocarbon mean",
+  "program": "J",
+  "on_path": false,
+  "hard": false,
+  "statement": "The 2009 Arizona report https://voynich.nu/papers/Carbon_GH_2009.pdf gives three shared radiocarbon ages 490\u00b137, 514\u00b135 and 506\u00b135 BP and two f68 measurements 550\u00b135 extracted and 488\u00b135 uncleaned. Its Figure 6 lists the extracted set, while the adjacent exclusion sentence says solvent-treated f68 was excluded; P-J-048 documents this contradiction and the photographed 2012 slide. Recomputing inverse-variance weighted means from the printed rows yields 515.675\u00b117.735 BP with extracted f68, and 499.757\u00b117.735 BP with uncleaned f68. The difference is 15.919 radiocarbon years, with f68 weight .256752. Since the same three other measurements enter both means, their contributions cancel in the difference. For an explicitly hypothetical correlation rho between the two f68 measurements, and assuming their printed standard deviations 35 are the relevant marginal SDs, the difference has conditional standard error weight \u00d7 35 \u00d7 sqrt(2(1-rho)): 12.709 at rho=0, 8.986 at .5, and 4.019 at .9. The actual covariance is not reported here; these values are a sensitivity analysis, not a significance claim, author correction, calendar-age calibration or evidence about writing date. The two samples share a leaf, so treating them as independent without evidence can be misleading. A targeted search found no dated original calibration input, erratum or explicit author correction; that is not proof none exists. The original report sentence remains unresolved. Code and source references are included.",
+  "check": "Reproduce the arithmetic and obtain the laboratory\u2019s dated original calibration inputs, an erratum or explicit author statement before resolving the exclusion sentence. If sample covariance or shared preparation effects are available, model them explicitly and perform a separate documented calendar calibration; do not treat these conventional BP means as writing dates.",
+  "analysis_code": "import math,json\ncommon=[(490,37),(514,35),(506,35)]; sigma=35.; treated=550.; untreated=488.\ndef mean(rows):\n w=[1/(s*s) for a,s in rows];return sum(a*x for (a,s),x in zip(rows,w))/sum(w),math.sqrt(1/sum(w))\nmt,st=mean(common+[(treated,sigma)]);mu,su=mean(common+[(untreated,sigma)]);weight=(1/sigma**2)/sum(1/s**2 for a,s in common+[(treated,sigma)])\nprint(json.dumps({'treated_mean_se':[mt,st],'untreated_mean_se':[mu,su],'shared_leaf_weight':weight,'difference':mt-mu,'conditional_covariance_sensitivity':[{'rho':rho,'difference_se':weight*sigma*math.sqrt(2*(1-rho)),'ratio':(mt-mu)/(weight*sigma*math.sqrt(2*(1-rho)))} for rho in (0.,.5,.9)],'assumptions':'Common three observations held fixed in both means; equal reported f68 SDs and only f68-pair covariance rho are varied. These are uncalibrated radiocarbon-year calculations, not calendar dates.'},indent=2))\n",
+  "analysis_output": {
+    "treated_mean_se": [
+      515.6751687921981,
+      17.734734779647148
+    ],
+    "untreated_mean_se": [
+      499.75656414103526,
+      17.734734779647148
+    ],
+    "shared_leaf_weight": 0.2567516879219805,
+    "difference": 15.91860465116281,
+    "conditional_covariance_sensitivity": [
+      {
+        "rho": 0.0,
+        "difference_se": 12.708560172750722,
+        "ratio": 1.2525891552447428
+      },
+      {
+        "rho": 0.5,
+        "difference_se": 8.986309077269317,
+        "ratio": 1.7714285714285736
+      },
+      {
+        "rho": 0.9,
+        "difference_se": 4.01879959271952,
+        "ratio": 3.9610347029996325
+      }
+    ],
+    "assumptions": "Common three observations held fixed in both means; equal reported f68 SDs and only f68-pair covariance rho are varied. These are uncalibrated radiocarbon-year calculations, not calendar dates."
+  },
+  "source": "https://voynich.nu/papers/Carbon_GH_2009.pdf"
+}
