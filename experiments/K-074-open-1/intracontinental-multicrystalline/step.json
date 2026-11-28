@@ -3,6 +3,518 @@
   "program": "L2",
   "on_path": false,
   "hard": false,
-  "statement": "Preregistered procedure: use practice-training folios only, physical bifolio pairs from LSI, split seed 74011 and reserve 10 bifolia; discover the ten most common raw two-character suffix classes separately for Currier A and B in remaining ZL pages, and retain unordered class pairs with at least 30 adjacent training occurrences. On held-out ZL and IT, calculate absolute directional pair imbalance divided by all eligible pair counts. Keep first and last class fixed in each uninterrupted paragraph line run; independently shuffle interiors 199 times with fixed seeds. Use 1000 physical-bifolium resamples to estimate descriptive percentile intervals on the per-bifolium observed-minus-shuffle aggregate imbalance. Witnesses are not independent manuscripts. Track exact eligible pair counts and any nulls with missing support; no class or pair reselection on held-out data.",
-  "check": "Run the preregistered code, report unsupported cases, and repeat on genuinely unobserved folios without selection leakage."
+  "statement": "Under the frozen training-discovered raw two-character suffix families, B ZL held-out imbalance was 0.1227 on 3,212 pairs versus fixed-endpoint shuffle mean 0.0946; B IT was 0.1266 on 3,270 versus 0.0952. For each B witness none of 199 shuffle draws reached the observed statistic (plus-one one-sided Monte Carlo p=0.005). A ZL was 0.2429 on 457 versus 0.2052 (p=0.055); A IT was 0.2350 on 468 versus 0.2015 (p=0.105). B descriptive physical-bifolium weighted mean within-bifolium excess was 0.0254 in ZL (bootstrap interval 0.0085\u20130.0390) and 0.0214 in IT (interval \u22120.0046\u20130.0405). B has only five supporting held-out bifolia, A only four, and the bootstrap intervals concern a different statistic from the pooled permutation test. The witnesses transcribe the same pages; these four unadjusted comparisons are descriptive, not independent replications. No competing word-card or language model is tested.",
+  "check": "Repeat on genuinely unobserved pages with frozen family rules, physical-sheet grouping and larger independent supports; compare shuffled within-line and transition-model alternatives, spaces, segmentation and endpoint choices. Do not read p-values from the four comparisons as independent or multiplicity-adjusted.",
+  "preregistered_protocol": "Preregistered procedure: use practice-training folios only, physical bifolio pairs from LSI, split seed 74011 and reserve 10 bifolia; discover the ten most common raw two-character suffix classes separately for Currier A and B in remaining ZL pages, and retain unordered class pairs with at least 30 adjacent training occurrences. On held-out ZL and IT, calculate absolute directional pair imbalance divided by all eligible pair counts. Keep first and last class fixed in each uninterrupted paragraph line run; independently shuffle interiors 199 times with fixed seeds. Use 1000 physical-bifolium resamples to estimate descriptive percentile intervals on the per-bifolium observed-minus-shuffle aggregate imbalance. Witnesses are not independent manuscripts. Track exact eligible pair counts and any nulls with missing support; no class or pair reselection on held-out data.",
+  "details": "Training finds the ten most frequent suffixes separately by Currier language in practice-training ZL, retaining pairs occurring at least 30 times; all selections are frozen before looking at the ten held-out physical bifolia. Runs break at short or uncertain tokens. First and last eligible suffix in each run are fixed; interior suffix classes are permuted independently. Pooled test uses sum of absolute directional differences divided by eligible pair counts and 199 random draws with plus-one correction. Cluster interval resamples bifolia with replacement 1,000 times over the eligible-pair-weighted within-bifolium observed-minus-null excess; this is distinct from the pooled ratio. The initial implementation accidentally wrote results only for IT because its result block was outside the witness loop; after observing this omission, indentation was corrected and the same predeclared script was rerun for both witnesses, with no selection or parameter change. No secret project-heldout pages were accessed.",
+  "source": "Amy Laird, Voynich Transition Grammar: Boundary-Aware Token-Structure Analysis (2026), catalogued as K-074; compare prior project PR #975 which used f-number grouping and unrestricted within-run shuffling.",
+  "reproduction": "Save python to /tmp/k074_suffix.py and run PYTHONPATH=. python3 /tmp/k074_suffix.py in the repository with pinned raw corpora; output is /tmp/k074_suffix_results.json.",
+  "script_sha256": "d7aa4a35aae74bfe5a394a093dab6e4ea1b4a883762e28cefc2d457047a7992a",
+  "python": "import collections,itertools,json,random,re,statistics\nfrom vs import corpus,ivtff\nS=74011;N=199;B=1000\nls=open('data/raw/LSSI_ivtff_0d.txt',encoding='latin1').read() if False else open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',ls)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError(f)\n  mp[f]=pair\ndef f(p):return re.match(r'(f\\d+)',p.id).group(1)\npub,_=corpus.split_pages('practice','zl');groups=sorted({mp[f(p)] for p in pub});random.Random(S).shuffle(groups);held=set(groups[:10]);fit=set(groups[10:])\ndef runs(p):\n out=[]\n for ln in p.lines:\n  if ln.unit!='P':continue\n  r=[]\n  for w in ln.words:\n   if re.fullmatch('[a-z]+',w) and len(w)>=2 and not ivtff.uncertain(w):r.append(w[-2:])\n   else:\n    if len(r)>=2:out.append(r)\n    r=[]\n  if len(r)>=2:out.append(r)\n return out\ndef counts(rr):return collections.Counter((a,b) for run in rr for a,b in zip(run,run[1:]))\ndef stat(c,sel):\n n=sum(c[a,b]+c[b,a] for a,b in sel)\n return (sum(abs(c[a,b]-c[b,a]) for a,b in sel)/n if n else None,n)\ndef permute(rr,r):\n out=[]\n for ln in rr:\n  mid=ln[1:-1];r.shuffle(mid);out.append([ln[0],*mid,ln[-1]])\n return out\nout={'seed':S,'heldout_bifolia':sorted(held),'fit_bifolia_count':len(fit),'null_draws':N,'bootstrap_draws':B,'classes':{},'witnesses':{}}\nfor language in ('A','B'):\n train=[p for p in pub if mp[f(p)] in fit and p.language==language];rr=[r for p in train for r in runs(p)];c=counts(rr);tc=collections.Counter(x for ln in rr for x in ln);top=[x for x,n in tc.most_common(10)];sel=[(a,b) for a,b in itertools.combinations(sorted(top),2) if c[a,b]+c[b,a]>=30];out['classes'][language]={'top10':top,'selected_pairs':sel,'train_pages':len(train)}\n for trans in ('zl','it'):\n  pages,_=corpus.split_pages('practice',trans);pages=[p for p in pages if mp[f(p)] in held and p.language==language];grouped={g:[r for p in pages if mp[f(p)]==g for r in runs(p)] for g in sorted(held)};grouped={g:rr for g,rr in grouped.items() if rr};rng=random.Random(f'{S}/{language}/{trans}');raw={g:counts(rr) for g,rr in grouped.items()};sim={g:[counts(permute(rr,rng)) for _ in range(N)] for g,rr in grouped.items()};total=sum(raw.values(),collections.Counter());obs,n=stat(total,sel);null=[stat(sum((sim[g][i] for g in grouped),collections.Counter()),sel)[0] for i in range(N)];null=[x for x in null if x is not None];deltas=[]\n  for g in grouped:\n   a,den=stat(raw[g],sel);ss=[stat(c,sel)[0] for c in sim[g]];ss=[x for x in ss if x is not None]\n   if a is not None and ss:deltas.append((g,a-statistics.mean(ss),den))\n  br=random.Random(f'{S}/bootstrap/{language}/{trans}');boot=[]\n  for _ in range(B):\n   sample=br.choices(deltas,k=len(deltas));boot.append(sum(x[1]*x[2] for x in sample)/sum(x[2] for x in sample))\n  boot.sort();out['witnesses'][language+'/'+trans]={'pages':len(pages),'bifolia_with_runs':len(grouped),'supported_bifolia':len(deltas),'eligible_pairs':n,'observed_imbalance':obs,'shuffle_mean':statistics.mean(null),'shuffle_min':min(null),'shuffle_max':max(null),'one_sided_plus_one':(1+sum(x>=obs for x in null))/(1+len(null)),'weighted_mean_within_bifolium_excess':sum(x[1]*x[2] for x in deltas)/sum(x[2] for x in deltas),'cluster_bootstrap_percentile_95':[boot[int(.025*(B-1))],boot[int(.975*(B-1))]],'per_bifolium':{' + '.join(g):{'excess':d,'weight':n} for g,d,n in deltas}}\n\njson.dump(out,open('/tmp/k074_suffix_results.json','w'),indent=2);print(json.dumps(out,indent=2))\n",
+  "results": {
+    "seed": 74011,
+    "heldout_bifolia": [
+      [
+        "f1",
+        "f8"
+      ],
+      [
+        "f104",
+        "f115"
+      ],
+      [
+        "f105",
+        "f114"
+      ],
+      [
+        "f107",
+        "f112"
+      ],
+      [
+        "f108",
+        "f111"
+      ],
+      [
+        "f3",
+        "f6"
+      ],
+      [
+        "f44",
+        "f45"
+      ],
+      [
+        "f50",
+        "f55"
+      ],
+      [
+        "f58",
+        "f65"
+      ],
+      [
+        "f71",
+        "f72"
+      ]
+    ],
+    "fit_bifolia_count": 42,
+    "null_draws": 199,
+    "bootstrap_draws": 1000,
+    "classes": {
+      "A": {
+        "top10": [
+          "in",
+          "ol",
+          "or",
+          "hy",
+          "ey",
+          "dy",
+          "ar",
+          "al",
+          "ho",
+          "ky"
+        ],
+        "selected_pairs": [
+          [
+            "al",
+            "dy"
+          ],
+          [
+            "al",
+            "in"
+          ],
+          [
+            "al",
+            "ol"
+          ],
+          [
+            "al",
+            "or"
+          ],
+          [
+            "ar",
+            "hy"
+          ],
+          [
+            "ar",
+            "in"
+          ],
+          [
+            "ar",
+            "ol"
+          ],
+          [
+            "ar",
+            "or"
+          ],
+          [
+            "dy",
+            "ey"
+          ],
+          [
+            "dy",
+            "hy"
+          ],
+          [
+            "dy",
+            "in"
+          ],
+          [
+            "dy",
+            "ol"
+          ],
+          [
+            "dy",
+            "or"
+          ],
+          [
+            "ey",
+            "ho"
+          ],
+          [
+            "ey",
+            "hy"
+          ],
+          [
+            "ey",
+            "in"
+          ],
+          [
+            "ey",
+            "ol"
+          ],
+          [
+            "ey",
+            "or"
+          ],
+          [
+            "ho",
+            "hy"
+          ],
+          [
+            "ho",
+            "in"
+          ],
+          [
+            "ho",
+            "ol"
+          ],
+          [
+            "ho",
+            "or"
+          ],
+          [
+            "hy",
+            "in"
+          ],
+          [
+            "hy",
+            "ky"
+          ],
+          [
+            "hy",
+            "ol"
+          ],
+          [
+            "hy",
+            "or"
+          ],
+          [
+            "in",
+            "ky"
+          ],
+          [
+            "in",
+            "ol"
+          ],
+          [
+            "in",
+            "or"
+          ],
+          [
+            "ky",
+            "ol"
+          ],
+          [
+            "ol",
+            "or"
+          ]
+        ],
+        "train_pages": 85
+      },
+      "B": {
+        "top10": [
+          "dy",
+          "in",
+          "ey",
+          "ar",
+          "ol",
+          "al",
+          "hy",
+          "or",
+          "ky",
+          "am"
+        ],
+        "selected_pairs": [
+          [
+            "al",
+            "ar"
+          ],
+          [
+            "al",
+            "dy"
+          ],
+          [
+            "al",
+            "ey"
+          ],
+          [
+            "al",
+            "hy"
+          ],
+          [
+            "al",
+            "in"
+          ],
+          [
+            "al",
+            "ky"
+          ],
+          [
+            "al",
+            "ol"
+          ],
+          [
+            "al",
+            "or"
+          ],
+          [
+            "am",
+            "ar"
+          ],
+          [
+            "am",
+            "dy"
+          ],
+          [
+            "am",
+            "in"
+          ],
+          [
+            "ar",
+            "dy"
+          ],
+          [
+            "ar",
+            "ey"
+          ],
+          [
+            "ar",
+            "hy"
+          ],
+          [
+            "ar",
+            "in"
+          ],
+          [
+            "ar",
+            "ky"
+          ],
+          [
+            "ar",
+            "ol"
+          ],
+          [
+            "ar",
+            "or"
+          ],
+          [
+            "dy",
+            "ey"
+          ],
+          [
+            "dy",
+            "hy"
+          ],
+          [
+            "dy",
+            "in"
+          ],
+          [
+            "dy",
+            "ky"
+          ],
+          [
+            "dy",
+            "ol"
+          ],
+          [
+            "dy",
+            "or"
+          ],
+          [
+            "ey",
+            "hy"
+          ],
+          [
+            "ey",
+            "in"
+          ],
+          [
+            "ey",
+            "ky"
+          ],
+          [
+            "ey",
+            "ol"
+          ],
+          [
+            "ey",
+            "or"
+          ],
+          [
+            "hy",
+            "in"
+          ],
+          [
+            "hy",
+            "ky"
+          ],
+          [
+            "hy",
+            "ol"
+          ],
+          [
+            "hy",
+            "or"
+          ],
+          [
+            "in",
+            "ky"
+          ],
+          [
+            "in",
+            "ol"
+          ],
+          [
+            "in",
+            "or"
+          ],
+          [
+            "ky",
+            "ol"
+          ],
+          [
+            "ol",
+            "or"
+          ]
+        ],
+        "train_pages": 55
+      }
+    },
+    "witnesses": {
+      "A/zl": {
+        "pages": 10,
+        "bifolia_with_runs": 4,
+        "supported_bifolia": 4,
+        "eligible_pairs": 457,
+        "observed_imbalance": 0.24288840262582057,
+        "shuffle_mean": 0.20523693735026474,
+        "shuffle_min": 0.13973799126637554,
+        "shuffle_max": 0.2840646651270208,
+        "one_sided_plus_one": 0.055,
+        "weighted_mean_within_bifolium_excess": 0.014024981495233796,
+        "cluster_bootstrap_percentile_95": [
+          -0.028002340731350828,
+          0.05877292326808419
+        ],
+        "per_bifolium": {
+          "f1 + f8": {
+            "excess": 0.017605918691712075,
+            "weight": 176
+          },
+          "f3 + f6": {
+            "excess": -0.02392449260305174,
+            "weight": 81
+          },
+          "f44 + f45": {
+            "excess": -0.031338761927231895,
+            "weight": 99
+          },
+          "f58 + f65": {
+            "excess": 0.08268511074478879,
+            "weight": 101
+          }
+        }
+      },
+      "A/it": {
+        "pages": 10,
+        "bifolia_with_runs": 4,
+        "supported_bifolia": 4,
+        "eligible_pairs": 468,
+        "observed_imbalance": 0.23504273504273504,
+        "shuffle_mean": 0.20148590325095692,
+        "shuffle_min": 0.14346895074946467,
+        "shuffle_max": 0.26609442060085836,
+        "one_sided_plus_one": 0.105,
+        "weighted_mean_within_bifolium_excess": 0.026770835511336123,
+        "cluster_bootstrap_percentile_95": [
+          0.0062619908670228175,
+          0.05865369069080427
+        ],
+        "per_bifolium": {
+          "f1 + f8": {
+            "excess": 0.012631306993068192,
+            "weight": 182
+          },
+          "f3 + f6": {
+            "excess": 0.027972745696793033,
+            "weight": 84
+          },
+          "f44 + f45": {
+            "excess": 0.00030217581571334584,
+            "weight": 102
+          },
+          "f58 + f65": {
+            "excess": 0.07849320574833518,
+            "weight": 100
+          }
+        }
+      },
+      "B/zl": {
+        "pages": 17,
+        "bifolia_with_runs": 5,
+        "supported_bifolia": 5,
+        "eligible_pairs": 3212,
+        "observed_imbalance": 0.12266500622665007,
+        "shuffle_mean": 0.09464477224081579,
+        "shuffle_min": 0.07312557852514656,
+        "shuffle_max": 0.12259691144027735,
+        "one_sided_plus_one": 0.005,
+        "weighted_mean_within_bifolium_excess": 0.02537358464203991,
+        "cluster_bootstrap_percentile_95": [
+          0.00848300653007334,
+          0.03900510655825415
+        ],
+        "per_bifolium": {
+          "f104 + f115": {
+            "excess": 0.0018874652327357522,
+            "weight": 816
+          },
+          "f105 + f114": {
+            "excess": 0.03390215310325309,
+            "weight": 626
+          },
+          "f107 + f112": {
+            "excess": 0.0249174584698158,
+            "weight": 737
+          },
+          "f108 + f111": {
+            "excess": 0.04450645362397859,
+            "weight": 871
+          },
+          "f50 + f55": {
+            "excess": 0.009924360487307271,
+            "weight": 162
+          }
+        }
+      },
+      "B/it": {
+        "pages": 17,
+        "bifolia_with_runs": 5,
+        "supported_bifolia": 5,
+        "eligible_pairs": 3270,
+        "observed_imbalance": 0.12660550458715597,
+        "shuffle_mean": 0.09517573657315574,
+        "shuffle_min": 0.07289156626506024,
+        "shuffle_max": 0.11941212492345377,
+        "one_sided_plus_one": 0.005,
+        "weighted_mean_within_bifolium_excess": 0.0214299533216015,
+        "cluster_bootstrap_percentile_95": [
+          -0.004580575737297311,
+          0.04054219737659011
+        ],
+        "per_bifolium": {
+          "f104 + f115": {
+            "excess": -0.006812228931862702,
+            "weight": 824
+          },
+          "f105 + f114": {
+            "excess": 0.04459016462748311,
+            "weight": 648
+          },
+          "f107 + f112": {
+            "excess": 0.01833113241330242,
+            "weight": 744
+          },
+          "f108 + f111": {
+            "excess": 0.04538434018462473,
+            "weight": 894
+          },
+          "f50 + f55": {
+            "excess": -0.046357283235429925,
+            "weight": 160
+          }
+        }
+      }
+    }
+  }
 }
