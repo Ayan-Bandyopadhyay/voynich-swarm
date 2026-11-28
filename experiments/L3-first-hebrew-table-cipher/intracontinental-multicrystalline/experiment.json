@@ -1,0 +1,42 @@
+{
+  "step": "L3-first-hebrew-table-cipher",
+  "handle": "intracontinental-multicrystalline",
+  "kind": "key",
+  "summary": "Search the Hebrew table-cipher cell on practice training pages at the pinned budget, with a separate 2%-noise planted control.",
+  "lease": "0852a83416757f22ef967665",
+  "method": {
+    "entry_point": "vs.search.search_cell('hebrew', 'table-cipher', practice_train, tag='cell')",
+    "budget": {
+      "max_period": 4,
+      "sweeps": 4
+    },
+    "training": "public practice training pages only",
+    "reference": "pinned Hebrew Bible and 16th-century translation; neither is a direct witness to 15th-century usage"
+  },
+  "control": {
+    "noise": 0.02,
+    "entry_point": "controls.make('hebrew', 'table-cipher', noise=controls.NOISE); search.search_cell('hebrew','table-cipher', control_train, tag='control'); judge.evaluate(fitted, control_train, control_eval, 'control')",
+    "failed": [
+      "c_pictures"
+    ],
+    "a_compresses": true,
+    "b_reads": true,
+    "kill_tests": true,
+    "savings": 0.06041,
+    "source": "locally rerun deterministic pinned noisy control; synthetic controls have no picture anchors"
+  },
+  "limits": "This search covers the fixed family, language model, training split and search budget only; a failed hidden test cannot rule out Hebrew or all table ciphers.",
+  "local_advisory": {
+    "split": "practice",
+    "verdict": "FAIL",
+    "pages_evaluated": 34,
+    "pages_passing": 0,
+    "failed": [
+      "a_compresses",
+      "b_reads",
+      "kill_tests",
+      "c_pictures",
+      "d_not_illusion"
+    ]
+  }
+}
