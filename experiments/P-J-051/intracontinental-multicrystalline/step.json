@@ -1,0 +1,1053 @@
+{
+  "title": "Matched-size diversity bands do not uniformly improve plaintext-control coverage in a small pilot",
+  "program": "J",
+  "hard": true,
+  "on_path": true,
+  "statement": "Partial plaintext-only probe of P-J-051; no cipher key, search, manuscript or scorer change. With the refcorpus and judge implementations at commit 9a54220cc39a532ea878cbb7b1dd6301d026a342, take the stock block-index calibration and control partitions for medieval Czech, the existing Czech composite reference and the C-060 Wycliffite Middle English source. The partitions contain disjoint 400-character blocks, but adjacent source blocks can be closely related and are not independent works. Freeze nonoverlapping 5,400-token windows within each partition; use clean calibration and a paired 2%-noise version, then test clean controls and two noise draws (seeds 0 and 1) on the same control windows. For type-to-token ratio, compare the stock 5th–95th percentile of calibration 300-token chunk TTRs against a candidate 5th–95th percentile of the mean of eighteen 300-token TTRs per 5,400-token calibration window. For hapax share compare the stock 2nd–98th percentile from 3,000-token calibration chunks against an analogous percentile of whole 5,400-token calibration windows. Stock noise seeds and chunk construction follow the pinned judge; the candidate noisy calibration uses seed 13. The candidate clean/noisy observations are paired, and the percentile estimates are very small-sample: 6 calibration observations from three source windows in medieval Czech, 22 from eleven in Czech and 32 from sixteen in Middle English. On medieval Czech, among two clean and four paired noisy control trials, both TTR bands and the stock hapax band miss none; candidate hapax misses two noisy trials. On Czech, among eleven clean and 22 paired noisy trials, stock TTR misses zero, candidate TTR misses 1 and 7, stock hapax misses 2 and 2, candidate hapax misses 1 and 2. On Middle English, among sixteen clean and 32 paired noisy trials, stock TTR misses zero, candidate TTR misses 2 and 5, stock hapax misses 1 and 1, candidate hapax misses 1 and 8. The noisy counts reuse the same passages and are not independent trials. This direct plaintext proxy does not reproduce the particular letter-words gate misses, evaluate compression or lexical coverage, calibrate across independent works, or justify replacing either scorer band. It shows that merely matching window size with this very small empirical calibration sample is not reliably more permissive on these held-out blocks.",
+  "check": "Use commit 9a54220cc39a532ea878cbb7b1dd6301d026a342 with pinned inputs; place the C-060 Wycliffe source at /tmp/voy-wycliffe.txt, verify the listed hashes, and run the included script from the repository root with PYTHONPATH=. under Python 3.13.5. Reproduce actual true/fitted letter-words keys and decoys with independent passages, broader calibration cohorts, frozen seed/layout budgets and separately reported criteria before considering any scorer change.",
+  "runtime": {
+    "reference_commit": "9a54220cc39a532ea878cbb7b1dd6301d026a342",
+    "refcorpus_sha256": "58b4924281fdd8772e03e6ae1ec15e05d5c00d9181ce579d3457adc0b058392a",
+    "judge_sha256": "1d2955b07b1d25c2128335ed37a58e6a9cdfed2322fb44a55639c4ae7904b81c"
+  },
+  "source_hashes": {
+    "cs_cviceni": "abf882a9596297a8d22e260158a077f20e25d3248494dc072f483f33a8ff1051",
+    "czech_2a517c22": "2a517c222f8fd5720d6204c9d9bdc14c54ca32aeb968d63e503cf9c185cfeb0a",
+    "medieval_czech_01473c19": "01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe",
+    "middle_english_95626bc3": "95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069"
+  },
+  "middle_english_url": "https://raw.githubusercontent.com/scrollmapper/bible_databases/59b18c5af5845728c275d5b7178ad0d024172b1f/formats/txt/Wycliffe.txt",
+  "pilot_script": "from vs import refcorpus,judge,path\nimport collections,hashlib,json\nfrom pathlib import Path\nold=refcorpus.pins\n\ndef pins():\n p=old()\n if not any(x['lang']=='middle_english' for x in p):\n  p.append({'id':'middle_english_95626bc3','lang':'middle_english','file':'/tmp/voy-wycliffe.txt','sha256':'95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069','encoding':'utf-8'})\n return p\nrefcorpus.pins=pins\nN=5400;CHUNK=300\n\ndef ttr(w):return len(set(w))/len(w)\ndef avg_ttr(w):return sum(ttr(w[i:i+CHUNK]) for i in range(0,N,CHUNK))/(N//CHUNK)\ndef hapax(w):\n c=collections.Counter(w);return sum(n==1 for n in c.values())/len(c)\ndef band(values,lo,hi):return [judge.quantile(values,lo),judge.quantile(values,hi)]\ndef contains(x,b):return b[0]<=x<=b[1]\ndef windows(w,n):return [w[i:i+n] for i in range(0,len(w)-n+1,n)]\nout={}\nfor lang in ('medieval_czech','czech','middle_english'):\n for pin in pins():\n  if pin['lang']==lang:\n   assert hashlib.sha256(Path(path(pin['file'])).read_bytes()).hexdigest()==pin['sha256']\n cal=' '.join(refcorpus.calib_text(lang)).split();con=' '.join(refcorpus.control_text(lang)).split()\n stock_ttr=band([ttr(x) for x in windows(cal,CHUNK)]+[ttr(x) for x in windows(judge.noisy(cal,lang,.02,11),CHUNK)],.05,.95)\n # Stock shape calibration uses clean concatenated with seed-12-noisy text and its exact range bound.\n combined=cal+judge.noisy(cal,lang,.02,12)\n stock_hap=band([hapax(combined[i:i+3000]) for i in range(0,max(len(combined)-3000,1),3000) if len(combined[i:i+3000])==3000],.02,.98)\n matched_cal=windows(cal,N)+windows(judge.noisy(cal,lang,.02,13),N)\n candidate_ttr=band([avg_ttr(w) for w in matched_cal],.05,.95);candidate_hap=band([hapax(w) for w in matched_cal],.02,.98)\n trials=[]\n for j,w in enumerate(windows(con,N)):\n  for rate in (0,.02):\n   for seed in (0,1) if rate else (0,):\n    z=judge.noisy(w,lang,rate,seed);t=avg_ttr(z);h=hapax(z)\n    trials.append({'window':j,'noise':rate,'seed':seed,'ttr':t,'hapax':h,'stock_ttr_pass':contains(t,stock_ttr),'candidate_ttr_pass':contains(t,candidate_ttr),'stock_hapax_pass':contains(h,stock_hap),'candidate_hapax_pass':contains(h,candidate_hap)})\n out[lang]={'cal_tokens':len(cal),'control_tokens':len(con),'cal_windows':len(matched_cal),'control_windows':len(windows(con,N)),'stock_ttr':stock_ttr,'candidate_ttr':candidate_ttr,'stock_hapax':stock_hap,'candidate_hapax':candidate_hap,'trials':trials}\n print(lang, 'cal',len(matched_cal),'control windows',len(windows(con,N)),'bands',stock_ttr,candidate_ttr,stock_hap,candidate_hap,flush=True)\n for rate in (0,.02):\n  a=[x for x in trials if x['noise']==rate]; print('rate',rate,'n',len(a),*[sum(not x[k] for x in a) for k in ('stock_ttr_pass','candidate_ttr_pass','stock_hapax_pass','candidate_hapax_pass')],flush=True)\nPath('/tmp/voy-j51/results.json').write_text(json.dumps(out,indent=2)+'\\n')\n",
+  "pilot_sha256": "f20a2037ff8cc198c326fc649ce7e9ab4ec3a837264fe856728d20a62f32b199",
+  "results": {
+    "medieval_czech": {
+      "cal_tokens": 16295,
+      "control_tokens": 16173,
+      "cal_windows": 6,
+      "control_windows": 2,
+      "stock_ttr": [
+        0.61,
+        0.7266666666666667
+      ],
+      "candidate_ttr": [
+        0.6541666666666667,
+        0.7076388888888889
+      ],
+      "stock_hapax": [
+        0.6643967726666012,
+        0.7635533963519502
+      ],
+      "candidate_hapax": [
+        0.6682178256933408,
+        0.7495370412444525
+      ],
+      "trials": [
+        {
+          "window": 0,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6735185185185185,
+          "hapax": 0.7051526717557252,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6983333333333334,
+          "hapax": 0.7585166019836136,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6981481481481482,
+          "hapax": 0.754708904109589,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 1,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6712962962962963,
+          "hapax": 0.6753445635528331,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6990740740740741,
+          "hapax": 0.7413640389725421,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6981481481481482,
+          "hapax": 0.7364376130198915,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        }
+      ]
+    },
+    "czech": {
+      "cal_tokens": 60205,
+      "control_tokens": 60031,
+      "cal_windows": 22,
+      "control_windows": 11,
+      "stock_ttr": [
+        0.6065,
+        0.7533333333333333
+      ],
+      "candidate_ttr": [
+        0.655425925925926,
+        0.7185833333333334
+      ],
+      "stock_hapax": [
+        0.6405496021736091,
+        0.7794227715708686
+      ],
+      "candidate_hapax": [
+        0.6281300472683629,
+        0.7709964269829863
+      ],
+      "trials": [
+        {
+          "window": 0,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.659074074074074,
+          "hapax": 0.6546947152385839,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6890740740740742,
+          "hapax": 0.720125786163522,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6887037037037037,
+          "hapax": 0.7233468286099866,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6159259259259259,
+          "hapax": 0.5994100294985251,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6549999999999999,
+          "hapax": 0.6989720998531571,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6544444444444444,
+          "hapax": 0.6908548707753479,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6642592592592593,
+          "hapax": 0.6506087877183695,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6962962962962963,
+          "hapax": 0.7223497016980266,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6955555555555555,
+          "hapax": 0.7130273528048215,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6774074074074075,
+          "hapax": 0.6354786371011357,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.706111111111111,
+          "hapax": 0.7171998145572555,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7040740740740741,
+          "hapax": 0.7143522833178005,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6755555555555556,
+          "hapax": 0.6800200300450676,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.7074074074074075,
+          "hapax": 0.7526178010471204,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7040740740740741,
+          "hapax": 0.7448306203255609,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.692037037037037,
+          "hapax": 0.7037754114230397,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.7200000000000001,
+          "hapax": 0.7602885023334748,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7177777777777777,
+          "hapax": 0.7567683712935109,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 6,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.7131481481481481,
+          "hapax": 0.7349450549450549,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 6,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.7387037037037038,
+          "hapax": 0.7906976744186046,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 6,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7401851851851853,
+          "hapax": 0.7855742845942768,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 7,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6596296296296296,
+          "hapax": 0.6838842975206612,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 7,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.6903703703703703,
+          "hapax": 0.747085201793722,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 7,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.6911111111111111,
+          "hapax": 0.7472924187725631,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 8,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6827777777777777,
+          "hapax": 0.6875305623471882,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 8,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.7101851851851851,
+          "hapax": 0.7490280777537797,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 8,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7038888888888889,
+          "hapax": 0.7483645878761448,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 9,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6727777777777777,
+          "hapax": 0.6687864334923158,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 9,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.7033333333333334,
+          "hapax": 0.7418615314076112,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 9,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.697037037037037,
+          "hapax": 0.7347319347319348,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.6961111111111111,
+          "hapax": 0.6917330677290837,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.722037037037037,
+          "hapax": 0.7506561679790026,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.7227777777777777,
+          "hapax": 0.7485739359368144,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        }
+      ]
+    },
+    "middle_english": {
+      "cal_tokens": 91564,
+      "control_tokens": 91641,
+      "cal_windows": 32,
+      "control_windows": 16,
+      "stock_ttr": [
+        0.4266666666666667,
+        0.57
+      ],
+      "candidate_ttr": [
+        0.461,
+        0.5381851851851852
+      ],
+      "stock_hapax": [
+        0.5618247709071386,
+        0.7317481946336971
+      ],
+      "candidate_hapax": [
+        0.5433047579186535,
+        0.7148573113905259
+      ],
+      "trials": [
+        {
+          "window": 0,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.4914814814814815,
+          "hapax": 0.5951742627345844,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5362962962962964,
+          "hapax": 0.7062888735314443,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 0,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5331481481481481,
+          "hapax": 0.6978060863411182,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.44574074074074077,
+          "hapax": 0.5291164658634538,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.4990740740740741,
+          "hapax": 0.670126019273536,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 1,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.4905555555555556,
+          "hapax": 0.6674174174174174,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.46518518518518515,
+          "hapax": 0.5677725118483412,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5103703703703704,
+          "hapax": 0.6794500723589001,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 2,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5068518518518519,
+          "hapax": 0.6766862170087976,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.48185185185185186,
+          "hapax": 0.5665116279069767,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5240740740740741,
+          "hapax": 0.6852646638054364,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 3,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5188888888888888,
+          "hapax": 0.691304347826087,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.4722222222222222,
+          "hapax": 0.5745489078822412,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5131481481481481,
+          "hapax": 0.6983199415631848,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 4,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.515,
+          "hapax": 0.6943231441048034,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.46759259259259256,
+          "hapax": 0.6099656357388317,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.515,
+          "hapax": 0.7112155809267965,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 5,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.504074074074074,
+          "hapax": 0.7032436162870945,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 6,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.5077777777777778,
+          "hapax": 0.6459143968871596,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 6,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5466666666666666,
+          "hapax": 0.7294413057124921,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 6,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5437037037037037,
+          "hapax": 0.7358845671267252,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": false,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 7,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.5020370370370371,
+          "hapax": 0.6332518337408313,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 7,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5387037037037037,
+          "hapax": 0.725130890052356,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 7,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5359259259259259,
+          "hapax": 0.7249834327369119,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 8,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.499074074074074,
+          "hapax": 0.6317435496481626,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 8,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5348148148148149,
+          "hapax": 0.7283090563647878,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 8,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5316666666666667,
+          "hapax": 0.7174193548387097,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 9,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.4792592592592593,
+          "hapax": 0.6202635914332785,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 9,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.517962962962963,
+          "hapax": 0.7217847769028871,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 9,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.517962962962963,
+          "hapax": 0.7142857142857143,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.47259259259259256,
+          "hapax": 0.6073732718894009,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5140740740740741,
+          "hapax": 0.7125534950071327,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 10,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5125925925925926,
+          "hapax": 0.7126436781609196,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 11,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.44185185185185183,
+          "hapax": 0.5707269155206287,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 11,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.487037037037037,
+          "hapax": 0.7024426350851222,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 11,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.48037037037037034,
+          "hapax": 0.6924829157175398,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 12,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.47611111111111115,
+          "hapax": 0.5941278065630398,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 12,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5170370370370371,
+          "hapax": 0.6945380984490896,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 12,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5162962962962963,
+          "hapax": 0.6918325326012355,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 13,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.5048148148148148,
+          "hapax": 0.6154446177847114,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 13,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5494444444444445,
+          "hapax": 0.7175667287399131,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": false
+        },
+        {
+          "window": 13,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5448148148148149,
+          "hapax": 0.6957908163265306,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": false,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 14,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.47203703703703703,
+          "hapax": 0.5711462450592886,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 14,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5157407407407407,
+          "hapax": 0.699400299850075,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 14,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5116666666666666,
+          "hapax": 0.681504221028396,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 15,
+          "noise": 0,
+          "seed": 0,
+          "ttr": 0.48314814814814816,
+          "hapax": 0.6039250669045495,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 15,
+          "noise": 0.02,
+          "seed": 0,
+          "ttr": 0.5262962962962963,
+          "hapax": 0.7121951219512195,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        },
+        {
+          "window": 15,
+          "noise": 0.02,
+          "seed": 1,
+          "ttr": 0.5201851851851852,
+          "hapax": 0.7143869596031184,
+          "stock_ttr_pass": true,
+          "candidate_ttr_pass": true,
+          "stock_hapax_pass": true,
+          "candidate_hapax_pass": true
+        }
+      ]
+    }
+  }
+}
