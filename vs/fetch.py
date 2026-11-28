@@ -9,6 +9,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import urllib.parse
 
 from . import path
 
@@ -29,9 +30,9 @@ def entries():
     return pins["sources"] + pins["reference_corpora"]
 
 
-def _download_pin(entry, fn, verbose):
-    request = urllib.request.Request(entry["url"], headers={"User-Agent": "voynichswarm-fetch/1"})
-    for delay in (1, 4, None):
+def _download_url(entry, fn, verbose, url, delays):
+    request = urllib.request.Request(url, headers={"User-Agent": "voynichswarm-fetch/1"})
+    for delay in delays:
         temporary = None
         try:
             with urllib.request.urlopen(request, timeout=120) as response:
@@ -57,6 +58,41 @@ def _download_pin(entry, fn, verbose):
             if temporary is not None:
                 os.unlink(temporary)
         time.sleep(delay)
+
+
+def _download_pin(entry, fn, verbose):
+    """Try byte-identical Gutenberg mirrors; never install a checksum mismatch."""
+    url = entry["url"]
+    parsed = urllib.parse.urlsplit(url)
+    urls = [url]
+    if parsed.scheme == "https" and parsed.hostname == "gutenberg.pglaf.org":
+        waterloo = urllib.parse.urlunsplit(("https", "mirror.csclub.uwaterloo.ca",
+                                           "/gutenberg" + parsed.path, parsed.query, ""))
+        ibiblio = urllib.parse.urlunsplit(("https", "www.mirrorservice.org",
+                                          "/sites/ftp.ibiblio.org/pub/docs/books/gutenberg" + parsed.path,
+                                          parsed.query, ""))
+        urls = [waterloo, url, ibiblio]
+    last_error = last_digest = None
+    for i, candidate in enumerate(urls):
+        try:
+            # A single slow origin must not consume the entire scoring-job budget.
+            delays = (None,) if i < len(urls) - 1 else (1, 4, None)
+            digest = _download_url(entry, fn, verbose, candidate, delays)
+            if digest == entry["sha256"]:
+                return digest
+            last_digest = digest
+            if verbose and i < len(urls) - 1:
+                print(f"checksum mismatch for {entry['id']}; trying mirror", file=sys.stderr, flush=True)
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.IncompleteRead,
+                ssl.SSLEOFError, ssl.SSLZeroReturnError) as error:
+            last_error = error
+            if i == len(urls) - 1:
+                break
+            if verbose:
+                print(f"download failed for {entry['id']}; trying mirror: {error}", file=sys.stderr, flush=True)
+    if last_digest is not None:
+        return last_digest
+    raise last_error
 
 
 def fetch(verbose=True):
