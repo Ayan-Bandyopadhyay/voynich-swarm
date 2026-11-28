@@ -1,13 +1,604 @@
 {
-  "title": "Recalibrate running hapax models on held-out physical bifolia",
+  "title": "Replayed page-copy pilot and corrected its physical-sheet split",
   "program": "G",
   "on_path": false,
   "hard": false,
-  "statement": "Replay P-G-041 exactly, then fit and tune three prespecified page-generation models on public practice-training pages using disjoint LSI-annotated physical bifolia. Compare a fixed joint repeat/hapax error score on reserved physical bifolia, with independent-transcription replication and leave-one-sheet-out sensitivity. The original f-number split separated f71/f72 and f85/f86 despite shared physical foldouts; it was not a physical-sheet holdout.",
+  "statement": "The P-G-041 code and its 11 published output lines reproduced exactly. Its f-number grouping split 17 LSI-annotated bifolia across fit and test, including the f71/f72 and f85/f86 foldouts; it is therefore not a physical-sheet holdout. A new public-only split uses 32 fit, 10 tuning and 10 test physical bifolia. A fixed joint training criterion selected local-copy q=0 and productive-copy q=0.05. On reserved ZL sheets, the observed singleton-token shares for the first 500/1,000/2,000 words were 0.386/0.363/0.3505; global predictions averaged 0.5056/0.40465/0.31634 and productive predictions 0.5253/0.42829/0.345845. Takahashi showed the same qualitative mismatch. The selected local q=0 is distributionally identical to global, so its differing finite-simulation score is not evidence of a distinct improvement. The 4,000-word value was unavailable on this heldout sample. The observations are one exploratory split and two transcriptions of the same sheets, not independent replications.",
   "check": "Run the frozen code and verify all outputs; validate physical grouping against scans, repeat with new seeds and matched effective complexity, and test on genuinely unseen manuscript material.",
   "source": "P-G-041 PR https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/969 ; pinned LSI metadata SHA-256 3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa.",
   "script_sha256": "0aa1d8d1e315c6beab65362afb1727afe1a1b995bb31e29e65a593b051ad3001",
   "python": "import collections,itertools,json,math,random,re,statistics\nfrom vs import corpus,ivtff\nSEED=69042;REPS_TUNE=10;REPS_TEST=100;GRID=[0.0,0.05,0.10,0.20,0.30];PREFIX=[500,1000,2000,4000];ALPH='aeioktdlsrny';SCALES=[.01,.10,.10,.10]\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\ntext=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',text)});mapping={}\nfor pair in pairs:\n for f in pair:\n  if f in mapping and mapping[f]!=pair:raise ValueError('ambiguous bifolio '+f)\n  mapping[f]=pair\ntrain_public,_=corpus.split_pages('practice','zl');public_it,_=corpus.split_pages('practice','it'); all_zl=corpus.pages('zl');missing=sorted({folio(p) for p in all_zl}-set(mapping));assert not missing,missing\nlegacy=sorted({folio(p) for p in all_zl});legacy_r=random.Random(69173);legacy_r.shuffle(legacy);legacy_hold=set(legacy[:len(legacy)//5]);cross=[list(pair) for pair in pairs if sum(f in legacy_hold for f in pair)==1 and all(f in {folio(p) for p in all_zl} for f in pair)]\ngroups=sorted({mapping[folio(p)] for p in train_public});rng=random.Random(SEED);rng.shuffle(groups);test=set(groups[:10]);tune=set(groups[10:20]);fit=set(groups[20:]);assert test.isdisjoint(tune|fit) and tune.isdisjoint(fit)\ndef lines(p):return [[w if not ivtff.uncertain(w) and w.isalpha() else None for w in ln.words] for ln in p.lines if ln.unit=='P']\ndef layout(pages):return [lines(p) for p in pages]\ndef features(pages):\n stream=[];rep=tot=0\n for page in pages:\n  for line in page:\n   for a,b in zip(line,line[1:]):\n    if a and b:tot+=1;rep+=a==b\n   stream.extend(x for x in line if x)\n vals=[rep/tot if tot else None]\n for size in PREFIX:\n  vals.append(sum(v==1 for v in collections.Counter(stream[:size]).values())/size if len(stream)>=size else None)\n return vals\ndef parameters(pages):\n ws=[w for p in pages for ln in lines(p) for w in ln if w];c=collections.Counter(ws);pop=list(c);v=list(c.values());N=sum(v);cum=list(itertools.accumulate(v));iid=sum((n/N)**2 for n in v);pp=[(a,b) for p in pages for ln in lines(p) for a,b in zip(ln,ln[1:]) if a and b];repeat=sum(a==b for a,b in pp)/len(pp);sticky=max(0.,(repeat-iid)/(1-iid));return pop,cum,sticky,{'training_words':N,'training_pairs':len(pp),'iid':iid,'adjacent_repeat':repeat,'sticky':sticky}\ndef sample(lay,mode,q,pop,cum,sticky,r):\n out=[]\n for page in lay:\n  drawn=[];local=[]\n  for line in page:\n   row=[];prev=None\n   for w in line:\n    if w is None:row.append(None);prev=None;continue\n    if prev is not None and r.random()<sticky:v=prev\n    elif mode!='global' and local and r.random()<q:\n     v=r.choice(local)\n     if mode=='productive':\n      i=r.randrange(len(v));v=v[:i]+r.choice(ALPH)+v[i+1:]\n    else:v=r.choices(pop,cum_weights=cum,k=1)[0]\n    row.append(v);local.append(v);prev=v\n   drawn.append(row)\n  out.append(drawn)\n return out\ndef metric(v,target):\n assert all(x is not None for x in v[:4]+target[:4]);return statistics.mean(((x-y)/s)**2 for x,y,s in zip(v[:4],target[:4],SCALES))\ndef simulate(pages,mode,q,params,n,tag):\n pop,cum,sticky,_=params;lay=layout(pages);rng=random.Random(f'{SEED}/{tag}/{mode}/{q}');return [features(sample(lay,mode,q,pop,cum,sticky,rng)) for _ in range(n)]\ndef select(vals,target):return statistics.mean(metric(x,target) for x in vals)\ndef means(vals):return [statistics.mean(v[i] for v in vals if v[i] is not None) if any(v[i] is not None for v in vals) else None for i in range(5)]\nfitpages=[p for p in train_public if mapping[folio(p)] in fit];tunepages=[p for p in train_public if mapping[folio(p)] in tune];params=parameters(fitpages);target=features(layout(tunepages));assert all(v is not None for v in target[:4]),target\nchoices={};tuning={}\nfor mode in ('global','local','productive'):\n scores={}\n for q in ([0.] if mode=='global' else GRID):scores[str(q)]=select(simulate(tunepages,mode,q,params,REPS_TUNE,'tune'),target)\n choices[mode]=min((float(q) for q in scores),key=lambda q:(scores[str(q)],q));tuning[mode]=scores\nfinal_train=[p for p in train_public if mapping[folio(p)] in fit|tune];final=parameters(final_train)\nout={'design':{'seed':SEED,'sheet_pair_source':'LSI-IVTFF bX=fN+fM annotations, 52 unique nonconflicting pairs covering all current f-numbers; number grouping is not physical-sheet grouping','legacy_split_crossed_bifolia':cross,'heldout_bifolia':[list(x) for x in sorted(test)],'tuning_bifolia':[list(x) for x in sorted(tune)],'fit_bifolia_count':len(fit),'public_scope':'only ZL/IT practice-training pages used for new split; not project hidden pages','selection_grid':GRID,'sticky':'estimated once from fit data during tuning, then refitted on all non-test public sheets','tuning_score':'mean squared normalized errors for repeat and first 500/1000/2000 singleton-token fractions; scales 0.01, 0.1, 0.1, 0.1; simulated mean across 10 samples per grid point','model_complexity':'local and productive use same single nominal tuning grid; global has no q parameter; equal effective complexity is not established','evaluation':'100 predictive samples per model and witness, one fixed heldout sheet set; fourth 4000-word point only if available','uncertainty':'leave-one-sheet-out ranges for observed ordered-prefix curves, not confidence intervals; witnesses share sheets'},'fit_parameters':params[3],'tuning_observed':target,'tuning_scores':tuning,'selected_q':choices,'refit_parameters':final[3],'witnesses':{}}\nfor trans,pages0 in [('zl',train_public),('it',public_it)]:\n pages=[p for p in pages0 if mapping[folio(p)] in test];observed=features(layout(pages));jack={}\n for group in sorted(test):\n  remaining=[p for p in pages if mapping[folio(p)]!=group];jack['+'.join(group)]=features(layout(remaining))\n models={}\n for mode in ('global','local','productive'):\n  sims=simulate(pages,mode,choices[mode],final,REPS_TEST,'test/'+trans);models[mode]={'mean':means(sims),'min':[min((v[i] for v in sims if v[i] is not None),default=None) for i in range(5)],'max':[max((v[i] for v in sims if v[i] is not None),default=None) for i in range(5)],'joint_score_against_observed':select(sims,observed)}\n ranges=[]\n for i in range(5):\n  v=[x[i] for x in jack.values() if x[i] is not None];ranges.append({'valid':len(v),'min':min(v) if v else None,'max':max(v) if v else None})\n out['witnesses'][trans]={'page_count':len(pages),'observed':observed,'leave_one_sheet_ranges':ranges,'leave_one_sheet':jack,'models':models}\njson.dump(out,open('/tmp/pg042_bifolio_results.json','w'),indent=2)\n",
   "replay_script_sha256": "6e5650218a069c3f7929a5c714546fa98bb459eca2a728e3c30a2aff045fb55e",
-  "replay_output": "fit {\"train_leaves\": 82, \"test_leaves\": 20, \"train_tokens\": 29292, \"train_pairs\": 25797, \"iid\": 0.003392901926962034, \"adjacent\": 0.009225878978175757, \"sticky\": 0.005852835146861702}\nobserved zl 46 [0.010010427528675704, 0.496, 0.379, 0.3365, 0.2635]\nsim zl global [[0.00949, 0.00647, 0.01314], [0.51682, 0.446, 0.574], [0.4127, 0.375, 0.451], [0.32442, 0.302, 0.364], [0.24712, 0.23475, 0.26625]]\nsim zl local [[0.02236, 0.01752, 0.02711], [0.33848, 0.276, 0.402], [0.27249, 0.245, 0.319], [0.2165, 0.1905, 0.2435], [0.16606, 0.15, 0.1795]]\nsim zl productive [[0.0087, 0.00521, 0.0123], [0.61504, 0.54, 0.698], [0.53321, 0.483, 0.584], [0.45636, 0.4135, 0.4855], [0.38636, 0.36125, 0.40575]]\nobserved it 46 [0.010977411864048976, 0.486, 0.396, 0.3455, 0.27275]\nsim it global [[0.00931, 0.00612, 0.01182], [0.5181, 0.462, 0.586], [0.41439, 0.369, 0.453], [0.3238, 0.3035, 0.3535], [0.24609, 0.2285, 0.2655]]\nsim it local [[0.02234, 0.01541, 0.03019], [0.33406, 0.292, 0.376], [0.26956, 0.237, 0.306], [0.21476, 0.189, 0.2465], [0.16626, 0.15275, 0.182]]\nsim it productive [[0.00869, 0.00591, 0.01393], [0.61424, 0.534, 0.698], [0.53166, 0.492, 0.583], [0.45402, 0.4305, 0.4775], [0.38456, 0.36325, 0.40675]]\nleaf_bootstrap_repeat zl 0.006943 0.01326\nleaf_bootstrap_repeat it 0.007321 0.014951\n"
+  "replay_output": "fit {\"train_leaves\": 82, \"test_leaves\": 20, \"train_tokens\": 29292, \"train_pairs\": 25797, \"iid\": 0.003392901926962034, \"adjacent\": 0.009225878978175757, \"sticky\": 0.005852835146861702}\nobserved zl 46 [0.010010427528675704, 0.496, 0.379, 0.3365, 0.2635]\nsim zl global [[0.00949, 0.00647, 0.01314], [0.51682, 0.446, 0.574], [0.4127, 0.375, 0.451], [0.32442, 0.302, 0.364], [0.24712, 0.23475, 0.26625]]\nsim zl local [[0.02236, 0.01752, 0.02711], [0.33848, 0.276, 0.402], [0.27249, 0.245, 0.319], [0.2165, 0.1905, 0.2435], [0.16606, 0.15, 0.1795]]\nsim zl productive [[0.0087, 0.00521, 0.0123], [0.61504, 0.54, 0.698], [0.53321, 0.483, 0.584], [0.45636, 0.4135, 0.4855], [0.38636, 0.36125, 0.40575]]\nobserved it 46 [0.010977411864048976, 0.486, 0.396, 0.3455, 0.27275]\nsim it global [[0.00931, 0.00612, 0.01182], [0.5181, 0.462, 0.586], [0.41439, 0.369, 0.453], [0.3238, 0.3035, 0.3535], [0.24609, 0.2285, 0.2655]]\nsim it local [[0.02234, 0.01541, 0.03019], [0.33406, 0.292, 0.376], [0.26956, 0.237, 0.306], [0.21476, 0.189, 0.2465], [0.16626, 0.15275, 0.182]]\nsim it productive [[0.00869, 0.00591, 0.01393], [0.61424, 0.534, 0.698], [0.53166, 0.492, 0.583], [0.45402, 0.4305, 0.4775], [0.38456, 0.36325, 0.40675]]\nleaf_bootstrap_repeat zl 0.006943 0.01326\nleaf_bootstrap_repeat it 0.007321 0.014951\n",
+  "design_notes": "The fixed selection score averages squared errors for repeat rate, 500-, 1000- and 2000-token singleton shares with prespecified scales 0.01, 0.1, 0.1 and 0.1. Both local and productive variants use the same five-value q grid; the global model has no q, and equal nominal grid size does not establish matched effective complexity. Sticky repeat probability is estimated on fit sheets and then refit on all non-test sheets. Test summaries use 100 Monte Carlo samples; min/max are simulation ranges, not confidence intervals. The leave-one-sheet-out ranges are descriptive sensitivity checks on an ordered prefix, not inferential confidence intervals; 4000-word statistics are omitted whenever the prefix is too short. All new model training, tuning and test sheets are within the public practice-training subset, not the project’s undisclosed heldout split.",
+  "reproduction": "Save python as /tmp/pg042_bifolio.py; run PYTHONPATH=. PYTHONHASHSEED=0 python3 /tmp/pg042_bifolio.py from a checkout with the pinned LSI, ZL and IT files. Save replay_python as /tmp/pg041-original.py and run the same way to reproduce all 11 lines of replay_output. LSI entries are read as latin1 so ASCII metadata survives non-UTF-8 glyph bytes.",
+  "replay_python": "import re, random, collections, statistics, json, itertools\nfrom vs import corpus,ivtff\nSEED=69173\n\ndef leaf(p): return re.match(r'(f\\d+)',p.id).group(1)\nallpages=corpus.pages('zl'); leaves=sorted({leaf(p) for p in allpages}); r=random.Random(SEED); r.shuffle(leaves); hold=set(leaves[:len(leaves)//5])\n\ndef lines(p):\n return [[w if not ivtff.uncertain(w) and w.isalpha() else None for w in ln.words] for ln in p.lines if ln.unit=='P']\ntrain=[p for p in allpages if leaf(p) not in hold]; words=[w for p in train for l in lines(p) for w in l if w]; counts=collections.Counter(words); pop=list(counts); weights=list(counts.values()); n=sum(weights); cumulative=list(itertools.accumulate(weights)); iid=sum((v/n)**2 for v in weights); pairs=[(x,y) for p in train for l in lines(p) for x,y in zip(l,l[1:]) if x and y]; adjacent=sum(x==y for x,y in pairs)/len(pairs); sticky=max(0.,(adjacent-iid)/(1-iid)); print('fit',json.dumps({'train_leaves':len(leaves)-len(hold),'test_leaves':len(hold),'train_tokens':n,'train_pairs':len(pairs),'iid':iid,'adjacent':adjacent,'sticky':sticky}),flush=True)\n\ndef features(pages):\n stream=[]; rep=tot=0\n for page in pages:\n  for l in page:\n   for a,b in zip(l,l[1:]):\n    if a and b: tot+=1;rep+=a==b\n   stream.extend(x for x in l if x)\n out=[rep/tot]\n for size in [500,1000,2000,4000]:\n  c=collections.Counter(stream[:size]); out.append(sum(v==1 for v in c.values())/size)\n return out\n\ndef sample(layout,mode,r):\n out=[]\n for pg in layout:\n  page=[]; local=[]\n  for line in pg:\n   a=[]; prev=None\n   for w in line:\n    if w is None: a.append(None);prev=None;continue\n    if prev is not None and r.random()<sticky: val=prev\n    elif mode!='global' and local and r.random()<0.25:\n     val=r.choice(local)\n     if mode=='productive':\n      i=r.randrange(len(val)); val=val[:i]+r.choice('aeioktdlsrny')+val[i+1:]\n    else: val=r.choices(pop,cum_weights=cumulative,k=1)[0]\n    a.append(val);local.append(val);prev=val\n   page.append(a)\n  out.append(page)\n return out\nfor trans in ['zl','it']:\n pages=[p for p in corpus.pages(trans) if leaf(p) in hold]; layout=[lines(p) for p in pages]; obs=features(layout); print('observed',trans,len(pages),obs,flush=True)\n for mode in ['global','local','productive']:\n  rs=random.Random(SEED+11); results=[features(sample(layout,mode,rs)) for _ in range(100)]; cols=list(zip(*results)); print('sim',trans,mode,json.dumps([[round(statistics.mean(c),5),round(min(c),5),round(max(c),5)] for c in cols]),flush=True)\nfor trans in ['zl','it']:\n by=collections.defaultdict(lambda:[0,0])\n for p in corpus.pages(trans):\n  if leaf(p) not in hold: continue\n  for l in lines(p):\n   for x,y in zip(l,l[1:]):\n    if x and y: by[leaf(p)][1]+=1;by[leaf(p)][0]+=x==y\n v=list(by.values()); b=random.Random(SEED+29); samples=[]\n for _ in range(1999):\n  draw=[b.choice(v) for _ in v]; samples.append(sum(x[0] for x in draw)/sum(x[1] for x in draw))\n samples.sort(); print('leaf_bootstrap_repeat',trans,round(samples[49],6),round(samples[1949],6),flush=True)\n",
+  "replay_verified_line_count": 11,
+  "results": {
+    "design": {
+      "seed": 69042,
+      "sheet_pair_source": "LSI-IVTFF bX=fN+fM annotations, 52 unique nonconflicting pairs covering all current f-numbers; number grouping is not physical-sheet grouping",
+      "legacy_split_crossed_bifolia": [
+        [
+          "f1",
+          "f8"
+        ],
+        [
+          "f103",
+          "f116"
+        ],
+        [
+          "f11",
+          "f14"
+        ],
+        [
+          "f16",
+          "f9"
+        ],
+        [
+          "f19",
+          "f22"
+        ],
+        [
+          "f20",
+          "f21"
+        ],
+        [
+          "f28",
+          "f29"
+        ],
+        [
+          "f34",
+          "f39"
+        ],
+        [
+          "f42",
+          "f47"
+        ],
+        [
+          "f50",
+          "f55"
+        ],
+        [
+          "f51",
+          "f54"
+        ],
+        [
+          "f71",
+          "f72"
+        ],
+        [
+          "f76",
+          "f83"
+        ],
+        [
+          "f77",
+          "f82"
+        ],
+        [
+          "f85",
+          "f86"
+        ],
+        [
+          "f87",
+          "f90"
+        ],
+        [
+          "f94",
+          "f95"
+        ]
+      ],
+      "heldout_bifolia": [
+        [
+          "f18",
+          "f23"
+        ],
+        [
+          "f19",
+          "f22"
+        ],
+        [
+          "f27",
+          "f30"
+        ],
+        [
+          "f44",
+          "f45"
+        ],
+        [
+          "f51",
+          "f54"
+        ],
+        [
+          "f52",
+          "f53"
+        ],
+        [
+          "f57",
+          "f66"
+        ],
+        [
+          "f69",
+          "f70"
+        ],
+        [
+          "f87",
+          "f90"
+        ],
+        [
+          "f94",
+          "f95"
+        ]
+      ],
+      "tuning_bifolia": [
+        [
+          "f102",
+          "f99"
+        ],
+        [
+          "f16",
+          "f9"
+        ],
+        [
+          "f17",
+          "f24"
+        ],
+        [
+          "f25",
+          "f32"
+        ],
+        [
+          "f28",
+          "f29"
+        ],
+        [
+          "f35",
+          "f38"
+        ],
+        [
+          "f36",
+          "f37"
+        ],
+        [
+          "f50",
+          "f55"
+        ],
+        [
+          "f67",
+          "f68"
+        ],
+        [
+          "f93",
+          "f96"
+        ]
+      ],
+      "fit_bifolia_count": 32,
+      "public_scope": "only ZL/IT practice-training pages used for new split; not project hidden pages",
+      "selection_grid": [
+        0.0,
+        0.05,
+        0.1,
+        0.2,
+        0.3
+      ],
+      "sticky": "estimated once from fit data during tuning, then refitted on all non-test public sheets",
+      "tuning_score": "mean squared normalized errors for repeat and first 500/1000/2000 singleton-token fractions; scales 0.01, 0.1, 0.1, 0.1; simulated mean across 10 samples per grid point",
+      "model_complexity": "local and productive use same single nominal tuning grid; global has no q parameter; equal effective complexity is not established",
+      "evaluation": "100 predictive samples per model and witness, one fixed heldout sheet set; fourth 4000-word point only if available",
+      "uncertainty": "leave-one-sheet-out ranges for observed ordered-prefix curves, not confidence intervals; witnesses share sheets"
+    },
+    "fit_parameters": {
+      "training_words": 22968,
+      "training_pairs": 20329,
+      "iid": 0.003752369841171052,
+      "adjacent_repeat": 0.009493826553199863,
+      "sticky": 0.005763081926843296
+    },
+    "tuning_observed": [
+      0.008426966292134831,
+      0.522,
+      0.405,
+      0.325,
+      null
+    ],
+    "tuning_scores": {
+      "global": {
+        "0.0": 0.05331450755902042
+      },
+      "local": {
+        "0.0": 0.09300503400770116,
+        "0.05": 0.27729472146824913,
+        "0.1": 0.8278886892437824,
+        "0.2": 2.167160641727686,
+        "0.3": 4.5970345674472926
+      },
+      "productive": {
+        "0.0": 0.07561561876656993,
+        "0.05": 0.03307743561419011,
+        "0.1": 0.14682043791819205,
+        "0.2": 0.5512291939938135,
+        "0.3": 1.2285420354910994
+      }
+    },
+    "selected_q": {
+      "global": 0.0,
+      "local": 0.0,
+      "productive": 0.05
+    },
+    "refit_parameters": {
+      "training_words": 26325,
+      "training_pairs": 23177,
+      "iid": 0.0035931613109200953,
+      "adjacent_repeat": 0.009362730292962852,
+      "sticky": 0.005790374732507331
+    },
+    "witnesses": {
+      "zl": {
+        "page_count": 38,
+        "observed": [
+          0.008400152730049638,
+          0.386,
+          0.363,
+          0.3505,
+          null
+        ],
+        "leave_one_sheet_ranges": [
+          {
+            "valid": 10,
+            "min": 0.007089241034195163,
+            "max": 0.009927797833935019
+          },
+          {
+            "valid": 10,
+            "min": 0.386,
+            "max": 0.43
+          },
+          {
+            "valid": 10,
+            "min": 0.344,
+            "max": 0.416
+          },
+          {
+            "valid": 10,
+            "min": 0.3505,
+            "max": 0.393
+          },
+          {
+            "valid": 0,
+            "min": null,
+            "max": null
+          }
+        ],
+        "leave_one_sheet": {
+          "f18+f23": [
+            0.007772020725388601,
+            0.42,
+            0.398,
+            0.387,
+            null
+          ],
+          "f19+f22": [
+            0.008982035928143712,
+            0.43,
+            0.416,
+            0.393,
+            null
+          ],
+          "f27+f30": [
+            0.008329862557267805,
+            0.386,
+            0.344,
+            0.3665,
+            null
+          ],
+          "f44+f45": [
+            0.007089241034195163,
+            0.386,
+            0.374,
+            0.3755,
+            null
+          ],
+          "f51+f54": [
+            0.007563025210084034,
+            0.386,
+            0.363,
+            0.373,
+            null
+          ],
+          "f52+f53": [
+            0.008789452656811825,
+            0.386,
+            0.363,
+            0.353,
+            null
+          ],
+          "f57+f66": [
+            0.008329679964927663,
+            0.386,
+            0.363,
+            0.3545,
+            null
+          ],
+          "f69+f70": [
+            0.008497489378138278,
+            0.386,
+            0.363,
+            0.3505,
+            null
+          ],
+          "f87+f90": [
+            0.009927797833935019,
+            0.386,
+            0.363,
+            0.3505,
+            null
+          ],
+          "f94+f95": [
+            0.008841321544904607,
+            0.386,
+            0.363,
+            0.3505,
+            null
+          ]
+        },
+        "models": {
+          "global": {
+            "mean": [
+              0.00933180603283696,
+              0.5056,
+              0.40465,
+              0.31634,
+              null
+            ],
+            "min": [
+              0.004963726613211149,
+              0.438,
+              0.357,
+              0.289,
+              null
+            ],
+            "max": [
+              0.014127529591447117,
+              0.562,
+              0.446,
+              0.3355,
+              null
+            ],
+            "joint_score_against_observed": 0.4613616882883526
+          },
+          "local": {
+            "mean": [
+              0.009205803741886216,
+              0.50188,
+              0.40276,
+              0.314865,
+              null
+            ],
+            "min": [
+              0.0057273768613974796,
+              0.46,
+              0.362,
+              0.291,
+              null
+            ],
+            "max": [
+              0.014891179839633447,
+              0.564,
+              0.45,
+              0.336,
+              null
+            ],
+            "joint_score_against_observed": 0.43554075406012666
+          },
+          "productive": {
+            "mean": [
+              0.00930507827415044,
+              0.5253,
+              0.42829,
+              0.345845,
+              null
+            ],
+            "min": [
+              0.0030546009927453228,
+              0.468,
+              0.386,
+              0.314,
+              null
+            ],
+            "max": [
+              0.013745704467353952,
+              0.594,
+              0.468,
+              0.3715,
+              null
+            ],
+            "joint_score_against_observed": 0.6304785996988826
+          }
+        }
+      },
+      "it": {
+        "page_count": 38,
+        "observed": [
+          0.008409785932721712,
+          0.41,
+          0.381,
+          0.3625,
+          null
+        ],
+        "leave_one_sheet_ranges": [
+          {
+            "valid": 10,
+            "min": 0.0071040534893439195,
+            "max": 0.009950248756218905
+          },
+          {
+            "valid": 10,
+            "min": 0.41,
+            "max": 0.462
+          },
+          {
+            "valid": 10,
+            "min": 0.358,
+            "max": 0.427
+          },
+          {
+            "valid": 10,
+            "min": 0.3595,
+            "max": 0.3995
+          },
+          {
+            "valid": 0,
+            "min": null,
+            "max": null
+          }
+        ],
+        "leave_one_sheet": {
+          "f18+f23": [
+            0.007778738115816767,
+            0.438,
+            0.408,
+            0.3905,
+            null
+          ],
+          "f19+f22": [
+            0.008982035928143712,
+            0.462,
+            0.427,
+            0.3995,
+            null
+          ],
+          "f27+f30": [
+            0.007896924355777223,
+            0.41,
+            0.358,
+            0.3765,
+            null
+          ],
+          "f44+f45": [
+            0.0071040534893439195,
+            0.41,
+            0.402,
+            0.3865,
+            null
+          ],
+          "f51+f54": [
+            0.007559848803023939,
+            0.41,
+            0.381,
+            0.381,
+            null
+          ],
+          "f52+f53": [
+            0.008771929824561403,
+            0.41,
+            0.381,
+            0.3685,
+            null
+          ],
+          "f57+f66": [
+            0.00877963125548727,
+            0.41,
+            0.381,
+            0.3595,
+            null
+          ],
+          "f69+f70": [
+            0.008513931888544891,
+            0.41,
+            0.381,
+            0.3655,
+            null
+          ],
+          "f87+f90": [
+            0.009950248756218905,
+            0.41,
+            0.381,
+            0.3625,
+            null
+          ],
+          "f94+f95": [
+            0.008916001877053027,
+            0.41,
+            0.381,
+            0.3625,
+            null
+          ]
+        },
+        "models": {
+          "global": {
+            "mean": [
+              0.009216360856269113,
+              0.5068,
+              0.40612,
+              0.31745,
+              null
+            ],
+            "min": [
+              0.005351681957186544,
+              0.464,
+              0.363,
+              0.2945,
+              null
+            ],
+            "max": [
+              0.016055045871559634,
+              0.582,
+              0.441,
+              0.341,
+              null
+            ],
+            "joint_score_against_observed": 0.33338612178057414
+          },
+          "local": {
+            "mean": [
+              0.009346330275229358,
+              0.50184,
+              0.40483,
+              0.31705,
+              null
+            ],
+            "min": [
+              0.005733944954128441,
+              0.434,
+              0.355,
+              0.291,
+              null
+            ],
+            "max": [
+              0.012996941896024464,
+              0.58,
+              0.447,
+              0.3365,
+              null
+            ],
+            "joint_score_against_observed": 0.31280170304477745
+          },
+          "productive": {
+            "mean": [
+              0.009453363914373089,
+              0.5323,
+              0.4353,
+              0.34708,
+              null
+            ],
+            "min": [
+              0.004969418960244648,
+              0.476,
+              0.384,
+              0.318,
+              null
+            ],
+            "max": [
+              0.01529051987767584,
+              0.598,
+              0.476,
+              0.369,
+              null
+            ],
+            "joint_score_against_observed": 0.4955603405109934
+          }
+        }
+      }
+    }
+  }
 }
