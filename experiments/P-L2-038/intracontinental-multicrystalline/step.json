@@ -1,0 +1,232 @@
+{
+  "title": "Leaf-clustered practice intervals retain four opening-glyph enrichments",
+  "statement": "On the public practice evaluation split, the frozen first-word rules reproduce the previous ZL and IT counts. Grouping page sides by numbered leaf gives positive exploratory 95% percentile intervals for k, t, p and f in both witnesses. Requiring the prior P locus number to be exactly one less removes ten continuation lines in each witness with little change. Among 645 shared included locus IDs, eight opening/continuation classifications and eleven onset characters disagree. This is not a hidden-page test or an annotation of visually interrupted paragraphs: consecutive locator numbers are only a proxy for adjacency, and folded panels on one numbered folio are conservatively clustered together.",
+  "program": "L2",
+  "check": "Freeze these rules and evaluate on hidden folios using both witnesses, leaf-clustered intervals and independently annotated visual interruptions. Check locator adjacency against page images and report selection and transcription disagreements.",
+  "on_path": false,
+  "hard": false,
+  "evidence": {
+    "split": "public practice evaluation only",
+    "bootstrap": "5000 resamples of numbered leaves with replacement, random.Random seed 1298; percentile endpoints",
+    "interruption_limit": "No scan annotations were made; only consecutive locator-number sensitivity was tested.",
+    "results": {
+      "original": {
+        "zl": {
+          "leaves": 29,
+          "open": 104,
+          "cont": 542,
+          "glyphs": {
+            "k": {
+              "counts": [
+                11,
+                7
+              ],
+              "difference": 0.092854,
+              "ci": [
+                0.034212,
+                0.166224
+              ]
+            },
+            "t": {
+              "counts": [
+                23,
+                38
+              ],
+              "difference": 0.151043,
+              "ci": [
+                0.065558,
+                0.249107
+              ]
+            },
+            "p": {
+              "counts": [
+                44,
+                7
+              ],
+              "difference": 0.410162,
+              "ci": [
+                0.232597,
+                0.556103
+              ]
+            },
+            "f": {
+              "counts": [
+                5,
+                2
+              ],
+              "difference": 0.044387,
+              "ci": [
+                0.010524,
+                0.086043
+              ]
+            }
+          }
+        },
+        "it": {
+          "leaves": 29,
+          "open": 115,
+          "cont": 536,
+          "glyphs": {
+            "k": {
+              "counts": [
+                11,
+                7
+              ],
+              "difference": 0.082592,
+              "ci": [
+                0.028281,
+                0.151095
+              ]
+            },
+            "t": {
+              "counts": [
+                26,
+                36
+              ],
+              "difference": 0.158923,
+              "ci": [
+                0.075426,
+                0.245935
+              ]
+            },
+            "p": {
+              "counts": [
+                44,
+                7
+              ],
+              "difference": 0.369549,
+              "ci": [
+                0.227329,
+                0.489919
+              ]
+            },
+            "f": {
+              "counts": [
+                6,
+                2
+              ],
+              "difference": 0.048443,
+              "ci": [
+                0.008315,
+                0.090677
+              ]
+            }
+          }
+        }
+      },
+      "adjacent": {
+        "zl": {
+          "leaves": 29,
+          "open": 104,
+          "cont": 532,
+          "glyphs": {
+            "k": {
+              "counts": [
+                11,
+                7
+              ],
+              "difference": 0.092611,
+              "ci": [
+                0.033892,
+                0.16598
+              ]
+            },
+            "t": {
+              "counts": [
+                23,
+                38
+              ],
+              "difference": 0.149725,
+              "ci": [
+                0.063942,
+                0.248134
+              ]
+            },
+            "p": {
+              "counts": [
+                44,
+                7
+              ],
+              "difference": 0.409919,
+              "ci": [
+                0.232249,
+                0.555929
+              ]
+            },
+            "f": {
+              "counts": [
+                5,
+                2
+              ],
+              "difference": 0.044318,
+              "ci": [
+                0.010421,
+                0.085833
+              ]
+            }
+          }
+        },
+        "it": {
+          "leaves": 29,
+          "open": 115,
+          "cont": 526,
+          "glyphs": {
+            "k": {
+              "counts": [
+                11,
+                7
+              ],
+              "difference": 0.082344,
+              "ci": [
+                0.027904,
+                0.150878
+              ]
+            },
+            "t": {
+              "counts": [
+                26,
+                36
+              ],
+              "difference": 0.157646,
+              "ci": [
+                0.073503,
+                0.245047
+              ]
+            },
+            "p": {
+              "counts": [
+                44,
+                7
+              ],
+              "difference": 0.369301,
+              "ci": [
+                0.227329,
+                0.48963
+              ]
+            },
+            "f": {
+              "counts": [
+                6,
+                2
+              ],
+              "difference": 0.048372,
+              "ci": [
+                0.008222,
+                0.090463
+              ]
+            }
+          }
+        }
+      },
+      "matching": {
+        "common_ids": 645,
+        "status_disagreements": 8,
+        "onset_disagreements": 11,
+        "only_zl": 1,
+        "only_it": 6
+      }
+    },
+    "python_script": "import re,random,json,collections\nfrom vs import corpus,ivtff\nG='ktpf'\ndef collect(ed,adj):\n rows={}\n for p in corpus.split_pages('practice',ed)[1]:\n  prev=None\n  for ln in p.lines:\n   if ln.unit!='P': continue\n   words=ln.words[:1] if ln.words and not ivtff.uncertain(ln.words[0]) else []\n   isopen=ln.para_start\n   cont=not isopen and prev is not None and not prev.para_end and (not adj or ln.n==prev.n+1)\n   if words and (isopen or cont): rows[ln.id]=(re.match(r'f\\d+',p.id)[0],isopen,words[0][0])\n   prev=ln\n return rows\ndef calc(rows):\n leaves=collections.defaultdict(list)\n for leaf,o,g in rows.values(): leaves[leaf].append((o,g))\n keys=sorted(leaves)\n def effect(items,g):\n  a=[v==g for op,v in items if op]; b=[v==g for op,v in items if not op]\n  return sum(a)/len(a)-sum(b)/len(b) if a and b else None\n allrows=sum((leaves[k] for k in keys),[]); rng=random.Random(1298); draws={g:[] for g in G}\n for _ in range(5000):\n  items=sum((leaves[rng.choice(keys)] for _ in keys),[])\n  for g in G:\n   v=effect(items,g)\n   if v is not None: draws[g].append(v)\n return {'leaves':len(keys),'open':sum(op for op,_ in allrows),'cont':sum(not op for op,_ in allrows),'glyphs':{g:{'counts':[sum(op and v==g for op,v in allrows),sum(not op and v==g for op,v in allrows)],'difference':round(effect(allrows,g),6),'ci':[round(sorted(draws[g])[int((len(draws[g])-1)*q)],6) for q in (.025,.975)]} for g in G}}\na=collect('zl',False);b=collect('it',False)\nmatched=a.keys() & b.keys(); out={'original':{ed:calc(collect(ed,False)) for ed in ('zl','it')},'adjacent':{ed:calc(collect(ed,True)) for ed in ('zl','it')},'matching':{'common_ids':len(matched),'status_disagreements':sum(a[k][1]!=b[k][1] for k in matched),'onset_disagreements':sum(a[k][2]!=b[k][2] for k in matched),'only_zl':len(a.keys()-b.keys()),'only_it':len(b.keys()-a.keys())}}\nprint(json.dumps(out,indent=2))\n",
+    "script_sha256": "f174fac79c972b7194ab9fc4f57d39107850feff4fbca2b093a9c504c7504b71"
+  }
+}
