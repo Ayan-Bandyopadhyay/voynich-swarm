@@ -260,7 +260,8 @@ def _locations(detail):
         # Older non-circular catalogues identify the row in IDs such as row1-jar and r1-jar.
         row = re.match(r"^(?:row|r)([1-9]\d*)[-_]", str(o.get("id", "")), re.I) if rows_described else None
         features = normalize(o.get("features"))
-        out[i] = _Location(kind_class(o["kind"]), features.pop("ring", None), row[1] if row else None,
+        # the literal kind: for a label link, a root and a plant are not shown to be the same drawing
+        out[i] = _Location(o["kind"], features.pop("ring", None), row[1] if row else None,
                            clock_angle(o), features)
     return out
 
