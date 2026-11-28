@@ -1,11 +1,784 @@
 {
-  "title": "Compare a training-only workshop cipher adaptation and ablations",
+  "title": "Training-only workshop adaptation underpredicts boundary association",
   "program": "G",
   "on_path": false,
   "hard": false,
-  "statement": "Freeze the workshop K=2 model’s archive tables and main parameters, fit boundary-choice preferences and line-length sampling only on public training sheets, and measure predeclared boundary and local-repeat statistics on ten heldout physical sheets. Compare no-sandhi and no-reuse ablations in ZL and Takahashi. This independent adaptation changes preprocessing and does not claim bit-for-bit identity with the released generator.",
+  "statement": "On ten public test bifolia, the ZL within-line boundary MI excess over 19 within-line shuffles is 0.1821 bits. Ten generated K=2/reuse samples average 0.0907, compared with 0.0016 for the K=1 no-sandhi ablation and 0.0955 for K=2 without unit reuse. ZL exact adjacent repeat rate is 1.03% observed, 1.18% for K=2/reuse, and 0.15% without reuse; exactly-one-EVA-unit adjacent edits are 4.49%, 2.67% and 1.67% respectively. Takahashi gives similar descriptive results on the same sheets. This is a restricted exploratory battery, not a heldout verdict on the original published model: the independently implemented adaptation uses training-only lift, breaks at uncertain tokens, samples training line lengths and does not add a separate spelling-noise layer. No acceptance thresholds were chosen, and ten simulations are not independent manuscripts.",
   "check": "Reproduce the script and fixed archive hashes, run a broader heldout battery, include independently fitted nonlanguage controls and acceptance tolerances, and evaluate on genuinely unseen physical sheets.",
   "source": "Vitaly Averyanov, A Workshop Cipher, Zenodo replication archive https://zenodo.org/records/23552487, file voynich_replication_v1.2.zip (sha256 088fe2f41f94de1cd7635a4e769847d419d155328bc535e6137d219c89522229). Reviewed gen_full, test_hybrid, voy_parse and lift_table; reimplementation does not import or execute archive code.",
   "script_sha256": "7c097ecb1181c8d6a1290fda187691439cb0fd86eaa68d42961b5a22bc8c1b65",
-  "python": "import collections,csv,hashlib,io,itertools,json,math,random,re,statistics,zipfile\nfrom vs import corpus,ivtff\nARCH='/tmp/workshop-v1.2.zip';SHA='088fe2f41f94de1cd7635a4e769847d419d155328bc535e6137d219c89522229';assert hashlib.sha256(open(ARCH,'rb').read()).hexdigest()==SHA\nz=zipfile.ZipFile(ARCH);tabletext=z.read('voynich_replication/data/research/corpora/naibbe_tables_greshko2025.csv').decode('utf-8-sig');pliny=z.read('voynich_replication/data/research/pliny_norm.txt').decode('utf-8',errors='ignore');TAB={'unigram':collections.defaultdict(dict),'prefix':collections.defaultdict(dict),'suffix':collections.defaultdict(dict)}\nfor row in csv.DictReader(io.StringIO(tabletext)):\n state,table,letter=row['code'].split('_');TAB[state][table][letter]=row['glyphs']\nCARD={'alpha':28,'beta1':14,'beta2':11,'beta3':11,'gamma1':7,'gamma2':7};TABLES=list(CARD);WEIGHTS=list(CARD.values());ALPHABET=set(TAB['unigram']['alpha']);SEED=70041;REPS=10;SHUFFLES=19\nls=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',ls)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError('ambiguous bifolium')\n  mp[f]=pair\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\nzpublic,_=corpus.split_pages('practice','zl');groups=sorted({mp[folio(p)] for p in zpublic});r=random.Random(SEED);r.shuffle(groups);held=set(groups[:10]);train=set(groups[10:]);assert held.isdisjoint(train)\ndef lines(pages):\n out=[]\n for p in pages:\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   run=[]\n   for w in ln.words:\n    if re.fullmatch('[a-z]+',w):run.append(w)\n    else:\n     if len(run)>=3:out.append(run)\n     run=[]\n   if len(run)>=3:out.append(run)\n return out\ndef glyphs(w):return ivtff.segment(w,'eva-basic')\ndef pairs_of(lines):return [(glyphs(a)[-1],glyphs(b)[0]) for ln in lines for a,b in zip(ln,ln[1:])]\ndef lift_table(lines):\n ps=pairs_of(lines);j=collections.Counter(ps);e=collections.Counter(a for a,b in ps);s=collections.Counter(b for a,b in ps);n=len(ps);return {(a,b):(j[a,b]+1)/(e[a]*s[b]/n+1) for a in e for b in s}\ndef plaintext_units():\n txt=''.join(re.findall('[a-z]+',pliny.lower())).replace('w','uu').replace('j','i').replace('k','c');txt=''.join(c for c in txt if c in ALPHABET);rng=random.Random(200);out=[];i=0\n while i<len(txt):\n  n=1 if i==len(txt)-1 or rng.random()<17/36 else 2;out.append(txt[i:i+n]);i+=n\n return out\nUNITS=plaintext_units();train_lines=lines([p for p in zpublic if mp[folio(p)] in train]);lens=[len(x) for x in train_lines];SCORE=lift_table(train_lines)\ndef generate(ntok,K,lam,seed):\n rnd=random.Random(seed);idx=0;out=[];total=0\n def once(u,weights):\n  if len(u)==1:return TAB['unigram'][rnd.choices(TABLES,weights)[0]][u]\n  return TAB['prefix'][rnd.choices(TABLES,weights)[0]][u[0]]+TAB['suffix'][rnd.choices(TABLES,weights)[0]][u[1]]\n def enc(u,weights,prev):\n  candidates=[once(u,weights) for _ in range(K)]\n  if prev is None or K==1:return candidates[0]\n  return max(candidates,key=lambda w:SCORE.get((prev,glyphs(w)[0]),.5))\n while total<ntok:\n  sub=rnd.sample(range(len(TABLES)),3);weights=[WEIGHTS[i] if i in sub else 0 for i in range(len(TABLES))]\n  for _ in range(40):\n   length=rnd.choice(lens);line=[];used=[];prev=None\n   while len(line)<length and idx<len(UNITS):\n    if used and rnd.random()<lam:u=rnd.choice(used)\n    else:u=UNITS[idx];idx+=1\n    used.append(u);w=enc(u,weights,prev)\n    if line and w==line[-1]:w=enc(u,weights,prev)\n    prev=glyphs(w)[-1];line.append(w)\n   if len(line)>=3:\n    take=min(len(line),ntok-total);out.append(line[:take]);total+=take\n   if idx>=len(UNITS):idx=0\n   if total>=ntok:break\n return out\ndef mi(ps):\n c=collections.Counter(ps);n=sum(c.values());a=collections.Counter();b=collections.Counter()\n for (x,y),v in c.items():a[x]+=v;b[y]+=v\n return sum(v/n*math.log2(v*n/(a[x]*b[y])) for (x,y),v in c.items()) if n else 0.\ndef edit1(a,b):\n a=glyphs(a);b=glyphs(b)\n if abs(len(a)-len(b))>1 or a==b:return False\n if len(a)==len(b):return sum(x!=y for x,y in zip(a,b))==1\n if len(a)>len(b):a,b=b,a\n i=j=0;skipped=0\n while i<len(a) and j<len(b):\n  if a[i]==b[j]:i+=1;j+=1\n  else:skipped+=1;j+=1\n  if skipped>1:return False\n return True\ndef metrics(lines,seed):\n ep=pairs_of(lines);obs=mi(ep);rng=random.Random(seed);null=[]\n for _ in range(SHUFFLES):\n  shuffled=[]\n  for ln in lines:\n   a=ln[:];rng.shuffle(a);shuffled.append(a)\n  null.append(mi(pairs_of(shuffled)))\n counts=collections.Counter(ep);n=len(ep);pe=sum(c for (a,b),c in counts.items() if a=='y');ps=sum(c for (a,b),c in counts.items() if b=='q');lift=counts['y','q']*n/(pe*ps) if pe and ps else None\n wordpairs=[(a,b) for ln in lines for a,b in zip(ln,ln[1:])];total=len(wordpairs)\n return {'words':sum(map(len,lines)),'lines':len(lines),'pairs':total,'boundary_mi':obs,'boundary_excess_within_line_shuffle':obs-statistics.mean(null),'y_to_q_lift':lift,'adjacent_exact_rate':sum(a==b for a,b in wordpairs)/total,'adjacent_edit1_rate':sum(edit1(a,b) for a,b in wordpairs)/total}\nCONFIG={'full_K2_reuse':(2,.22),'no_sandhi_K1':(1,.22),'no_reuse_K2':(2,0.)};out={'design':{'archive_sha256':SHA,'seed':SEED,'heldout_bifolia':[list(x) for x in sorted(held)],'training_bifolia_count':len(train),'scope':'public practice-training pages only; 10 physical bifolia held out; project secret split never accessed','mechanism':'independent adaptation of author gen_full K=2, sec_K=3, lambda=.22, 40 lines/section, one antirepetition retry, fixed archive tables and Pliny; line-length distribution and boundary-lift preference are fit ONLY on ZL training sheets','differences_from_archive':'author code imports SCORE fitted on full transcript; this replay derives a separate training-only SCORE. We break at uncertain tokens, use our EVA-basic parser, trim final line to the real token count, and replace the author global shuffle with within-line shuffles. No claim of bit-for-bit implementation identity.','controls':CONFIG,'replicates':REPS,'mi_null_shuffles':SHUFFLES,'metrics':'absolute boundary MI, excess over within-line shuffles, y→q lift, exact adjacent repeats and exactly-one-EVA-unit edits; no preselected acceptance tolerance','independence':'IT and ZL are two transcriptions of overlapping physical sheets; simulations are repeated draws, not independent manuscripts'},'training':{'lines':len(train_lines),'words':sum(map(len,train_lines)),'glyph_pair_entries':len(SCORE)},'witnesses':{}}\nfor trans in ('zl','it'):\n public,_=corpus.split_pages('practice',trans);test=lines([p for p in public if mp[folio(p)] in held]);ntok=sum(map(len,test));obs=metrics(test,SEED+1);results={}\n for name,(K,lam) in CONFIG.items():\n  samples=[]\n  for j in range(REPS):\n   generated=generate(ntok,K,lam,SEED+100*j+K+int(lam*1000));samples.append(metrics(generated,SEED+1000+j))\n  results[name]={'samples':samples,'mean':{k:statistics.mean(v[k] for v in samples if v[k] is not None) for k in ('boundary_mi','boundary_excess_within_line_shuffle','y_to_q_lift','adjacent_exact_rate','adjacent_edit1_rate')}}\n out['witnesses'][trans]={'observed':obs,'models':results};print(trans,'complete',flush=True)\njson.dump(out,open('/tmp/k070_workshop_results.json','w'),indent=2)\n"
+  "python": "import collections,csv,hashlib,io,itertools,json,math,random,re,statistics,zipfile\nfrom vs import corpus,ivtff\nARCH='/tmp/workshop-v1.2.zip';SHA='088fe2f41f94de1cd7635a4e769847d419d155328bc535e6137d219c89522229';assert hashlib.sha256(open(ARCH,'rb').read()).hexdigest()==SHA\nz=zipfile.ZipFile(ARCH);tabletext=z.read('voynich_replication/data/research/corpora/naibbe_tables_greshko2025.csv').decode('utf-8-sig');pliny=z.read('voynich_replication/data/research/pliny_norm.txt').decode('utf-8',errors='ignore');TAB={'unigram':collections.defaultdict(dict),'prefix':collections.defaultdict(dict),'suffix':collections.defaultdict(dict)}\nfor row in csv.DictReader(io.StringIO(tabletext)):\n state,table,letter=row['code'].split('_');TAB[state][table][letter]=row['glyphs']\nCARD={'alpha':28,'beta1':14,'beta2':11,'beta3':11,'gamma1':7,'gamma2':7};TABLES=list(CARD);WEIGHTS=list(CARD.values());ALPHABET=set(TAB['unigram']['alpha']);SEED=70041;REPS=10;SHUFFLES=19\nls=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',ls)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError('ambiguous bifolium')\n  mp[f]=pair\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\nzpublic,_=corpus.split_pages('practice','zl');groups=sorted({mp[folio(p)] for p in zpublic});r=random.Random(SEED);r.shuffle(groups);held=set(groups[:10]);train=set(groups[10:]);assert held.isdisjoint(train)\ndef lines(pages):\n out=[]\n for p in pages:\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   run=[]\n   for w in ln.words:\n    if re.fullmatch('[a-z]+',w):run.append(w)\n    else:\n     if len(run)>=3:out.append(run)\n     run=[]\n   if len(run)>=3:out.append(run)\n return out\ndef glyphs(w):return ivtff.segment(w,'eva-basic')\ndef pairs_of(lines):return [(glyphs(a)[-1],glyphs(b)[0]) for ln in lines for a,b in zip(ln,ln[1:])]\ndef lift_table(lines):\n ps=pairs_of(lines);j=collections.Counter(ps);e=collections.Counter(a for a,b in ps);s=collections.Counter(b for a,b in ps);n=len(ps);return {(a,b):(j[a,b]+1)/(e[a]*s[b]/n+1) for a in e for b in s}\ndef plaintext_units():\n txt=''.join(re.findall('[a-z]+',pliny.lower())).replace('w','uu').replace('j','i').replace('k','c');txt=''.join(c for c in txt if c in ALPHABET);rng=random.Random(200);out=[];i=0\n while i<len(txt):\n  n=1 if i==len(txt)-1 or rng.random()<17/36 else 2;out.append(txt[i:i+n]);i+=n\n return out\nUNITS=plaintext_units();train_lines=lines([p for p in zpublic if mp[folio(p)] in train]);lens=[len(x) for x in train_lines];SCORE=lift_table(train_lines)\ndef generate(ntok,K,lam,seed):\n rnd=random.Random(seed);idx=0;out=[];total=0\n def once(u,weights):\n  if len(u)==1:return TAB['unigram'][rnd.choices(TABLES,weights)[0]][u]\n  return TAB['prefix'][rnd.choices(TABLES,weights)[0]][u[0]]+TAB['suffix'][rnd.choices(TABLES,weights)[0]][u[1]]\n def enc(u,weights,prev):\n  candidates=[once(u,weights) for _ in range(K)]\n  if prev is None or K==1:return candidates[0]\n  return max(candidates,key=lambda w:SCORE.get((prev,glyphs(w)[0]),.5))\n while total<ntok:\n  sub=rnd.sample(range(len(TABLES)),3);weights=[WEIGHTS[i] if i in sub else 0 for i in range(len(TABLES))]\n  for _ in range(40):\n   length=rnd.choice(lens);line=[];used=[];prev=None\n   while len(line)<length and idx<len(UNITS):\n    if used and rnd.random()<lam:u=rnd.choice(used)\n    else:u=UNITS[idx];idx+=1\n    used.append(u);w=enc(u,weights,prev)\n    if line and w==line[-1]:w=enc(u,weights,prev)\n    prev=glyphs(w)[-1];line.append(w)\n   if len(line)>=3:\n    take=min(len(line),ntok-total);out.append(line[:take]);total+=take\n   if idx>=len(UNITS):idx=0\n   if total>=ntok:break\n return out\ndef mi(ps):\n c=collections.Counter(ps);n=sum(c.values());a=collections.Counter();b=collections.Counter()\n for (x,y),v in c.items():a[x]+=v;b[y]+=v\n return sum(v/n*math.log2(v*n/(a[x]*b[y])) for (x,y),v in c.items()) if n else 0.\ndef edit1(a,b):\n a=glyphs(a);b=glyphs(b)\n if abs(len(a)-len(b))>1 or a==b:return False\n if len(a)==len(b):return sum(x!=y for x,y in zip(a,b))==1\n if len(a)>len(b):a,b=b,a\n i=j=0;skipped=0\n while i<len(a) and j<len(b):\n  if a[i]==b[j]:i+=1;j+=1\n  else:skipped+=1;j+=1\n  if skipped>1:return False\n return True\ndef metrics(lines,seed):\n ep=pairs_of(lines);obs=mi(ep);rng=random.Random(seed);null=[]\n for _ in range(SHUFFLES):\n  shuffled=[]\n  for ln in lines:\n   a=ln[:];rng.shuffle(a);shuffled.append(a)\n  null.append(mi(pairs_of(shuffled)))\n counts=collections.Counter(ep);n=len(ep);pe=sum(c for (a,b),c in counts.items() if a=='y');ps=sum(c for (a,b),c in counts.items() if b=='q');lift=counts['y','q']*n/(pe*ps) if pe and ps else None\n wordpairs=[(a,b) for ln in lines for a,b in zip(ln,ln[1:])];total=len(wordpairs)\n return {'words':sum(map(len,lines)),'lines':len(lines),'pairs':total,'boundary_mi':obs,'boundary_excess_within_line_shuffle':obs-statistics.mean(null),'y_to_q_lift':lift,'adjacent_exact_rate':sum(a==b for a,b in wordpairs)/total,'adjacent_edit1_rate':sum(edit1(a,b) for a,b in wordpairs)/total}\nCONFIG={'full_K2_reuse':(2,.22),'no_sandhi_K1':(1,.22),'no_reuse_K2':(2,0.)};out={'design':{'archive_sha256':SHA,'seed':SEED,'heldout_bifolia':[list(x) for x in sorted(held)],'training_bifolia_count':len(train),'scope':'public practice-training pages only; 10 physical bifolia held out; project secret split never accessed','mechanism':'independent adaptation of author gen_full K=2, sec_K=3, lambda=.22, 40 lines/section, one antirepetition retry, fixed archive tables and Pliny; line-length distribution and boundary-lift preference are fit ONLY on ZL training sheets','differences_from_archive':'author code imports SCORE fitted on full transcript; this replay derives a separate training-only SCORE. We break at uncertain tokens, use our EVA-basic parser, trim final line to the real token count, and replace the author global shuffle with within-line shuffles. No claim of bit-for-bit implementation identity.','controls':CONFIG,'replicates':REPS,'mi_null_shuffles':SHUFFLES,'metrics':'absolute boundary MI, excess over within-line shuffles, y→q lift, exact adjacent repeats and exactly-one-EVA-unit edits; no preselected acceptance tolerance','independence':'IT and ZL are two transcriptions of overlapping physical sheets; simulations are repeated draws, not independent manuscripts'},'training':{'lines':len(train_lines),'words':sum(map(len,train_lines)),'glyph_pair_entries':len(SCORE)},'witnesses':{}}\nfor trans in ('zl','it'):\n public,_=corpus.split_pages('practice',trans);test=lines([p for p in public if mp[folio(p)] in held]);ntok=sum(map(len,test));obs=metrics(test,SEED+1);results={}\n for name,(K,lam) in CONFIG.items():\n  samples=[]\n  for j in range(REPS):\n   generated=generate(ntok,K,lam,SEED+100*j+K+int(lam*1000));samples.append(metrics(generated,SEED+1000+j))\n  results[name]={'samples':samples,'mean':{k:statistics.mean(v[k] for v in samples if v[k] is not None) for k in ('boundary_mi','boundary_excess_within_line_shuffle','y_to_q_lift','adjacent_exact_rate','adjacent_edit1_rate')}}\n out['witnesses'][trans]={'observed':obs,'models':results};print(trans,'complete',flush=True)\njson.dump(out,open('/tmp/k070_workshop_results.json','w'),indent=2)\n",
+  "design_notes": "The released Zenodo code test_sandhi.py initializes its SCORE from the whole transcript at import. We do not execute that code; this adaptation implements the reviewed gen_full mechanism with the same six archive tables, weights, Pliny stream, K=2, three-table sections, 40 lines per section, lambda=0.22 and one anti-repeat retry, but fits SCORE and line lengths only on ZL public training sheets. It excludes runs shorter than three words and uncertain-token crossings, trims the final generated line to the observed witness token count, and uses within-line shuffles instead of the archive’s global shuffle. It does not add the separate spelling-noise layer described in the paper. The two ablations change only K or lambda. Both witnesses transcribe overlapping physical sheets; 10 simulated runs measure Monte Carlo variability only. Pliny and model parameters were selected by the original researchers, so this is not an independent model-selection experiment.",
+  "reproduction": "Download https://zenodo.org/api/records/23552487/files/voynich_replication_v1.2.zip/content to /tmp/workshop-v1.2.zip and verify sha256 088fe2f41f94de1cd7635a4e769847d419d155328bc535e6137d219c89522229; save python to /tmp/k070_workshop.py and run PYTHONPATH=. PYTHONHASHSEED=0 python3 /tmp/k070_workshop.py from a checkout with pinned LSI, ZL and IT. The script reads only the table CSV and Pliny text as data from the archive and never executes archive code.",
+  "results": {
+    "design": {
+      "archive_sha256": "088fe2f41f94de1cd7635a4e769847d419d155328bc535e6137d219c89522229",
+      "seed": 70041,
+      "heldout_bifolia": [
+        [
+          "f1",
+          "f8"
+        ],
+        [
+          "f103",
+          "f116"
+        ],
+        [
+          "f11",
+          "f14"
+        ],
+        [
+          "f12",
+          "f13"
+        ],
+        [
+          "f16",
+          "f9"
+        ],
+        [
+          "f17",
+          "f24"
+        ],
+        [
+          "f20",
+          "f21"
+        ],
+        [
+          "f43",
+          "f46"
+        ],
+        [
+          "f49",
+          "f56"
+        ],
+        [
+          "f79",
+          "f80"
+        ]
+      ],
+      "training_bifolia_count": 42,
+      "scope": "public practice-training pages only; 10 physical bifolia held out; project secret split never accessed",
+      "mechanism": "independent adaptation of author gen_full K=2, sec_K=3, lambda=.22, 40 lines/section, one antirepetition retry, fixed archive tables and Pliny; line-length distribution and boundary-lift preference are fit ONLY on ZL training sheets",
+      "differences_from_archive": "author code imports SCORE fitted on full transcript; this replay derives a separate training-only SCORE. We break at uncertain tokens, use our EVA-basic parser, trim final line to the real token count, and replace the author global shuffle with within-line shuffles. No claim of bit-for-bit implementation identity.",
+      "controls": {
+        "full_K2_reuse": [
+          2,
+          0.22
+        ],
+        "no_sandhi_K1": [
+          1,
+          0.22
+        ],
+        "no_reuse_K2": [
+          2,
+          0.0
+        ]
+      },
+      "replicates": 10,
+      "mi_null_shuffles": 19,
+      "metrics": "absolute boundary MI, excess over within-line shuffles, y→q lift, exact adjacent repeats and exactly-one-EVA-unit edits; no preselected acceptance tolerance",
+      "independence": "IT and ZL are two transcriptions of overlapping physical sheets; simulations are repeated draws, not independent manuscripts"
+    },
+    "training": {
+      "lines": 2740,
+      "words": 23437,
+      "glyph_pair_entries": 675
+    },
+    "witnesses": {
+      "zl": {
+        "observed": {
+          "words": 5733,
+          "lines": 700,
+          "pairs": 5033,
+          "boundary_mi": 0.23764737729509328,
+          "boundary_excess_within_line_shuffle": 0.18205852724675894,
+          "y_to_q_lift": 1.7895914412400349,
+          "adjacent_exact_rate": 0.010331810053645937,
+          "adjacent_edit1_rate": 0.04490363600238426
+        },
+        "models": {
+          "full_K2_reuse": {
+            "samples": [
+              {
+                "words": 5733,
+                "lines": 676,
+                "pairs": 5057,
+                "boundary_mi": 0.11333513918524557,
+                "boundary_excess_within_line_shuffle": 0.08008981499170001,
+                "y_to_q_lift": 1.653799688102492,
+                "adjacent_exact_rate": 0.010480522048645443,
+                "adjacent_edit1_rate": 0.027091160767253313
+              },
+              {
+                "words": 5733,
+                "lines": 670,
+                "pairs": 5063,
+                "boundary_mi": 0.1274041530855586,
+                "boundary_excess_within_line_shuffle": 0.09700930446211065,
+                "y_to_q_lift": 1.578890495138543,
+                "adjacent_exact_rate": 0.012443215484890382,
+                "adjacent_edit1_rate": 0.031009283033774444
+              },
+              {
+                "words": 5733,
+                "lines": 664,
+                "pairs": 5069,
+                "boundary_mi": 0.12154886364983197,
+                "boundary_excess_within_line_shuffle": 0.08983314531641454,
+                "y_to_q_lift": 1.627603542712588,
+                "adjacent_exact_rate": 0.012231209311501283,
+                "adjacent_edit1_rate": 0.025646084040244623
+              },
+              {
+                "words": 5733,
+                "lines": 665,
+                "pairs": 5068,
+                "boundary_mi": 0.12438515801189491,
+                "boundary_excess_within_line_shuffle": 0.09672387827782944,
+                "y_to_q_lift": 1.7104824657734827,
+                "adjacent_exact_rate": 0.009273875295974744,
+                "adjacent_edit1_rate": 0.026243093922651933
+              },
+              {
+                "words": 5733,
+                "lines": 669,
+                "pairs": 5064,
+                "boundary_mi": 0.12205341439471855,
+                "boundary_excess_within_line_shuffle": 0.09260773328537561,
+                "y_to_q_lift": 1.6849078184556234,
+                "adjacent_exact_rate": 0.012045813586097947,
+                "adjacent_edit1_rate": 0.025868878357030015
+              },
+              {
+                "words": 5733,
+                "lines": 677,
+                "pairs": 5056,
+                "boundary_mi": 0.12040200940090326,
+                "boundary_excess_within_line_shuffle": 0.08601685023698347,
+                "y_to_q_lift": 1.6693654895205283,
+                "adjacent_exact_rate": 0.012064873417721519,
+                "adjacent_edit1_rate": 0.028876582278481014
+              },
+              {
+                "words": 5733,
+                "lines": 661,
+                "pairs": 5072,
+                "boundary_mi": 0.1271964575759718,
+                "boundary_excess_within_line_shuffle": 0.09553205110278755,
+                "y_to_q_lift": 1.6200159701889805,
+                "adjacent_exact_rate": 0.012815457413249211,
+                "adjacent_edit1_rate": 0.029574132492113565
+              },
+              {
+                "words": 5733,
+                "lines": 671,
+                "pairs": 5062,
+                "boundary_mi": 0.11427070919434532,
+                "boundary_excess_within_line_shuffle": 0.08531292859497591,
+                "y_to_q_lift": 1.61953668212217,
+                "adjacent_exact_rate": 0.013630975898854208,
+                "adjacent_edit1_rate": 0.026471750296325564
+              },
+              {
+                "words": 5733,
+                "lines": 676,
+                "pairs": 5057,
+                "boundary_mi": 0.12006463518170826,
+                "boundary_excess_within_line_shuffle": 0.08693341556454896,
+                "y_to_q_lift": 1.5696752043548694,
+                "adjacent_exact_rate": 0.011666996242831719,
+                "adjacent_edit1_rate": 0.0253114494759739
+              },
+              {
+                "words": 5733,
+                "lines": 673,
+                "pairs": 5060,
+                "boundary_mi": 0.12746272461529135,
+                "boundary_excess_within_line_shuffle": 0.09646674713886794,
+                "y_to_q_lift": 1.5649113660062566,
+                "adjacent_exact_rate": 0.010869565217391304,
+                "adjacent_edit1_rate": 0.020750988142292492
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.12181232642954697,
+              "boundary_excess_within_line_shuffle": 0.09065258689715941,
+              "y_to_q_lift": 1.6299188722375533,
+              "adjacent_exact_rate": 0.011752250391715777,
+              "adjacent_edit1_rate": 0.026684340280614085
+            }
+          },
+          "no_sandhi_K1": {
+            "samples": [
+              {
+                "words": 5733,
+                "lines": 671,
+                "pairs": 5062,
+                "boundary_mi": 0.03432654166534247,
+                "boundary_excess_within_line_shuffle": 0.005230685903324605,
+                "y_to_q_lift": 0.9837064206565673,
+                "adjacent_exact_rate": 0.012445673646779929,
+                "adjacent_edit1_rate": 0.032990912682734096
+              },
+              {
+                "words": 5733,
+                "lines": 673,
+                "pairs": 5060,
+                "boundary_mi": 0.023223753982883642,
+                "boundary_excess_within_line_shuffle": -0.005544402413066068,
+                "y_to_q_lift": 1.0504403339834227,
+                "adjacent_exact_rate": 0.010276679841897233,
+                "adjacent_edit1_rate": 0.02727272727272727
+              },
+              {
+                "words": 5733,
+                "lines": 665,
+                "pairs": 5068,
+                "boundary_mi": 0.02886261965478995,
+                "boundary_excess_within_line_shuffle": 0.0010590744206853756,
+                "y_to_q_lift": 1.0284400084177614,
+                "adjacent_exact_rate": 0.007892659826361484,
+                "adjacent_edit1_rate": 0.024269928966061564
+              },
+              {
+                "words": 5733,
+                "lines": 684,
+                "pairs": 5049,
+                "boundary_mi": 0.028534111188093368,
+                "boundary_excess_within_line_shuffle": -0.0007096121604844123,
+                "y_to_q_lift": 1.0583244692708964,
+                "adjacent_exact_rate": 0.012279659338482869,
+                "adjacent_edit1_rate": 0.031689443454149334
+              },
+              {
+                "words": 5733,
+                "lines": 657,
+                "pairs": 5076,
+                "boundary_mi": 0.03890482172070436,
+                "boundary_excess_within_line_shuffle": 0.008432930594698199,
+                "y_to_q_lift": 1.0638251646734675,
+                "adjacent_exact_rate": 0.013002364066193853,
+                "adjacent_edit1_rate": 0.03211189913317573
+              },
+              {
+                "words": 5733,
+                "lines": 673,
+                "pairs": 5060,
+                "boundary_mi": 0.031171624478438475,
+                "boundary_excess_within_line_shuffle": -0.00022512662616741216,
+                "y_to_q_lift": 1.003295047334761,
+                "adjacent_exact_rate": 0.007905138339920948,
+                "adjacent_edit1_rate": 0.020948616600790514
+              },
+              {
+                "words": 5733,
+                "lines": 675,
+                "pairs": 5058,
+                "boundary_mi": 0.02899571081594956,
+                "boundary_excess_within_line_shuffle": -0.0011231876155432113,
+                "y_to_q_lift": 1.0345213111359979,
+                "adjacent_exact_rate": 0.010280743376828785,
+                "adjacent_edit1_rate": 0.03202846975088968
+              },
+              {
+                "words": 5733,
+                "lines": 669,
+                "pairs": 5064,
+                "boundary_mi": 0.03375457562755184,
+                "boundary_excess_within_line_shuffle": 0.002760451031765858,
+                "y_to_q_lift": 1.0132818403156745,
+                "adjacent_exact_rate": 0.010268562401263823,
+                "adjacent_edit1_rate": 0.02665876777251185
+              },
+              {
+                "words": 5733,
+                "lines": 663,
+                "pairs": 5070,
+                "boundary_mi": 0.03061313577508141,
+                "boundary_excess_within_line_shuffle": 0.0008967509399221071,
+                "y_to_q_lift": 1.0822122337132294,
+                "adjacent_exact_rate": 0.01242603550295858,
+                "adjacent_edit1_rate": 0.029980276134122286
+              },
+              {
+                "words": 5733,
+                "lines": 673,
+                "pairs": 5060,
+                "boundary_mi": 0.03505622458197037,
+                "boundary_excess_within_line_shuffle": 0.005217693863572407,
+                "y_to_q_lift": 1.0481384839573458,
+                "adjacent_exact_rate": 0.011857707509881422,
+                "adjacent_edit1_rate": 0.021936758893280634
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.03134431194908054,
+              "boundary_excess_within_line_shuffle": 0.0015995257938707448,
+              "y_to_q_lift": 1.0366185313459124,
+              "adjacent_exact_rate": 0.010863522385056893,
+              "adjacent_edit1_rate": 0.027988780066044296
+            }
+          },
+          "no_reuse_K2": {
+            "samples": [
+              {
+                "words": 5733,
+                "lines": 663,
+                "pairs": 5070,
+                "boundary_mi": 0.13726156499807265,
+                "boundary_excess_within_line_shuffle": 0.10666679417792596,
+                "y_to_q_lift": 1.6937589281316192,
+                "adjacent_exact_rate": 0.0013806706114398422,
+                "adjacent_edit1_rate": 0.014398422090729782
+              },
+              {
+                "words": 5733,
+                "lines": 668,
+                "pairs": 5065,
+                "boundary_mi": 0.11343671705231256,
+                "boundary_excess_within_line_shuffle": 0.08268809784517259,
+                "y_to_q_lift": 1.5930028313285602,
+                "adjacent_exact_rate": 0.0007897334649555774,
+                "adjacent_edit1_rate": 0.013425468904244817
+              },
+              {
+                "words": 5733,
+                "lines": 658,
+                "pairs": 5075,
+                "boundary_mi": 0.13163097488598022,
+                "boundary_excess_within_line_shuffle": 0.10029384511300582,
+                "y_to_q_lift": 1.5749898096387582,
+                "adjacent_exact_rate": 0.0017733990147783252,
+                "adjacent_edit1_rate": 0.019901477832512317
+              },
+              {
+                "words": 5733,
+                "lines": 679,
+                "pairs": 5054,
+                "boundary_mi": 0.11895804532147744,
+                "boundary_excess_within_line_shuffle": 0.0889700832220437,
+                "y_to_q_lift": 1.5829613969148852,
+                "adjacent_exact_rate": 0.001780767708745548,
+                "adjacent_edit1_rate": 0.016026909378709934
+              },
+              {
+                "words": 5733,
+                "lines": 670,
+                "pairs": 5063,
+                "boundary_mi": 0.11444927178091464,
+                "boundary_excess_within_line_shuffle": 0.08732651524344547,
+                "y_to_q_lift": 1.6012303314362237,
+                "adjacent_exact_rate": 0.0017776022121271974,
+                "adjacent_edit1_rate": 0.01836855619198104
+              },
+              {
+                "words": 5733,
+                "lines": 660,
+                "pairs": 5073,
+                "boundary_mi": 0.11884585295768164,
+                "boundary_excess_within_line_shuffle": 0.08915394281068026,
+                "y_to_q_lift": 1.6339207907477138,
+                "adjacent_exact_rate": 0.0005913660555884093,
+                "adjacent_edit1_rate": 0.016755371575004927
+              },
+              {
+                "words": 5733,
+                "lines": 658,
+                "pairs": 5075,
+                "boundary_mi": 0.12192749856556627,
+                "boundary_excess_within_line_shuffle": 0.09135102453828697,
+                "y_to_q_lift": 1.612712108603914,
+                "adjacent_exact_rate": 0.002167487684729064,
+                "adjacent_edit1_rate": 0.016945812807881773
+              },
+              {
+                "words": 5733,
+                "lines": 655,
+                "pairs": 5078,
+                "boundary_mi": 0.14907233027977315,
+                "boundary_excess_within_line_shuffle": 0.11681357353053484,
+                "y_to_q_lift": 1.7243307603163915,
+                "adjacent_exact_rate": 0.0021662071681764474,
+                "adjacent_edit1_rate": 0.017526585269791256
+              },
+              {
+                "words": 5733,
+                "lines": 674,
+                "pairs": 5059,
+                "boundary_mi": 0.11609958049165102,
+                "boundary_excess_within_line_shuffle": 0.0866781587778038,
+                "y_to_q_lift": 1.4926294576750503,
+                "adjacent_exact_rate": 0.001581340185807472,
+                "adjacent_edit1_rate": 0.017790077090334058
+              },
+              {
+                "words": 5733,
+                "lines": 660,
+                "pairs": 5073,
+                "boundary_mi": 0.13494235574623836,
+                "boundary_excess_within_line_shuffle": 0.10514876171178789,
+                "y_to_q_lift": 1.640272450606251,
+                "adjacent_exact_rate": 0.000788488074117879,
+                "adjacent_edit1_rate": 0.01616400551941652
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.1256624192079668,
+              "boundary_excess_within_line_shuffle": 0.09550907969706873,
+              "y_to_q_lift": 1.6149808865399367,
+              "adjacent_exact_rate": 0.0014797062180465761,
+              "adjacent_edit1_rate": 0.016730268666060644
+            }
+          }
+        }
+      },
+      "it": {
+        "observed": {
+          "words": 5683,
+          "lines": 698,
+          "pairs": 4985,
+          "boundary_mi": 0.2261467468870119,
+          "boundary_excess_within_line_shuffle": 0.17610461367591992,
+          "y_to_q_lift": 1.7736865120117797,
+          "adjacent_exact_rate": 0.010631895687061183,
+          "adjacent_edit1_rate": 0.040320962888666
+        },
+        "models": {
+          "full_K2_reuse": {
+            "samples": [
+              {
+                "words": 5683,
+                "lines": 671,
+                "pairs": 5012,
+                "boundary_mi": 0.11361104164955738,
+                "boundary_excess_within_line_shuffle": 0.07973782216443366,
+                "y_to_q_lift": 1.6532805550235161,
+                "adjacent_exact_rate": 0.010375099760574621,
+                "adjacent_edit1_rate": 0.02733439744612929
+              },
+              {
+                "words": 5683,
+                "lines": 664,
+                "pairs": 5019,
+                "boundary_mi": 0.12663814783407817,
+                "boundary_excess_within_line_shuffle": 0.09503022795260374,
+                "y_to_q_lift": 1.577471883678233,
+                "adjacent_exact_rate": 0.012552301255230125,
+                "adjacent_edit1_rate": 0.030683403068340307
+              },
+              {
+                "words": 5683,
+                "lines": 657,
+                "pairs": 5026,
+                "boundary_mi": 0.12170951306484568,
+                "boundary_excess_within_line_shuffle": 0.08947574446161641,
+                "y_to_q_lift": 1.619774025580102,
+                "adjacent_exact_rate": 0.012335853561480302,
+                "adjacent_edit1_rate": 0.02586549940310386
+              },
+              {
+                "words": 5683,
+                "lines": 660,
+                "pairs": 5023,
+                "boundary_mi": 0.12347999736394674,
+                "boundary_excess_within_line_shuffle": 0.09441407485650563,
+                "y_to_q_lift": 1.7052056029141163,
+                "adjacent_exact_rate": 0.009356957993231137,
+                "adjacent_edit1_rate": 0.02627911606609596
+              },
+              {
+                "words": 5683,
+                "lines": 662,
+                "pairs": 5021,
+                "boundary_mi": 0.12279840261677057,
+                "boundary_excess_within_line_shuffle": 0.0932342897825384,
+                "y_to_q_lift": 1.6959162096947702,
+                "adjacent_exact_rate": 0.012148974307906792,
+                "adjacent_edit1_rate": 0.025891256721768573
+              },
+              {
+                "words": 5683,
+                "lines": 671,
+                "pairs": 5012,
+                "boundary_mi": 0.12049252937961837,
+                "boundary_excess_within_line_shuffle": 0.08692058808694184,
+                "y_to_q_lift": 1.6733926773184273,
+                "adjacent_exact_rate": 0.011771747805267359,
+                "adjacent_edit1_rate": 0.028332003192338386
+              },
+              {
+                "words": 5683,
+                "lines": 658,
+                "pairs": 5025,
+                "boundary_mi": 0.1278559728865828,
+                "boundary_excess_within_line_shuffle": 0.09538530041457484,
+                "y_to_q_lift": 1.6261911105637148,
+                "adjacent_exact_rate": 0.012736318407960199,
+                "adjacent_edit1_rate": 0.029054726368159204
+              },
+              {
+                "words": 5683,
+                "lines": 666,
+                "pairs": 5017,
+                "boundary_mi": 0.1150548955515352,
+                "boundary_excess_within_line_shuffle": 0.0842100555705313,
+                "y_to_q_lift": 1.623133499754962,
+                "adjacent_exact_rate": 0.013354594379111023,
+                "adjacent_edit1_rate": 0.026709188758222046
+              },
+              {
+                "words": 5683,
+                "lines": 671,
+                "pairs": 5012,
+                "boundary_mi": 0.12065489709844604,
+                "boundary_excess_within_line_shuffle": 0.0884864193548863,
+                "y_to_q_lift": 1.567733921700163,
+                "adjacent_exact_rate": 0.01157222665602554,
+                "adjacent_edit1_rate": 0.025339185953711093
+              },
+              {
+                "words": 5683,
+                "lines": 667,
+                "pairs": 5016,
+                "boundary_mi": 0.12727392919670844,
+                "boundary_excess_within_line_shuffle": 0.09621159891648134,
+                "y_to_q_lift": 1.567264533573682,
+                "adjacent_exact_rate": 0.010964912280701754,
+                "adjacent_edit1_rate": 0.020933014354066987
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.12195693266420894,
+              "boundary_excess_within_line_shuffle": 0.09031061215611134,
+              "y_to_q_lift": 1.6309364019801686,
+              "adjacent_exact_rate": 0.011716898640748884,
+              "adjacent_edit1_rate": 0.02664217913319357
+            }
+          },
+          "no_sandhi_K1": {
+            "samples": [
+              {
+                "words": 5683,
+                "lines": 664,
+                "pairs": 5019,
+                "boundary_mi": 0.03511037615535524,
+                "boundary_excess_within_line_shuffle": 0.006422109269142974,
+                "y_to_q_lift": 0.9849486792183542,
+                "adjacent_exact_rate": 0.012552301255230125,
+                "adjacent_edit1_rate": 0.03327356047021319
+              },
+              {
+                "words": 5683,
+                "lines": 667,
+                "pairs": 5016,
+                "boundary_mi": 0.023167544777675464,
+                "boundary_excess_within_line_shuffle": -0.004860851986946937,
+                "y_to_q_lift": 1.0487424449210372,
+                "adjacent_exact_rate": 0.01036682615629984,
+                "adjacent_edit1_rate": 0.02751196172248804
+              },
+              {
+                "words": 5683,
+                "lines": 660,
+                "pairs": 5023,
+                "boundary_mi": 0.0292711602728529,
+                "boundary_excess_within_line_shuffle": 0.0011065420151921898,
+                "y_to_q_lift": 1.037381247418422,
+                "adjacent_exact_rate": 0.007963368504877564,
+                "adjacent_edit1_rate": 0.024288273939876568
+              },
+              {
+                "words": 5683,
+                "lines": 678,
+                "pairs": 5005,
+                "boundary_mi": 0.028629382733598444,
+                "boundary_excess_within_line_shuffle": -0.0021100294787337916,
+                "y_to_q_lift": 1.0570718554822989,
+                "adjacent_exact_rate": 0.012387612387612388,
+                "adjacent_edit1_rate": 0.030969030969030968
+              },
+              {
+                "words": 5683,
+                "lines": 652,
+                "pairs": 5031,
+                "boundary_mi": 0.03873352797588663,
+                "boundary_excess_within_line_shuffle": 0.007576153110666919,
+                "y_to_q_lift": 1.0619718309859154,
+                "adjacent_exact_rate": 0.01311866428145498,
+                "adjacent_edit1_rate": 0.03220035778175313
+              },
+              {
+                "words": 5683,
+                "lines": 667,
+                "pairs": 5016,
+                "boundary_mi": 0.031001252044539664,
+                "boundary_excess_within_line_shuffle": -0.0003451976368714013,
+                "y_to_q_lift": 1.0078360458107294,
+                "adjacent_exact_rate": 0.007974481658692184,
+                "adjacent_edit1_rate": 0.02113237639553429
+              },
+              {
+                "words": 5683,
+                "lines": 670,
+                "pairs": 5013,
+                "boundary_mi": 0.028844473833730296,
+                "boundary_excess_within_line_shuffle": -0.000324528570078364,
+                "y_to_q_lift": 1.035324671636676,
+                "adjacent_exact_rate": 0.010173548773189706,
+                "adjacent_edit1_rate": 0.03191701575902653
+              },
+              {
+                "words": 5683,
+                "lines": 664,
+                "pairs": 5019,
+                "boundary_mi": 0.0350604135818376,
+                "boundary_excess_within_line_shuffle": 0.004055295064717433,
+                "y_to_q_lift": 1.0086127279672081,
+                "adjacent_exact_rate": 0.010360629607491532,
+                "adjacent_edit1_rate": 0.026499302649930265
+              },
+              {
+                "words": 5683,
+                "lines": 657,
+                "pairs": 5026,
+                "boundary_mi": 0.03073565039710785,
+                "boundary_excess_within_line_shuffle": 0.0009243864782242095,
+                "y_to_q_lift": 1.0807369545618821,
+                "adjacent_exact_rate": 0.012534818941504178,
+                "adjacent_edit1_rate": 0.03004377238360525
+              },
+              {
+                "words": 5683,
+                "lines": 667,
+                "pairs": 5016,
+                "boundary_mi": 0.03504523513447139,
+                "boundary_excess_within_line_shuffle": 0.004702385101385428,
+                "y_to_q_lift": 1.0537335720421648,
+                "adjacent_exact_rate": 0.011961722488038277,
+                "adjacent_edit1_rate": 0.022129186602870814
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.03155990169070555,
+              "boundary_excess_within_line_shuffle": 0.001714626336669866,
+              "y_to_q_lift": 1.037636003004469,
+              "adjacent_exact_rate": 0.010939397405439078,
+              "adjacent_edit1_rate": 0.027996483867432906
+            }
+          },
+          "no_reuse_K2": {
+            "samples": [
+              {
+                "words": 5683,
+                "lines": 656,
+                "pairs": 5027,
+                "boundary_mi": 0.13686884036941965,
+                "boundary_excess_within_line_shuffle": 0.10549645159701022,
+                "y_to_q_lift": 1.6916072239672963,
+                "adjacent_exact_rate": 0.0013924806047344342,
+                "adjacent_edit1_rate": 0.014521583449373383
+              },
+              {
+                "words": 5683,
+                "lines": 662,
+                "pairs": 5021,
+                "boundary_mi": 0.11289878432906238,
+                "boundary_excess_within_line_shuffle": 0.08283220859465464,
+                "y_to_q_lift": 1.5939098240469207,
+                "adjacent_exact_rate": 0.0007966540529774945,
+                "adjacent_edit1_rate": 0.013543118900617407
+              },
+              {
+                "words": 5683,
+                "lines": 653,
+                "pairs": 5030,
+                "boundary_mi": 0.1314805369811329,
+                "boundary_excess_within_line_shuffle": 0.09975989796545795,
+                "y_to_q_lift": 1.5709100004146275,
+                "adjacent_exact_rate": 0.0017892644135188867,
+                "adjacent_edit1_rate": 0.019880715705765408
+              },
+              {
+                "words": 5683,
+                "lines": 672,
+                "pairs": 5011,
+                "boundary_mi": 0.11850470744463365,
+                "boundary_excess_within_line_shuffle": 0.08866157046119032,
+                "y_to_q_lift": 1.583693107779029,
+                "adjacent_exact_rate": 0.0017960486928756735,
+                "adjacent_edit1_rate": 0.01616443823588106
+              },
+              {
+                "words": 5683,
+                "lines": 664,
+                "pairs": 5019,
+                "boundary_mi": 0.11581200746321232,
+                "boundary_excess_within_line_shuffle": 0.08803317753021923,
+                "y_to_q_lift": 1.606220588235294,
+                "adjacent_exact_rate": 0.0017931858936043037,
+                "adjacent_edit1_rate": 0.01852958756724447
+              },
+              {
+                "words": 5683,
+                "lines": 654,
+                "pairs": 5029,
+                "boundary_mi": 0.11976711435607178,
+                "boundary_excess_within_line_shuffle": 0.08822855691284617,
+                "y_to_q_lift": 1.6328902204104798,
+                "adjacent_exact_rate": 0.0005965400676078744,
+                "adjacent_edit1_rate": 0.016504275203817857
+              },
+              {
+                "words": 5683,
+                "lines": 652,
+                "pairs": 5031,
+                "boundary_mi": 0.12243515841119917,
+                "boundary_excess_within_line_shuffle": 0.09196820917170173,
+                "y_to_q_lift": 1.6097061000707702,
+                "adjacent_exact_rate": 0.0021864440469091632,
+                "adjacent_edit1_rate": 0.016895249453388987
+              },
+              {
+                "words": 5683,
+                "lines": 649,
+                "pairs": 5034,
+                "boundary_mi": 0.14927196829458245,
+                "boundary_excess_within_line_shuffle": 0.11687834290759,
+                "y_to_q_lift": 1.7238560506521106,
+                "adjacent_exact_rate": 0.0021851410409217324,
+                "adjacent_edit1_rate": 0.01748112832737386
+              },
+              {
+                "words": 5683,
+                "lines": 669,
+                "pairs": 5014,
+                "boundary_mi": 0.11704439604436595,
+                "boundary_excess_within_line_shuffle": 0.08702097443644069,
+                "y_to_q_lift": 1.49794354570545,
+                "adjacent_exact_rate": 0.0015955325089748703,
+                "adjacent_edit1_rate": 0.017949740725967292
+              },
+              {
+                "words": 5683,
+                "lines": 654,
+                "pairs": 5029,
+                "boundary_mi": 0.13511380489186373,
+                "boundary_excess_within_line_shuffle": 0.10321913101995181,
+                "y_to_q_lift": 1.6380150104182467,
+                "adjacent_exact_rate": 0.0007953867568104991,
+                "adjacent_edit1_rate": 0.016305428514615233
+              }
+            ],
+            "mean": {
+              "boundary_mi": 0.1259197318585544,
+              "boundary_excess_within_line_shuffle": 0.09520985205970628,
+              "y_to_q_lift": 1.6148751671700226,
+              "adjacent_exact_rate": 0.0014926678078934932,
+              "adjacent_edit1_rate": 0.016777526608404494
+            }
+          }
+        }
+      }
+    }
+  }
 }
