@@ -1,11 +1,6766 @@
 {
-  "title": "Test manuscript directional asymmetry on held-out physical sheets",
+  "title": "Directional asymmetry changes sign across n-gram orders on public heldout sheets",
   "program": "L1",
   "on_path": true,
   "hard": false,
-  "statement": "Freeze a public-only fit/test split by physical bifolium. Measure forward-minus-reverse add-one trigram cross-entropy on certain paragraph-line runs without inserted word markers as the primary test, then prespecified n-gram, alphabet-unit and marker sensitivities. ZL, Takahashi and RF are witnesses to the same pages.",
+  "statement": "With the fixed no-word-marker raw-EVA Laplace trigram test, forward-minus-reverse cross-entropy on ten public test bifolia was -0.00386 nats per predicted character in ZL, -0.00356 in Takahashi, and -0.00063 in RF. Fixed-model bifolio-bootstrap 95% intervals were [-0.00783,-0.00040], [-0.00738,-0.00020] and [-0.00670,+0.00476] respectively. The paper reports positive trigram asymmetry on RF with its own pipeline, so the signs do not replicate under this particular heldout preprocessing; differences in corpus version, line/uncertainty context resets, split and smoothing implementation prevent attributing the discrepancy to one cause. Under the same raw no-marker design, all three four-gram deltas were positive (+0.00759, +0.00852, +0.01140). The three witnesses transcribe the same sheets, not independent manuscripts; these public folios have appeared in prior project research and no reading direction is established.",
   "check": "Run the fixed code and inspect every group and preprocessing variant; replicate the exact published importer and smoothing on unseen folios and further controls before inferring reading direction.",
   "source": "Christophe Parisel, Directionality of the Voynich Script v4, https://arxiv.org/html/2509.10573v4 ; see in particular the no-artificial-word-marker baseline and Laplace definition. The frozen test resets context at line/uncertainty breaks and reserves an unseen-symbol bucket, which may differ from the original implementation.",
   "script_sha256": "48c982a8c1d96a63dd2db4405d284d9fbb3068a9a62347d310d1eebb14b73545",
-  "python": "import collections,json,math,random,re\nfrom vs import corpus,ivtff\nSEED=69011;REPS=2000\ns=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(p)) for p in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',s)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError('ambiguous sheet mapping')\n  mp[f]=pair\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\nztrain,_=corpus.split_pages('practice','zl');groups=sorted({mp[folio(p)] for p in ztrain});rr=random.Random(SEED);rr.shuffle(groups);test=set(groups[:10]);train=set(groups[10:]);assert not test&train\ndef sequences(page,scheme,boundary):\n seqs=[]\n for ln in page.lines:\n  if ln.unit!='P':continue\n  run=[]\n  def flush():\n   if run:\n    seq=[]\n    for w in run:\n     if seq and boundary=='markers':seq.append('_')\n     seq.extend(list(w) if scheme=='raw' else ivtff.segment(w,'eva-basic'))\n    if seq:seqs.append(seq)\n  for w in ln.words:\n   if re.fullmatch('[a-z]+',w):run.append(w)\n   else:flush();run=[]\n  flush()\n return seqs\nclass AddOne:\n def __init__(self,seqs,n):\n  self.n=n;self.vocab={g for x in seqs for g in x}|{'<UNK>'};self.ng=collections.Counter();self.ctx=collections.Counter()\n  for x in seqs:\n   for i in range(n-1,len(x)):\n    context=tuple(x[i-n+1:i]);self.ctx[context]+=1;self.ng[(context,x[i])]+=1\n def score(self,seq):\n  seq=[x if x in self.vocab else '<UNK>' for x in seq];bits=0.;n=0\n  for i in range(self.n-1,len(seq)):\n   c=tuple(seq[i-self.n+1:i]);bits-=math.log((self.ng[(c,seq[i])]+1)/(self.ctx[c]+len(self.vocab)));n+=1\n  return bits,n\ndef quantile(v,p):\n v=sorted(v);i=(len(v)-1)*p;a=math.floor(i);b=math.ceil(i);return v[a]+(v[b]-v[a])*(i-a)\nout={'design':{'seed':SEED,'train_bifolia':[list(x) for x in sorted(train)],'test_bifolia':[list(x) for x in sorted(test)],'selection':'practice-training pages only, random split grouped by 52 unique LSI-annotated physical bifolia; no secret season split is accessed','primary':'raw EVA characters, no word markers, paragraph-line certain-token runs, add-one trigram; delta is forward minus reverse nats per predicted character','sensitivities':'orders 2 and 4; eva-basic units; explicit between-word markers','training':'separate forward and reversed-run models, no cross-line context, no start or end markers; unseen test units mapped to a reserved UNK','uncertainty':'2,000 physical-bifolio bootstrap replicates holding trained models fixed; not independent of model fitting or previous project analysis','witnesses':'ZL, IT and RF are independent transcribers of the same manuscript sheets, not independent manuscripts'},'results':{}}\nfor trans in ('zl','it','rf'):\n public,_=corpus.split_pages('practice',trans);tr=[p for p in public if mp[folio(p)] in train];ev=[p for p in public if mp[folio(p)] in test]\n for scheme in ('raw','eva-basic'):\n  for boundary in ('none','markers'):\n   trains=[seq for p in tr for seq in sequences(p,scheme,boundary)]\n   for n in (2,3,4):\n    fm=AddOne(trains,n);rm=AddOne([x[::-1] for x in trains],n);by=collections.defaultdict(lambda:[0.,0.,0]);pages=[]\n    for p in ev:\n     fs=rs=0.;N=0\n     for x in sequences(p,scheme,boundary):\n      f,nf=fm.score(x);r,nr=rm.score(x[::-1]);assert nf==nr\n      fs+=f;rs+=r;N+=nf\n     v=by[mp[folio(p)]];v[0]+=fs;v[1]+=rs;v[2]+=N;pages.append({'page':p.id,'predictions':N,'delta_nats':(fs-rs)/N if N else None})\n    vals=list(by.values());N=sum(v[2] for v in vals);delta=sum(v[0]-v[1] for v in vals)/N;rb=random.Random(f'{SEED}/{trans}/{scheme}/{boundary}/{n}');boots=[]\n    for _ in range(REPS):\n     draw=rb.choices(vals,k=len(vals));den=sum(v[2] for v in draw)\n     if den:boots.append(sum(v[0]-v[1] for v in draw)/den)\n    key=f'{trans}/{scheme}/{boundary}/{n}';out['results'][key]={'training_pages':len(tr),'evaluation_pages':len(ev),'evaluation_bifolia':len(vals),'prediction_tokens':N,'delta_nats':delta,'bifolio_bootstrap_95':[quantile(boots,.025),quantile(boots,.975)],'per_page':pages}\n print(trans,flush=True)\njson.dump(out,open('/tmp/k069_heldout_results.json','w'),indent=2)\n"
+  "python": "import collections,json,math,random,re\nfrom vs import corpus,ivtff\nSEED=69011;REPS=2000\ns=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(p)) for p in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',s)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError('ambiguous sheet mapping')\n  mp[f]=pair\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\nztrain,_=corpus.split_pages('practice','zl');groups=sorted({mp[folio(p)] for p in ztrain});rr=random.Random(SEED);rr.shuffle(groups);test=set(groups[:10]);train=set(groups[10:]);assert not test&train\ndef sequences(page,scheme,boundary):\n seqs=[]\n for ln in page.lines:\n  if ln.unit!='P':continue\n  run=[]\n  def flush():\n   if run:\n    seq=[]\n    for w in run:\n     if seq and boundary=='markers':seq.append('_')\n     seq.extend(list(w) if scheme=='raw' else ivtff.segment(w,'eva-basic'))\n    if seq:seqs.append(seq)\n  for w in ln.words:\n   if re.fullmatch('[a-z]+',w):run.append(w)\n   else:flush();run=[]\n  flush()\n return seqs\nclass AddOne:\n def __init__(self,seqs,n):\n  self.n=n;self.vocab={g for x in seqs for g in x}|{'<UNK>'};self.ng=collections.Counter();self.ctx=collections.Counter()\n  for x in seqs:\n   for i in range(n-1,len(x)):\n    context=tuple(x[i-n+1:i]);self.ctx[context]+=1;self.ng[(context,x[i])]+=1\n def score(self,seq):\n  seq=[x if x in self.vocab else '<UNK>' for x in seq];bits=0.;n=0\n  for i in range(self.n-1,len(seq)):\n   c=tuple(seq[i-self.n+1:i]);bits-=math.log((self.ng[(c,seq[i])]+1)/(self.ctx[c]+len(self.vocab)));n+=1\n  return bits,n\ndef quantile(v,p):\n v=sorted(v);i=(len(v)-1)*p;a=math.floor(i);b=math.ceil(i);return v[a]+(v[b]-v[a])*(i-a)\nout={'design':{'seed':SEED,'train_bifolia':[list(x) for x in sorted(train)],'test_bifolia':[list(x) for x in sorted(test)],'selection':'practice-training pages only, random split grouped by 52 unique LSI-annotated physical bifolia; no secret season split is accessed','primary':'raw EVA characters, no word markers, paragraph-line certain-token runs, add-one trigram; delta is forward minus reverse nats per predicted character','sensitivities':'orders 2 and 4; eva-basic units; explicit between-word markers','training':'separate forward and reversed-run models, no cross-line context, no start or end markers; unseen test units mapped to a reserved UNK','uncertainty':'2,000 physical-bifolio bootstrap replicates holding trained models fixed; not independent of model fitting or previous project analysis','witnesses':'ZL, IT and RF are independent transcribers of the same manuscript sheets, not independent manuscripts'},'results':{}}\nfor trans in ('zl','it','rf'):\n public,_=corpus.split_pages('practice',trans);tr=[p for p in public if mp[folio(p)] in train];ev=[p for p in public if mp[folio(p)] in test]\n for scheme in ('raw','eva-basic'):\n  for boundary in ('none','markers'):\n   trains=[seq for p in tr for seq in sequences(p,scheme,boundary)]\n   for n in (2,3,4):\n    fm=AddOne(trains,n);rm=AddOne([x[::-1] for x in trains],n);by=collections.defaultdict(lambda:[0.,0.,0]);pages=[]\n    for p in ev:\n     fs=rs=0.;N=0\n     for x in sequences(p,scheme,boundary):\n      f,nf=fm.score(x);r,nr=rm.score(x[::-1]);assert nf==nr\n      fs+=f;rs+=r;N+=nf\n     v=by[mp[folio(p)]];v[0]+=fs;v[1]+=rs;v[2]+=N;pages.append({'page':p.id,'predictions':N,'delta_nats':(fs-rs)/N if N else None})\n    vals=list(by.values());N=sum(v[2] for v in vals);delta=sum(v[0]-v[1] for v in vals)/N;rb=random.Random(f'{SEED}/{trans}/{scheme}/{boundary}/{n}');boots=[]\n    for _ in range(REPS):\n     draw=rb.choices(vals,k=len(vals));den=sum(v[2] for v in draw)\n     if den:boots.append(sum(v[0]-v[1] for v in draw)/den)\n    key=f'{trans}/{scheme}/{boundary}/{n}';out['results'][key]={'training_pages':len(tr),'evaluation_pages':len(ev),'evaluation_bifolia':len(vals),'prediction_tokens':N,'delta_nats':delta,'bifolio_bootstrap_95':[quantile(boots,.025),quantile(boots,.975)],'per_page':pages}\n print(trans,flush=True)\njson.dump(out,open('/tmp/k069_heldout_results.json','w'),indent=2)\n",
+  "design": "The primary test uses Laplace/add-one trigrams on raw EVA characters, joining certain words inside each paragraph-line run without word markers and breaking at uncertainty. Forward and reverse models are fit separately on public practice-training pages from LSI-annotated bifolia disjoint from the ten test bifolia; contexts reset at line and uncertainty breaks, no BOS/EOS markers are inserted, and one unseen-unit bucket is reserved. Prespecified sensitivities cover n=2,3,4, raw versus EVA-basic and no-marker versus explicit-word-marker streams. Two thousand bifolio bootstrap resamples hold the fitted model fixed; the resulting intervals do not include model-selection uncertainty and the full grid is descriptive, not multiplicity-adjusted. These preprocessing choices are not claimed to match the paper’s implementation exactly.",
+  "reproduction": "Save python to /tmp/k069_heldout.py and run PYTHONPATH=. PYTHONHASHSEED=0 python3 /tmp/k069_heldout.py from a checkout with pinned LSI, ZL, IT and RF files. The output includes per-page deltas and prediction-token counts for the complete sensitivity grid.",
+  "results": {
+    "design": {
+      "seed": 69011,
+      "train_bifolia": [
+        [
+          "f1",
+          "f8"
+        ],
+        [
+          "f10",
+          "f15"
+        ],
+        [
+          "f100",
+          "f101"
+        ],
+        [
+          "f102",
+          "f99"
+        ],
+        [
+          "f105",
+          "f114"
+        ],
+        [
+          "f106",
+          "f113"
+        ],
+        [
+          "f107",
+          "f112"
+        ],
+        [
+          "f108",
+          "f111"
+        ],
+        [
+          "f11",
+          "f14"
+        ],
+        [
+          "f12",
+          "f13"
+        ],
+        [
+          "f16",
+          "f9"
+        ],
+        [
+          "f17",
+          "f24"
+        ],
+        [
+          "f18",
+          "f23"
+        ],
+        [
+          "f19",
+          "f22"
+        ],
+        [
+          "f20",
+          "f21"
+        ],
+        [
+          "f25",
+          "f32"
+        ],
+        [
+          "f26",
+          "f31"
+        ],
+        [
+          "f27",
+          "f30"
+        ],
+        [
+          "f28",
+          "f29"
+        ],
+        [
+          "f3",
+          "f6"
+        ],
+        [
+          "f33",
+          "f40"
+        ],
+        [
+          "f34",
+          "f39"
+        ],
+        [
+          "f35",
+          "f38"
+        ],
+        [
+          "f41",
+          "f48"
+        ],
+        [
+          "f42",
+          "f47"
+        ],
+        [
+          "f43",
+          "f46"
+        ],
+        [
+          "f49",
+          "f56"
+        ],
+        [
+          "f50",
+          "f55"
+        ],
+        [
+          "f51",
+          "f54"
+        ],
+        [
+          "f58",
+          "f65"
+        ],
+        [
+          "f67",
+          "f68"
+        ],
+        [
+          "f69",
+          "f70"
+        ],
+        [
+          "f71",
+          "f72"
+        ],
+        [
+          "f73",
+          "f74"
+        ],
+        [
+          "f76",
+          "f83"
+        ],
+        [
+          "f77",
+          "f82"
+        ],
+        [
+          "f78",
+          "f81"
+        ],
+        [
+          "f85",
+          "f86"
+        ],
+        [
+          "f87",
+          "f90"
+        ],
+        [
+          "f88",
+          "f89"
+        ],
+        [
+          "f93",
+          "f96"
+        ],
+        [
+          "f94",
+          "f95"
+        ]
+      ],
+      "test_bifolia": [
+        [
+          "f103",
+          "f116"
+        ],
+        [
+          "f104",
+          "f115"
+        ],
+        [
+          "f2",
+          "f7"
+        ],
+        [
+          "f36",
+          "f37"
+        ],
+        [
+          "f4",
+          "f5"
+        ],
+        [
+          "f44",
+          "f45"
+        ],
+        [
+          "f52",
+          "f53"
+        ],
+        [
+          "f57",
+          "f66"
+        ],
+        [
+          "f75",
+          "f84"
+        ],
+        [
+          "f79",
+          "f80"
+        ]
+      ],
+      "selection": "practice-training pages only, random split grouped by 52 unique LSI-annotated physical bifolia; no secret season split is accessed",
+      "primary": "raw EVA characters, no word markers, paragraph-line certain-token runs, add-one trigram; delta is forward minus reverse nats per predicted character",
+      "sensitivities": "orders 2 and 4; eva-basic units; explicit between-word markers",
+      "training": "separate forward and reversed-run models, no cross-line context, no start or end markers; unseen test units mapped to a reserved UNK",
+      "uncertainty": "2,000 physical-bifolio bootstrap replicates holding trained models fixed; not independent of model fitting or previous project analysis",
+      "witnesses": "ZL, IT and RF are independent transcribers of the same manuscript sheets, not independent manuscripts"
+    },
+    "results": {
+      "zl/raw/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 38115,
+        "delta_nats": 0.005178874240054749,
+        "bifolio_bootstrap_95": [
+          0.0001566805094150841,
+          0.01126411825122586
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 442,
+            "delta_nats": -0.001546724514512859
+          },
+          {
+            "page": "f4r",
+            "predictions": 309,
+            "delta_nats": 0.01052673129921105
+          },
+          {
+            "page": "f4v",
+            "predictions": 407,
+            "delta_nats": 0.0011062914432250293
+          },
+          {
+            "page": "f5r",
+            "predictions": 254,
+            "delta_nats": -0.001170123094757096
+          },
+          {
+            "page": "f5v",
+            "predictions": 227,
+            "delta_nats": 0.040576659981135015
+          },
+          {
+            "page": "f7r",
+            "predictions": 335,
+            "delta_nats": 0.0010061223664380842
+          },
+          {
+            "page": "f36r",
+            "predictions": 260,
+            "delta_nats": -0.0010808686543008696
+          },
+          {
+            "page": "f36v",
+            "predictions": 329,
+            "delta_nats": 0.009095856379600944
+          },
+          {
+            "page": "f37r",
+            "predictions": 364,
+            "delta_nats": 0.001608067291690369
+          },
+          {
+            "page": "f37v",
+            "predictions": 437,
+            "delta_nats": 0.016844490955597417
+          },
+          {
+            "page": "f44r",
+            "predictions": 344,
+            "delta_nats": 0.021908804766382798
+          },
+          {
+            "page": "f44v",
+            "predictions": 445,
+            "delta_nats": 0.007025480831902917
+          },
+          {
+            "page": "f45v",
+            "predictions": 351,
+            "delta_nats": 0.030102470789884747
+          },
+          {
+            "page": "f52v",
+            "predictions": 373,
+            "delta_nats": 0.034887932937104675
+          },
+          {
+            "page": "f53r",
+            "predictions": 258,
+            "delta_nats": 0.004664897893489794
+          },
+          {
+            "page": "f57r",
+            "predictions": 475,
+            "delta_nats": 0.02899237151467141
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1526,
+            "delta_nats": 0.003511999128983629
+          },
+          {
+            "page": "f75r",
+            "predictions": 1945,
+            "delta_nats": -0.005528049370352964
+          },
+          {
+            "page": "f75v",
+            "predictions": 1501,
+            "delta_nats": 0.0019600223424242383
+          },
+          {
+            "page": "f79r",
+            "predictions": 1820,
+            "delta_nats": -0.009057429291501249
+          },
+          {
+            "page": "f79v",
+            "predictions": 1751,
+            "delta_nats": 0.004336798307310109
+          },
+          {
+            "page": "f80r",
+            "predictions": 2121,
+            "delta_nats": 0.0017070808949136216
+          },
+          {
+            "page": "f80v",
+            "predictions": 1785,
+            "delta_nats": -0.010531793257434977
+          },
+          {
+            "page": "f84r",
+            "predictions": 1683,
+            "delta_nats": -0.0009384484990592781
+          },
+          {
+            "page": "f84v",
+            "predictions": 1588,
+            "delta_nats": 0.00018841324831853358
+          },
+          {
+            "page": "f103r",
+            "predictions": 2676,
+            "delta_nats": 0.0038142705762725005
+          },
+          {
+            "page": "f103v",
+            "predictions": 2192,
+            "delta_nats": -0.0005659608876719813
+          },
+          {
+            "page": "f104r",
+            "predictions": 2376,
+            "delta_nats": 0.018617567848573328
+          },
+          {
+            "page": "f104v",
+            "predictions": 2479,
+            "delta_nats": 0.01306029516181998
+          },
+          {
+            "page": "f115r",
+            "predictions": 2396,
+            "delta_nats": 0.006192065976961772
+          },
+          {
+            "page": "f115v",
+            "predictions": 2194,
+            "delta_nats": 0.0161785399934893
+          },
+          {
+            "page": "f116r",
+            "predictions": 2472,
+            "delta_nats": 0.006932805979954758
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/raw/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 37194,
+        "delta_nats": -0.0038582131530860617,
+        "bifolio_bootstrap_95": [
+          -0.007829109458168134,
+          -0.0004041827789871251
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 429,
+            "delta_nats": -0.0019470269012620547
+          },
+          {
+            "page": "f4r",
+            "predictions": 295,
+            "delta_nats": 0.007768688929736835
+          },
+          {
+            "page": "f4v",
+            "predictions": 393,
+            "delta_nats": -0.0019788391837473173
+          },
+          {
+            "page": "f5r",
+            "predictions": 246,
+            "delta_nats": -0.017346530155058056
+          },
+          {
+            "page": "f5v",
+            "predictions": 221,
+            "delta_nats": 0.044189646890321954
+          },
+          {
+            "page": "f7r",
+            "predictions": 325,
+            "delta_nats": -0.035113497800187084
+          },
+          {
+            "page": "f36r",
+            "predictions": 250,
+            "delta_nats": 0.0021800103255382054
+          },
+          {
+            "page": "f36v",
+            "predictions": 315,
+            "delta_nats": 0.029841858347399212
+          },
+          {
+            "page": "f37r",
+            "predictions": 353,
+            "delta_nats": -0.013241563889923995
+          },
+          {
+            "page": "f37v",
+            "predictions": 414,
+            "delta_nats": -0.03714999514447326
+          },
+          {
+            "page": "f44r",
+            "predictions": 332,
+            "delta_nats": -0.01214987314117767
+          },
+          {
+            "page": "f44v",
+            "predictions": 432,
+            "delta_nats": -0.009108320496966686
+          },
+          {
+            "page": "f45v",
+            "predictions": 340,
+            "delta_nats": 0.04013970096252706
+          },
+          {
+            "page": "f52v",
+            "predictions": 359,
+            "delta_nats": 0.006008534312224677
+          },
+          {
+            "page": "f53r",
+            "predictions": 249,
+            "delta_nats": 0.03014653389555129
+          },
+          {
+            "page": "f57r",
+            "predictions": 464,
+            "delta_nats": 0.006351457458147879
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1494,
+            "delta_nats": -0.010218948472663837
+          },
+          {
+            "page": "f75r",
+            "predictions": 1892,
+            "delta_nats": -0.017866316644818244
+          },
+          {
+            "page": "f75v",
+            "predictions": 1463,
+            "delta_nats": -0.008857674075763669
+          },
+          {
+            "page": "f79r",
+            "predictions": 1775,
+            "delta_nats": -0.0040093433696188506
+          },
+          {
+            "page": "f79v",
+            "predictions": 1708,
+            "delta_nats": -0.004451292397131448
+          },
+          {
+            "page": "f80r",
+            "predictions": 2077,
+            "delta_nats": 0.0013876194841422134
+          },
+          {
+            "page": "f80v",
+            "predictions": 1741,
+            "delta_nats": -0.02202375043214745
+          },
+          {
+            "page": "f84r",
+            "predictions": 1648,
+            "delta_nats": -0.007336814801687614
+          },
+          {
+            "page": "f84v",
+            "predictions": 1537,
+            "delta_nats": -0.0076717858988454134
+          },
+          {
+            "page": "f103r",
+            "predictions": 2614,
+            "delta_nats": -0.003937278376457476
+          },
+          {
+            "page": "f103v",
+            "predictions": 2146,
+            "delta_nats": -0.005269918863020079
+          },
+          {
+            "page": "f104r",
+            "predictions": 2331,
+            "delta_nats": 0.002390081440074073
+          },
+          {
+            "page": "f104v",
+            "predictions": 2432,
+            "delta_nats": 0.0015301279478306192
+          },
+          {
+            "page": "f115r",
+            "predictions": 2350,
+            "delta_nats": -0.0027407825796637282
+          },
+          {
+            "page": "f115v",
+            "predictions": 2149,
+            "delta_nats": -0.001992957066664131
+          },
+          {
+            "page": "f116r",
+            "predictions": 2420,
+            "delta_nats": 0.005238144001834581
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/raw/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 36275,
+        "delta_nats": 0.0075910601709460075,
+        "bifolio_bootstrap_95": [
+          0.002135764717329694,
+          0.011368037848028036
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 416,
+            "delta_nats": 0.010918945325362127
+          },
+          {
+            "page": "f4r",
+            "predictions": 281,
+            "delta_nats": 0.0052540693782486825
+          },
+          {
+            "page": "f4v",
+            "predictions": 379,
+            "delta_nats": -0.001398396353147051
+          },
+          {
+            "page": "f5r",
+            "predictions": 238,
+            "delta_nats": 0.006741319235021974
+          },
+          {
+            "page": "f5v",
+            "predictions": 215,
+            "delta_nats": 0.016195730308835886
+          },
+          {
+            "page": "f7r",
+            "predictions": 315,
+            "delta_nats": -0.0167387959388773
+          },
+          {
+            "page": "f36r",
+            "predictions": 240,
+            "delta_nats": -0.013904092108398677
+          },
+          {
+            "page": "f36v",
+            "predictions": 301,
+            "delta_nats": 0.027458817485269356
+          },
+          {
+            "page": "f37r",
+            "predictions": 342,
+            "delta_nats": -0.035733311273719
+          },
+          {
+            "page": "f37v",
+            "predictions": 391,
+            "delta_nats": -0.05027018983948595
+          },
+          {
+            "page": "f44r",
+            "predictions": 320,
+            "delta_nats": -0.0014098826638281991
+          },
+          {
+            "page": "f44v",
+            "predictions": 419,
+            "delta_nats": 0.029098264434140715
+          },
+          {
+            "page": "f45v",
+            "predictions": 329,
+            "delta_nats": 0.05340528371270278
+          },
+          {
+            "page": "f52v",
+            "predictions": 345,
+            "delta_nats": 0.008763436854432902
+          },
+          {
+            "page": "f53r",
+            "predictions": 240,
+            "delta_nats": 0.00809593549043252
+          },
+          {
+            "page": "f57r",
+            "predictions": 453,
+            "delta_nats": 0.01620056494394456
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1462,
+            "delta_nats": 0.004805170208879351
+          },
+          {
+            "page": "f75r",
+            "predictions": 1839,
+            "delta_nats": 0.005402419112694759
+          },
+          {
+            "page": "f75v",
+            "predictions": 1425,
+            "delta_nats": -0.0018720724712367979
+          },
+          {
+            "page": "f79r",
+            "predictions": 1731,
+            "delta_nats": 0.009383498716611195
+          },
+          {
+            "page": "f79v",
+            "predictions": 1665,
+            "delta_nats": 0.008150131743830068
+          },
+          {
+            "page": "f80r",
+            "predictions": 2033,
+            "delta_nats": 0.013496782939429049
+          },
+          {
+            "page": "f80v",
+            "predictions": 1697,
+            "delta_nats": -0.003571677604756261
+          },
+          {
+            "page": "f84r",
+            "predictions": 1613,
+            "delta_nats": 0.0006896622291379932
+          },
+          {
+            "page": "f84v",
+            "predictions": 1486,
+            "delta_nats": 0.0055881336261419026
+          },
+          {
+            "page": "f103r",
+            "predictions": 2553,
+            "delta_nats": 0.0051092073795565044
+          },
+          {
+            "page": "f103v",
+            "predictions": 2100,
+            "delta_nats": 0.00817613900012475
+          },
+          {
+            "page": "f104r",
+            "predictions": 2286,
+            "delta_nats": 0.010871356562294387
+          },
+          {
+            "page": "f104v",
+            "predictions": 2385,
+            "delta_nats": 0.014477282055995754
+          },
+          {
+            "page": "f115r",
+            "predictions": 2304,
+            "delta_nats": 0.013429445446735855
+          },
+          {
+            "page": "f115v",
+            "predictions": 2104,
+            "delta_nats": 0.014706484258683863
+          },
+          {
+            "page": "f116r",
+            "predictions": 2368,
+            "delta_nats": 0.012254046844585436
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/raw/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 44980,
+        "delta_nats": 0.004384533273112233,
+        "bifolio_bootstrap_95": [
+          0.0001331877924083906,
+          0.009851361805686881
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 530,
+            "delta_nats": -0.0012911120228059705
+          },
+          {
+            "page": "f4r",
+            "predictions": 358,
+            "delta_nats": 0.009078549159763484
+          },
+          {
+            "page": "f4v",
+            "predictions": 477,
+            "delta_nats": 0.0009668528555416828
+          },
+          {
+            "page": "f5r",
+            "predictions": 299,
+            "delta_nats": -0.0009913129039769793
+          },
+          {
+            "page": "f5v",
+            "predictions": 269,
+            "delta_nats": 0.03417666139103308
+          },
+          {
+            "page": "f7r",
+            "predictions": 391,
+            "delta_nats": 0.0008669689290201831
+          },
+          {
+            "page": "f36r",
+            "predictions": 311,
+            "delta_nats": -0.0008904502537335186
+          },
+          {
+            "page": "f36v",
+            "predictions": 391,
+            "delta_nats": 0.0076549679097053245
+          },
+          {
+            "page": "f37r",
+            "predictions": 431,
+            "delta_nats": 0.0013630640743778118
+          },
+          {
+            "page": "f37v",
+            "predictions": 503,
+            "delta_nats": 0.014629104198383253
+          },
+          {
+            "page": "f44r",
+            "predictions": 405,
+            "delta_nats": 0.018595640524775005
+          },
+          {
+            "page": "f44v",
+            "predictions": 532,
+            "delta_nats": 0.00587355128480898
+          },
+          {
+            "page": "f45v",
+            "predictions": 424,
+            "delta_nats": 0.024909327087002265
+          },
+          {
+            "page": "f52v",
+            "predictions": 437,
+            "delta_nats": 0.029734100379551327
+          },
+          {
+            "page": "f53r",
+            "predictions": 310,
+            "delta_nats": 0.0038874299505415187
+          },
+          {
+            "page": "f57r",
+            "predictions": 551,
+            "delta_nats": 0.02496843047081508
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1788,
+            "delta_nats": 0.0029930403459140316
+          },
+          {
+            "page": "f75r",
+            "predictions": 2310,
+            "delta_nats": -0.00465362565558347
+          },
+          {
+            "page": "f75v",
+            "predictions": 1786,
+            "delta_nats": 0.0016451271328570152
+          },
+          {
+            "page": "f79r",
+            "predictions": 2157,
+            "delta_nats": -0.007636834583963175
+          },
+          {
+            "page": "f79v",
+            "predictions": 2063,
+            "delta_nats": 0.0036741131634121303
+          },
+          {
+            "page": "f80r",
+            "predictions": 2510,
+            "delta_nats": 0.0014388962415933018
+          },
+          {
+            "page": "f80v",
+            "predictions": 2117,
+            "delta_nats": -0.008878825635725793
+          },
+          {
+            "page": "f84r",
+            "predictions": 2001,
+            "delta_nats": -0.0007917945515158857
+          },
+          {
+            "page": "f84v",
+            "predictions": 1878,
+            "delta_nats": 0.0001571776322359272
+          },
+          {
+            "page": "f103r",
+            "predictions": 3137,
+            "delta_nats": 0.003250097052691267
+          },
+          {
+            "page": "f103v",
+            "predictions": 2599,
+            "delta_nats": -0.0004774006630473295
+          },
+          {
+            "page": "f104r",
+            "predictions": 2779,
+            "delta_nats": 0.015909680565897436
+          },
+          {
+            "page": "f104v",
+            "predictions": 2904,
+            "delta_nats": 0.011143457987205955
+          },
+          {
+            "page": "f115r",
+            "predictions": 2810,
+            "delta_nats": 0.005277749526382627
+          },
+          {
+            "page": "f115v",
+            "predictions": 2557,
+            "delta_nats": 0.01387237466739606
+          },
+          {
+            "page": "f116r",
+            "predictions": 2965,
+            "delta_nats": 0.005771893089488316
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/raw/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 44059,
+        "delta_nats": -0.007236367545037583,
+        "bifolio_bootstrap_95": [
+          -0.009893269124637583,
+          -0.004633035928171016
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 517,
+            "delta_nats": -0.007628432331741247
+          },
+          {
+            "page": "f4r",
+            "predictions": 344,
+            "delta_nats": 0.005985282337716627
+          },
+          {
+            "page": "f4v",
+            "predictions": 463,
+            "delta_nats": -0.006775618440538847
+          },
+          {
+            "page": "f5r",
+            "predictions": 291,
+            "delta_nats": -0.019614841357231218
+          },
+          {
+            "page": "f5v",
+            "predictions": 263,
+            "delta_nats": 0.03405709479847343
+          },
+          {
+            "page": "f7r",
+            "predictions": 381,
+            "delta_nats": -0.027934976686680477
+          },
+          {
+            "page": "f36r",
+            "predictions": 301,
+            "delta_nats": 0.013748444041182263
+          },
+          {
+            "page": "f36v",
+            "predictions": 377,
+            "delta_nats": 0.028516168338533026
+          },
+          {
+            "page": "f37r",
+            "predictions": 420,
+            "delta_nats": -0.010969221810625013
+          },
+          {
+            "page": "f37v",
+            "predictions": 480,
+            "delta_nats": -0.038967730483255046
+          },
+          {
+            "page": "f44r",
+            "predictions": 393,
+            "delta_nats": -0.01841022314463565
+          },
+          {
+            "page": "f44v",
+            "predictions": 519,
+            "delta_nats": -0.028320806408453053
+          },
+          {
+            "page": "f45v",
+            "predictions": 413,
+            "delta_nats": 0.03726759610309123
+          },
+          {
+            "page": "f52v",
+            "predictions": 423,
+            "delta_nats": -0.006515714526198975
+          },
+          {
+            "page": "f53r",
+            "predictions": 301,
+            "delta_nats": 0.022485718481245757
+          },
+          {
+            "page": "f57r",
+            "predictions": 540,
+            "delta_nats": -0.004580641220812991
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1756,
+            "delta_nats": -0.014377458276491804
+          },
+          {
+            "page": "f75r",
+            "predictions": 2257,
+            "delta_nats": -0.019247379133678764
+          },
+          {
+            "page": "f75v",
+            "predictions": 1748,
+            "delta_nats": -0.011691528676241956
+          },
+          {
+            "page": "f79r",
+            "predictions": 2112,
+            "delta_nats": -0.0003330165140207073
+          },
+          {
+            "page": "f79v",
+            "predictions": 2020,
+            "delta_nats": -0.010030397488392259
+          },
+          {
+            "page": "f80r",
+            "predictions": 2466,
+            "delta_nats": -0.004558569656516177
+          },
+          {
+            "page": "f80v",
+            "predictions": 2073,
+            "delta_nats": -0.02483580949055876
+          },
+          {
+            "page": "f84r",
+            "predictions": 1966,
+            "delta_nats": -0.004511830745222413
+          },
+          {
+            "page": "f84v",
+            "predictions": 1827,
+            "delta_nats": -0.009446489164234826
+          },
+          {
+            "page": "f103r",
+            "predictions": 3075,
+            "delta_nats": -0.008143281311594905
+          },
+          {
+            "page": "f103v",
+            "predictions": 2553,
+            "delta_nats": -0.007703794135732563
+          },
+          {
+            "page": "f104r",
+            "predictions": 2734,
+            "delta_nats": 9.479314570023282e-05
+          },
+          {
+            "page": "f104v",
+            "predictions": 2857,
+            "delta_nats": -0.007958766738853392
+          },
+          {
+            "page": "f115r",
+            "predictions": 2764,
+            "delta_nats": -0.0008901621191356142
+          },
+          {
+            "page": "f115v",
+            "predictions": 2512,
+            "delta_nats": -0.011438474029834722
+          },
+          {
+            "page": "f116r",
+            "predictions": 2913,
+            "delta_nats": 0.001490382638413886
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/raw/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 43140,
+        "delta_nats": 0.002204338900856216,
+        "bifolio_bootstrap_95": [
+          -0.001818008694091245,
+          0.004015449262737058
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 504,
+            "delta_nats": 0.002051132086075129
+          },
+          {
+            "page": "f4r",
+            "predictions": 330,
+            "delta_nats": 0.008417298391215884
+          },
+          {
+            "page": "f4v",
+            "predictions": 449,
+            "delta_nats": -0.0012620062841394888
+          },
+          {
+            "page": "f5r",
+            "predictions": 283,
+            "delta_nats": -0.0035533031098808664
+          },
+          {
+            "page": "f5v",
+            "predictions": 257,
+            "delta_nats": 0.009835148974462075
+          },
+          {
+            "page": "f7r",
+            "predictions": 371,
+            "delta_nats": -0.016134275327723508
+          },
+          {
+            "page": "f36r",
+            "predictions": 291,
+            "delta_nats": -0.011954038275876856
+          },
+          {
+            "page": "f36v",
+            "predictions": 363,
+            "delta_nats": 0.025890898159079467
+          },
+          {
+            "page": "f37r",
+            "predictions": 409,
+            "delta_nats": -0.0359790282448008
+          },
+          {
+            "page": "f37v",
+            "predictions": 457,
+            "delta_nats": -0.05044165422152494
+          },
+          {
+            "page": "f44r",
+            "predictions": 381,
+            "delta_nats": -0.011795484319278566
+          },
+          {
+            "page": "f44v",
+            "predictions": 506,
+            "delta_nats": -0.005761762451512322
+          },
+          {
+            "page": "f45v",
+            "predictions": 402,
+            "delta_nats": 0.04683065475016499
+          },
+          {
+            "page": "f52v",
+            "predictions": 409,
+            "delta_nats": -0.006431505285687377
+          },
+          {
+            "page": "f53r",
+            "predictions": 292,
+            "delta_nats": 0.0003804559169086292
+          },
+          {
+            "page": "f57r",
+            "predictions": 529,
+            "delta_nats": 0.005406470773953993
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1724,
+            "delta_nats": -0.004489681124719955
+          },
+          {
+            "page": "f75r",
+            "predictions": 2204,
+            "delta_nats": 0.0021468059715476547
+          },
+          {
+            "page": "f75v",
+            "predictions": 1710,
+            "delta_nats": -0.0006900109219767254
+          },
+          {
+            "page": "f79r",
+            "predictions": 2068,
+            "delta_nats": 0.005476528920660042
+          },
+          {
+            "page": "f79v",
+            "predictions": 1977,
+            "delta_nats": 0.0011027873468186504
+          },
+          {
+            "page": "f80r",
+            "predictions": 2422,
+            "delta_nats": 0.0070302743147566925
+          },
+          {
+            "page": "f80v",
+            "predictions": 2029,
+            "delta_nats": -0.00757493476601509
+          },
+          {
+            "page": "f84r",
+            "predictions": 1931,
+            "delta_nats": 0.002742851478286909
+          },
+          {
+            "page": "f84v",
+            "predictions": 1776,
+            "delta_nats": 0.006449849205491599
+          },
+          {
+            "page": "f103r",
+            "predictions": 3014,
+            "delta_nats": -0.0016661148746884382
+          },
+          {
+            "page": "f103v",
+            "predictions": 2507,
+            "delta_nats": 0.003079905705066732
+          },
+          {
+            "page": "f104r",
+            "predictions": 2689,
+            "delta_nats": 0.005886413510314781
+          },
+          {
+            "page": "f104v",
+            "predictions": 2810,
+            "delta_nats": 0.002653876714211105
+          },
+          {
+            "page": "f115r",
+            "predictions": 2718,
+            "delta_nats": 0.010722310165353324
+          },
+          {
+            "page": "f115v",
+            "predictions": 2467,
+            "delta_nats": 0.0008823552689861129
+          },
+          {
+            "page": "f116r",
+            "predictions": 2861,
+            "delta_nats": 0.010965637380995225
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 34015,
+        "delta_nats": 0.0014571043120835217,
+        "bifolio_bootstrap_95": [
+          -0.005185898918476696,
+          0.009703345387411081
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 381,
+            "delta_nats": -0.019271237595941827
+          },
+          {
+            "page": "f4r",
+            "predictions": 254,
+            "delta_nats": 0.0006282395241482649
+          },
+          {
+            "page": "f4v",
+            "predictions": 337,
+            "delta_nats": -0.007913997739452897
+          },
+          {
+            "page": "f5r",
+            "predictions": 214,
+            "delta_nats": -0.005963884555149405
+          },
+          {
+            "page": "f5v",
+            "predictions": 200,
+            "delta_nats": 0.04383941347948451
+          },
+          {
+            "page": "f7r",
+            "predictions": 277,
+            "delta_nats": -0.003956831395341958
+          },
+          {
+            "page": "f36r",
+            "predictions": 227,
+            "delta_nats": -0.003643894166419806
+          },
+          {
+            "page": "f36v",
+            "predictions": 285,
+            "delta_nats": 0.01169735318530193
+          },
+          {
+            "page": "f37r",
+            "predictions": 320,
+            "delta_nats": -0.005270260879761323
+          },
+          {
+            "page": "f37v",
+            "predictions": 389,
+            "delta_nats": 0.01613426966082998
+          },
+          {
+            "page": "f44r",
+            "predictions": 297,
+            "delta_nats": 0.02435218941884874
+          },
+          {
+            "page": "f44v",
+            "predictions": 365,
+            "delta_nats": 0.002117155963638303
+          },
+          {
+            "page": "f45v",
+            "predictions": 303,
+            "delta_nats": 0.03650205342180568
+          },
+          {
+            "page": "f52v",
+            "predictions": 310,
+            "delta_nats": 0.03587328420568126
+          },
+          {
+            "page": "f53r",
+            "predictions": 228,
+            "delta_nats": -0.0010176937917545877
+          },
+          {
+            "page": "f57r",
+            "predictions": 402,
+            "delta_nats": 0.0338322697117208
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1348,
+            "delta_nats": -0.0010874564631250516
+          },
+          {
+            "page": "f75r",
+            "predictions": 1770,
+            "delta_nats": -0.015383964872888737
+          },
+          {
+            "page": "f75v",
+            "predictions": 1365,
+            "delta_nats": -0.003252308310935811
+          },
+          {
+            "page": "f79r",
+            "predictions": 1620,
+            "delta_nats": -0.01617030812879471
+          },
+          {
+            "page": "f79v",
+            "predictions": 1636,
+            "delta_nats": 0.003521214203041813
+          },
+          {
+            "page": "f80r",
+            "predictions": 1893,
+            "delta_nats": -0.004048814023657733
+          },
+          {
+            "page": "f80v",
+            "predictions": 1616,
+            "delta_nats": -0.018247722631723952
+          },
+          {
+            "page": "f84r",
+            "predictions": 1506,
+            "delta_nats": -0.004837941719137739
+          },
+          {
+            "page": "f84v",
+            "predictions": 1463,
+            "delta_nats": -0.004623854684120779
+          },
+          {
+            "page": "f103r",
+            "predictions": 2398,
+            "delta_nats": -0.00038524340200014586
+          },
+          {
+            "page": "f103v",
+            "predictions": 1971,
+            "delta_nats": -0.003912429244661013
+          },
+          {
+            "page": "f104r",
+            "predictions": 2152,
+            "delta_nats": 0.018755512686176673
+          },
+          {
+            "page": "f104v",
+            "predictions": 2205,
+            "delta_nats": 0.013256682476355789
+          },
+          {
+            "page": "f115r",
+            "predictions": 2122,
+            "delta_nats": 0.006098036755259021
+          },
+          {
+            "page": "f115v",
+            "predictions": 1948,
+            "delta_nats": 0.01642100599277008
+          },
+          {
+            "page": "f116r",
+            "predictions": 2213,
+            "delta_nats": 0.0005667542415569509
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 33094,
+        "delta_nats": -0.005900941307428567,
+        "bifolio_bootstrap_95": [
+          -0.010480292085180948,
+          -0.0010476113881173247
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 368,
+            "delta_nats": 9.591882677933259e-05
+          },
+          {
+            "page": "f4r",
+            "predictions": 240,
+            "delta_nats": 0.0039109356062219545
+          },
+          {
+            "page": "f4v",
+            "predictions": 323,
+            "delta_nats": -0.020984339061837633
+          },
+          {
+            "page": "f5r",
+            "predictions": 206,
+            "delta_nats": -0.021453795176557062
+          },
+          {
+            "page": "f5v",
+            "predictions": 194,
+            "delta_nats": 0.04237626351379366
+          },
+          {
+            "page": "f7r",
+            "predictions": 267,
+            "delta_nats": -0.026611239058146597
+          },
+          {
+            "page": "f36r",
+            "predictions": 217,
+            "delta_nats": 0.0018258260076228284
+          },
+          {
+            "page": "f36v",
+            "predictions": 271,
+            "delta_nats": 0.045581568261156516
+          },
+          {
+            "page": "f37r",
+            "predictions": 309,
+            "delta_nats": -0.01586686262550939
+          },
+          {
+            "page": "f37v",
+            "predictions": 366,
+            "delta_nats": -0.027728423738276345
+          },
+          {
+            "page": "f44r",
+            "predictions": 285,
+            "delta_nats": -0.0071901043779426365
+          },
+          {
+            "page": "f44v",
+            "predictions": 352,
+            "delta_nats": -0.008732602065888722
+          },
+          {
+            "page": "f45v",
+            "predictions": 292,
+            "delta_nats": 0.05835762309523688
+          },
+          {
+            "page": "f52v",
+            "predictions": 296,
+            "delta_nats": 0.009581946788373643
+          },
+          {
+            "page": "f53r",
+            "predictions": 219,
+            "delta_nats": 0.032302332879683614
+          },
+          {
+            "page": "f57r",
+            "predictions": 391,
+            "delta_nats": 0.015432080623361839
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1316,
+            "delta_nats": -0.012861501490132715
+          },
+          {
+            "page": "f75r",
+            "predictions": 1717,
+            "delta_nats": -0.021621035333099625
+          },
+          {
+            "page": "f75v",
+            "predictions": 1327,
+            "delta_nats": -0.012833497721630276
+          },
+          {
+            "page": "f79r",
+            "predictions": 1575,
+            "delta_nats": -0.008022622503008784
+          },
+          {
+            "page": "f79v",
+            "predictions": 1593,
+            "delta_nats": -0.005021783817690046
+          },
+          {
+            "page": "f80r",
+            "predictions": 1849,
+            "delta_nats": 0.0003687405887258073
+          },
+          {
+            "page": "f80v",
+            "predictions": 1572,
+            "delta_nats": -0.02565800662100269
+          },
+          {
+            "page": "f84r",
+            "predictions": 1471,
+            "delta_nats": -0.013411835842979098
+          },
+          {
+            "page": "f84v",
+            "predictions": 1412,
+            "delta_nats": -0.015087357896491202
+          },
+          {
+            "page": "f103r",
+            "predictions": 2336,
+            "delta_nats": -0.005920068523505428
+          },
+          {
+            "page": "f103v",
+            "predictions": 1925,
+            "delta_nats": -0.005652635304168261
+          },
+          {
+            "page": "f104r",
+            "predictions": 2107,
+            "delta_nats": 0.0001668343601404951
+          },
+          {
+            "page": "f104v",
+            "predictions": 2158,
+            "delta_nats": -0.001236125960776428
+          },
+          {
+            "page": "f115r",
+            "predictions": 2076,
+            "delta_nats": -0.005780652643569228
+          },
+          {
+            "page": "f115v",
+            "predictions": 1903,
+            "delta_nats": -0.002747534945173635
+          },
+          {
+            "page": "f116r",
+            "predictions": 2161,
+            "delta_nats": 0.0022757274559972278
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 32175,
+        "delta_nats": 0.0022206149135273402,
+        "bifolio_bootstrap_95": [
+          -0.0034658819309618494,
+          0.005305151353052474
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 355,
+            "delta_nats": 0.0008279255522569989
+          },
+          {
+            "page": "f4r",
+            "predictions": 226,
+            "delta_nats": -0.004134539051838942
+          },
+          {
+            "page": "f4v",
+            "predictions": 309,
+            "delta_nats": -0.037417113835394915
+          },
+          {
+            "page": "f5r",
+            "predictions": 198,
+            "delta_nats": -0.01961949548505267
+          },
+          {
+            "page": "f5v",
+            "predictions": 188,
+            "delta_nats": -0.00429132397852677
+          },
+          {
+            "page": "f7r",
+            "predictions": 257,
+            "delta_nats": -0.02355058937260324
+          },
+          {
+            "page": "f36r",
+            "predictions": 207,
+            "delta_nats": -0.020199816792964596
+          },
+          {
+            "page": "f36v",
+            "predictions": 257,
+            "delta_nats": 0.0352896364058403
+          },
+          {
+            "page": "f37r",
+            "predictions": 298,
+            "delta_nats": -0.05431723070239857
+          },
+          {
+            "page": "f37v",
+            "predictions": 343,
+            "delta_nats": -0.0641497938946581
+          },
+          {
+            "page": "f44r",
+            "predictions": 273,
+            "delta_nats": -0.01376448689712859
+          },
+          {
+            "page": "f44v",
+            "predictions": 339,
+            "delta_nats": 0.023510830831246977
+          },
+          {
+            "page": "f45v",
+            "predictions": 281,
+            "delta_nats": 0.04629091320425056
+          },
+          {
+            "page": "f52v",
+            "predictions": 282,
+            "delta_nats": 0.008515202353719489
+          },
+          {
+            "page": "f53r",
+            "predictions": 210,
+            "delta_nats": -0.0014747152928299286
+          },
+          {
+            "page": "f57r",
+            "predictions": 380,
+            "delta_nats": 0.020699845314919686
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1284,
+            "delta_nats": 0.0005963616496468762
+          },
+          {
+            "page": "f75r",
+            "predictions": 1664,
+            "delta_nats": -0.0017294778369775306
+          },
+          {
+            "page": "f75v",
+            "predictions": 1289,
+            "delta_nats": -0.0036756337078899057
+          },
+          {
+            "page": "f79r",
+            "predictions": 1531,
+            "delta_nats": 0.006111062231532074
+          },
+          {
+            "page": "f79v",
+            "predictions": 1550,
+            "delta_nats": 0.008170673429831075
+          },
+          {
+            "page": "f80r",
+            "predictions": 1805,
+            "delta_nats": 0.013311004300017618
+          },
+          {
+            "page": "f80v",
+            "predictions": 1528,
+            "delta_nats": -0.006278955377728814
+          },
+          {
+            "page": "f84r",
+            "predictions": 1436,
+            "delta_nats": -0.005147160010771895
+          },
+          {
+            "page": "f84v",
+            "predictions": 1361,
+            "delta_nats": 0.0038489070002937593
+          },
+          {
+            "page": "f103r",
+            "predictions": 2275,
+            "delta_nats": -0.0005081679761413118
+          },
+          {
+            "page": "f103v",
+            "predictions": 1879,
+            "delta_nats": 0.00801618375344057
+          },
+          {
+            "page": "f104r",
+            "predictions": 2062,
+            "delta_nats": 0.0037559234950092185
+          },
+          {
+            "page": "f104v",
+            "predictions": 2111,
+            "delta_nats": 0.006441757845629299
+          },
+          {
+            "page": "f115r",
+            "predictions": 2030,
+            "delta_nats": 0.005635496075278685
+          },
+          {
+            "page": "f115v",
+            "predictions": 1858,
+            "delta_nats": 0.004118890653577785
+          },
+          {
+            "page": "f116r",
+            "predictions": 2109,
+            "delta_nats": 0.008879284395065155
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 40880,
+        "delta_nats": 0.0012085349312008955,
+        "bifolio_bootstrap_95": [
+          -0.004333857502071852,
+          0.008177277053678635
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 469,
+            "delta_nats": -0.015638557041984167
+          },
+          {
+            "page": "f4r",
+            "predictions": 303,
+            "delta_nats": 0.0005207108854625199
+          },
+          {
+            "page": "f4v",
+            "predictions": 407,
+            "delta_nats": -0.0065298592377213685
+          },
+          {
+            "page": "f5r",
+            "predictions": 259,
+            "delta_nats": -0.004926230157866002
+          },
+          {
+            "page": "f5v",
+            "predictions": 242,
+            "delta_nats": 0.036159857774382895
+          },
+          {
+            "page": "f7r",
+            "predictions": 333,
+            "delta_nats": -0.003284189201783695
+          },
+          {
+            "page": "f36r",
+            "predictions": 278,
+            "delta_nats": -0.0029632468973841324
+          },
+          {
+            "page": "f36v",
+            "predictions": 347,
+            "delta_nats": 0.009606181419915285
+          },
+          {
+            "page": "f37r",
+            "predictions": 387,
+            "delta_nats": -0.004350418990995565
+          },
+          {
+            "page": "f37v",
+            "predictions": 455,
+            "delta_nats": 0.013787149502613229
+          },
+          {
+            "page": "f44r",
+            "predictions": 358,
+            "delta_nats": 0.02018578988226056
+          },
+          {
+            "page": "f44v",
+            "predictions": 452,
+            "delta_nats": 0.0017057877227814133
+          },
+          {
+            "page": "f45v",
+            "predictions": 376,
+            "delta_nats": 0.029400519661024305
+          },
+          {
+            "page": "f52v",
+            "predictions": 374,
+            "delta_nats": 0.0296855862917236
+          },
+          {
+            "page": "f53r",
+            "predictions": 280,
+            "delta_nats": -0.0008248363650786976
+          },
+          {
+            "page": "f57r",
+            "predictions": 478,
+            "delta_nats": 0.028422650710802792
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1610,
+            "delta_nats": -0.0009149350468023331
+          },
+          {
+            "page": "f75r",
+            "predictions": 2135,
+            "delta_nats": -0.012750493334322238
+          },
+          {
+            "page": "f75v",
+            "predictions": 1650,
+            "delta_nats": -0.0026918046073839807
+          },
+          {
+            "page": "f79r",
+            "predictions": 1957,
+            "delta_nats": -0.013379651535451911
+          },
+          {
+            "page": "f79v",
+            "predictions": 1948,
+            "delta_nats": 0.0029499556523335476
+          },
+          {
+            "page": "f80r",
+            "predictions": 2282,
+            "delta_nats": -0.003361779664528337
+          },
+          {
+            "page": "f80v",
+            "predictions": 1948,
+            "delta_nats": -0.015135013933788802
+          },
+          {
+            "page": "f84r",
+            "predictions": 1824,
+            "delta_nats": -0.003996992703224478
+          },
+          {
+            "page": "f84v",
+            "predictions": 1753,
+            "delta_nats": -0.0038605156471122125
+          },
+          {
+            "page": "f103r",
+            "predictions": 2859,
+            "delta_nats": -0.0003267179551657499
+          },
+          {
+            "page": "f103v",
+            "predictions": 2378,
+            "delta_nats": -0.0032428041861022783
+          },
+          {
+            "page": "f104r",
+            "predictions": 2555,
+            "delta_nats": 0.015787863907183553
+          },
+          {
+            "page": "f104v",
+            "predictions": 2630,
+            "delta_nats": 0.011107889803874466
+          },
+          {
+            "page": "f115r",
+            "predictions": 2536,
+            "delta_nats": 0.005099540436314599
+          },
+          {
+            "page": "f115v",
+            "predictions": 2311,
+            "delta_nats": 0.013830375280935567
+          },
+          {
+            "page": "f116r",
+            "predictions": 2706,
+            "delta_nats": 0.0004566077024213054
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 39959,
+        "delta_nats": -0.009065619514866589,
+        "bifolio_bootstrap_95": [
+          -0.012128652757526486,
+          -0.005904641448227487
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 456,
+            "delta_nats": -0.006293983505559814
+          },
+          {
+            "page": "f4r",
+            "predictions": 289,
+            "delta_nats": 0.0023375203354375367
+          },
+          {
+            "page": "f4v",
+            "predictions": 393,
+            "delta_nats": -0.024471288357831997
+          },
+          {
+            "page": "f5r",
+            "predictions": 251,
+            "delta_nats": -0.02518265580610874
+          },
+          {
+            "page": "f5v",
+            "predictions": 236,
+            "delta_nats": 0.030633177098681633
+          },
+          {
+            "page": "f7r",
+            "predictions": 323,
+            "delta_nats": -0.01978722774280788
+          },
+          {
+            "page": "f36r",
+            "predictions": 268,
+            "delta_nats": 0.015219581401817901
+          },
+          {
+            "page": "f36v",
+            "predictions": 333,
+            "delta_nats": 0.037908624769526084
+          },
+          {
+            "page": "f37r",
+            "predictions": 376,
+            "delta_nats": -0.013132348195556871
+          },
+          {
+            "page": "f37v",
+            "predictions": 432,
+            "delta_nats": -0.034098597534161
+          },
+          {
+            "page": "f44r",
+            "predictions": 346,
+            "delta_nats": -0.015641208235092366
+          },
+          {
+            "page": "f44v",
+            "predictions": 439,
+            "delta_nats": -0.029406254789270017
+          },
+          {
+            "page": "f45v",
+            "predictions": 365,
+            "delta_nats": 0.051856127789384206
+          },
+          {
+            "page": "f52v",
+            "predictions": 360,
+            "delta_nats": -0.004053045657197016
+          },
+          {
+            "page": "f53r",
+            "predictions": 271,
+            "delta_nats": 0.02274957490637237
+          },
+          {
+            "page": "f57r",
+            "predictions": 467,
+            "delta_nats": 0.0028461296803217093
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1578,
+            "delta_nats": -0.01754499566852479
+          },
+          {
+            "page": "f75r",
+            "predictions": 2082,
+            "delta_nats": -0.021640556642491628
+          },
+          {
+            "page": "f75v",
+            "predictions": 1612,
+            "delta_nats": -0.013118619290576552
+          },
+          {
+            "page": "f79r",
+            "predictions": 1912,
+            "delta_nats": -0.0027753135941107113
+          },
+          {
+            "page": "f79v",
+            "predictions": 1905,
+            "delta_nats": -0.01094494504748873
+          },
+          {
+            "page": "f80r",
+            "predictions": 2238,
+            "delta_nats": -0.005677005955643311
+          },
+          {
+            "page": "f80v",
+            "predictions": 1904,
+            "delta_nats": -0.027327889098411582
+          },
+          {
+            "page": "f84r",
+            "predictions": 1789,
+            "delta_nats": -0.009267178682453754
+          },
+          {
+            "page": "f84v",
+            "predictions": 1702,
+            "delta_nats": -0.016085913842270597
+          },
+          {
+            "page": "f103r",
+            "predictions": 2797,
+            "delta_nats": -0.010553118423369036
+          },
+          {
+            "page": "f103v",
+            "predictions": 2332,
+            "delta_nats": -0.007872621328054018
+          },
+          {
+            "page": "f104r",
+            "predictions": 2510,
+            "delta_nats": -0.00167164627333528
+          },
+          {
+            "page": "f104v",
+            "predictions": 2583,
+            "delta_nats": -0.010749739049345062
+          },
+          {
+            "page": "f115r",
+            "predictions": 2490,
+            "delta_nats": -0.0030584090364060967
+          },
+          {
+            "page": "f115v",
+            "predictions": 2266,
+            "delta_nats": -0.012505233040128098
+          },
+          {
+            "page": "f116r",
+            "predictions": 2654,
+            "delta_nats": -0.001546134712802622
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "zl/eva-basic/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 39040,
+        "delta_nats": -0.001660365159875867,
+        "bifolio_bootstrap_95": [
+          -0.006540325606816596,
+          0.00010446770957925035
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 443,
+            "delta_nats": -0.0013984289247525768
+          },
+          {
+            "page": "f4r",
+            "predictions": 275,
+            "delta_nats": -0.0035399523024191447
+          },
+          {
+            "page": "f4v",
+            "predictions": 379,
+            "delta_nats": -0.023084200528837504
+          },
+          {
+            "page": "f5r",
+            "predictions": 243,
+            "delta_nats": -0.019287847335571935
+          },
+          {
+            "page": "f5v",
+            "predictions": 230,
+            "delta_nats": -0.008696693196150284
+          },
+          {
+            "page": "f7r",
+            "predictions": 313,
+            "delta_nats": -0.01625618492913184
+          },
+          {
+            "page": "f36r",
+            "predictions": 258,
+            "delta_nats": -0.015790322642179798
+          },
+          {
+            "page": "f36v",
+            "predictions": 319,
+            "delta_nats": 0.028349323799974353
+          },
+          {
+            "page": "f37r",
+            "predictions": 365,
+            "delta_nats": -0.050589320042402894
+          },
+          {
+            "page": "f37v",
+            "predictions": 409,
+            "delta_nats": -0.06156217117967552
+          },
+          {
+            "page": "f44r",
+            "predictions": 334,
+            "delta_nats": -0.027685645349445263
+          },
+          {
+            "page": "f44v",
+            "predictions": 426,
+            "delta_nats": -0.015294084781236669
+          },
+          {
+            "page": "f45v",
+            "predictions": 354,
+            "delta_nats": 0.03961444821352146
+          },
+          {
+            "page": "f52v",
+            "predictions": 346,
+            "delta_nats": -0.00979235357996323
+          },
+          {
+            "page": "f53r",
+            "predictions": 262,
+            "delta_nats": -0.0020938522169726744
+          },
+          {
+            "page": "f57r",
+            "predictions": 456,
+            "delta_nats": 0.0071480856371106995
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1546,
+            "delta_nats": -0.0074208949694046285
+          },
+          {
+            "page": "f75r",
+            "predictions": 2029,
+            "delta_nats": -0.0028992207197348803
+          },
+          {
+            "page": "f75v",
+            "predictions": 1574,
+            "delta_nats": -0.0014560974893207536
+          },
+          {
+            "page": "f79r",
+            "predictions": 1868,
+            "delta_nats": 0.003301302654303436
+          },
+          {
+            "page": "f79v",
+            "predictions": 1862,
+            "delta_nats": 0.0009749129210254737
+          },
+          {
+            "page": "f80r",
+            "predictions": 2194,
+            "delta_nats": 0.006500796495805995
+          },
+          {
+            "page": "f80v",
+            "predictions": 1860,
+            "delta_nats": -0.00928703117431342
+          },
+          {
+            "page": "f84r",
+            "predictions": 1754,
+            "delta_nats": -0.0016541957558808152
+          },
+          {
+            "page": "f84v",
+            "predictions": 1651,
+            "delta_nats": 0.006436949780837444
+          },
+          {
+            "page": "f103r",
+            "predictions": 2736,
+            "delta_nats": -0.005769672714428839
+          },
+          {
+            "page": "f103v",
+            "predictions": 2286,
+            "delta_nats": 0.0035522470537040327
+          },
+          {
+            "page": "f104r",
+            "predictions": 2465,
+            "delta_nats": 0.001257023397968201
+          },
+          {
+            "page": "f104v",
+            "predictions": 2536,
+            "delta_nats": -0.0028897331092176868
+          },
+          {
+            "page": "f115r",
+            "predictions": 2444,
+            "delta_nats": 0.005122279742232845
+          },
+          {
+            "page": "f115v",
+            "predictions": 2221,
+            "delta_nats": -0.006423872745170176
+          },
+          {
+            "page": "f116r",
+            "predictions": 2602,
+            "delta_nats": 0.007294791698918628
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "it/raw/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 38226,
+        "delta_nats": 0.005107518178043531,
+        "bifolio_bootstrap_95": [
+          -0.0001835719019537307,
+          0.011035653992612556
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 442,
+            "delta_nats": -0.001373144769212614
+          },
+          {
+            "page": "f4r",
+            "predictions": 311,
+            "delta_nats": 0.007029508705321548
+          },
+          {
+            "page": "f4v",
+            "predictions": 406,
+            "delta_nats": 0.0005213573944064112
+          },
+          {
+            "page": "f5r",
+            "predictions": 254,
+            "delta_nats": -0.001032732272661198
+          },
+          {
+            "page": "f5v",
+            "predictions": 227,
+            "delta_nats": 0.045031710214456504
+          },
+          {
+            "page": "f7r",
+            "predictions": 335,
+            "delta_nats": 0.0009374485843847054
+          },
+          {
+            "page": "f36r",
+            "predictions": 274,
+            "delta_nats": -0.011326915845870852
+          },
+          {
+            "page": "f36v",
+            "predictions": 329,
+            "delta_nats": 0.00904029095646278
+          },
+          {
+            "page": "f37r",
+            "predictions": 361,
+            "delta_nats": 0.001676082297079679
+          },
+          {
+            "page": "f37v",
+            "predictions": 437,
+            "delta_nats": 0.018149419912179013
+          },
+          {
+            "page": "f44r",
+            "predictions": 352,
+            "delta_nats": 0.025160840740106816
+          },
+          {
+            "page": "f44v",
+            "predictions": 444,
+            "delta_nats": 0.007658677194740449
+          },
+          {
+            "page": "f45v",
+            "predictions": 353,
+            "delta_nats": 0.028177930957122815
+          },
+          {
+            "page": "f52v",
+            "predictions": 371,
+            "delta_nats": 0.031163945391075577
+          },
+          {
+            "page": "f53r",
+            "predictions": 258,
+            "delta_nats": 0.003634108940795125
+          },
+          {
+            "page": "f57r",
+            "predictions": 474,
+            "delta_nats": 0.025090621048975845
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1518,
+            "delta_nats": 0.003674765239657482
+          },
+          {
+            "page": "f75r",
+            "predictions": 1940,
+            "delta_nats": -0.00605372655894188
+          },
+          {
+            "page": "f75v",
+            "predictions": 1502,
+            "delta_nats": 0.0009120059786889884
+          },
+          {
+            "page": "f79r",
+            "predictions": 1825,
+            "delta_nats": -0.010104316661567879
+          },
+          {
+            "page": "f79v",
+            "predictions": 1748,
+            "delta_nats": 0.004685440188839626
+          },
+          {
+            "page": "f80r",
+            "predictions": 2140,
+            "delta_nats": 0.0017155312692802144
+          },
+          {
+            "page": "f80v",
+            "predictions": 1787,
+            "delta_nats": -0.010468624537274592
+          },
+          {
+            "page": "f84r",
+            "predictions": 1686,
+            "delta_nats": -0.0006815257370888768
+          },
+          {
+            "page": "f84v",
+            "predictions": 1592,
+            "delta_nats": 0.00015107269921852675
+          },
+          {
+            "page": "f103r",
+            "predictions": 2700,
+            "delta_nats": 0.004724661235288665
+          },
+          {
+            "page": "f103v",
+            "predictions": 2189,
+            "delta_nats": -0.0006683808329062617
+          },
+          {
+            "page": "f104r",
+            "predictions": 2374,
+            "delta_nats": 0.0185182097435207
+          },
+          {
+            "page": "f104v",
+            "predictions": 2503,
+            "delta_nats": 0.012436588457655608
+          },
+          {
+            "page": "f115r",
+            "predictions": 2395,
+            "delta_nats": 0.00570432011958804
+          },
+          {
+            "page": "f115v",
+            "predictions": 2199,
+            "delta_nats": 0.017009911369692713
+          },
+          {
+            "page": "f116r",
+            "predictions": 2500,
+            "delta_nats": 0.008684704571504881
+          }
+        ]
+      },
+      "it/raw/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 37320,
+        "delta_nats": -0.003561508235732689,
+        "bifolio_bootstrap_95": [
+          -0.0073815864069192525,
+          -0.00019624962490633532
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 429,
+            "delta_nats": 0.007600436230589447
+          },
+          {
+            "page": "f4r",
+            "predictions": 298,
+            "delta_nats": 0.019445643612537984
+          },
+          {
+            "page": "f4v",
+            "predictions": 392,
+            "delta_nats": -0.0019489852649317697
+          },
+          {
+            "page": "f5r",
+            "predictions": 246,
+            "delta_nats": -0.029406630215753588
+          },
+          {
+            "page": "f5v",
+            "predictions": 221,
+            "delta_nats": 0.046130109695443795
+          },
+          {
+            "page": "f7r",
+            "predictions": 325,
+            "delta_nats": -0.035354943064598084
+          },
+          {
+            "page": "f36r",
+            "predictions": 265,
+            "delta_nats": 0.0007372509711264581
+          },
+          {
+            "page": "f36v",
+            "predictions": 315,
+            "delta_nats": 0.02885467335310916
+          },
+          {
+            "page": "f37r",
+            "predictions": 350,
+            "delta_nats": -0.013156549094537045
+          },
+          {
+            "page": "f37v",
+            "predictions": 414,
+            "delta_nats": -0.03540643400558752
+          },
+          {
+            "page": "f44r",
+            "predictions": 341,
+            "delta_nats": -0.012382889759365204
+          },
+          {
+            "page": "f44v",
+            "predictions": 431,
+            "delta_nats": -0.007416498338215852
+          },
+          {
+            "page": "f45v",
+            "predictions": 342,
+            "delta_nats": 0.029610635115998266
+          },
+          {
+            "page": "f52v",
+            "predictions": 357,
+            "delta_nats": 0.004997423404607038
+          },
+          {
+            "page": "f53r",
+            "predictions": 249,
+            "delta_nats": 0.03040405151582979
+          },
+          {
+            "page": "f57r",
+            "predictions": 463,
+            "delta_nats": 0.003935372434477297
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1485,
+            "delta_nats": -0.003148809016448446
+          },
+          {
+            "page": "f75r",
+            "predictions": 1887,
+            "delta_nats": -0.02079028803207309
+          },
+          {
+            "page": "f75v",
+            "predictions": 1465,
+            "delta_nats": -0.008266333084400456
+          },
+          {
+            "page": "f79r",
+            "predictions": 1781,
+            "delta_nats": -0.004060402998668378
+          },
+          {
+            "page": "f79v",
+            "predictions": 1705,
+            "delta_nats": -0.003761908553501318
+          },
+          {
+            "page": "f80r",
+            "predictions": 2097,
+            "delta_nats": 0.00781369824879565
+          },
+          {
+            "page": "f80v",
+            "predictions": 1743,
+            "delta_nats": -0.022039863919402387
+          },
+          {
+            "page": "f84r",
+            "predictions": 1652,
+            "delta_nats": -0.0038496389701034254
+          },
+          {
+            "page": "f84v",
+            "predictions": 1541,
+            "delta_nats": -0.014110496122425742
+          },
+          {
+            "page": "f103r",
+            "predictions": 2643,
+            "delta_nats": -0.001345328338061981
+          },
+          {
+            "page": "f103v",
+            "predictions": 2143,
+            "delta_nats": -0.004502310423948803
+          },
+          {
+            "page": "f104r",
+            "predictions": 2329,
+            "delta_nats": 0.0010196846090896618
+          },
+          {
+            "page": "f104v",
+            "predictions": 2459,
+            "delta_nats": 0.0014262968562760102
+          },
+          {
+            "page": "f115r",
+            "predictions": 2350,
+            "delta_nats": -0.003898452937576215
+          },
+          {
+            "page": "f115v",
+            "predictions": 2154,
+            "delta_nats": -0.002825316912605327
+          },
+          {
+            "page": "f116r",
+            "predictions": 2448,
+            "delta_nats": 0.0023623104795643677
+          }
+        ]
+      },
+      "it/raw/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 36415,
+        "delta_nats": 0.00851594788686751,
+        "bifolio_bootstrap_95": [
+          0.003665224166513555,
+          0.012156197627773056
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 416,
+            "delta_nats": 0.006286539620914821
+          },
+          {
+            "page": "f4r",
+            "predictions": 285,
+            "delta_nats": 0.020942645150638615
+          },
+          {
+            "page": "f4v",
+            "predictions": 378,
+            "delta_nats": 0.0014608925929421213
+          },
+          {
+            "page": "f5r",
+            "predictions": 238,
+            "delta_nats": -0.005178276714140455
+          },
+          {
+            "page": "f5v",
+            "predictions": 215,
+            "delta_nats": 0.017562837235665176
+          },
+          {
+            "page": "f7r",
+            "predictions": 315,
+            "delta_nats": -0.01722384114253485
+          },
+          {
+            "page": "f36r",
+            "predictions": 256,
+            "delta_nats": 0.00536709303401639
+          },
+          {
+            "page": "f36v",
+            "predictions": 301,
+            "delta_nats": 0.028165903780826056
+          },
+          {
+            "page": "f37r",
+            "predictions": 339,
+            "delta_nats": -0.036250264856737914
+          },
+          {
+            "page": "f37v",
+            "predictions": 391,
+            "delta_nats": -0.05580096274824598
+          },
+          {
+            "page": "f44r",
+            "predictions": 330,
+            "delta_nats": -0.0024599738451194864
+          },
+          {
+            "page": "f44v",
+            "predictions": 418,
+            "delta_nats": 0.030206472840835597
+          },
+          {
+            "page": "f45v",
+            "predictions": 331,
+            "delta_nats": 0.04395022902179807
+          },
+          {
+            "page": "f52v",
+            "predictions": 343,
+            "delta_nats": 0.006497541405781348
+          },
+          {
+            "page": "f53r",
+            "predictions": 240,
+            "delta_nats": 0.021460345593524957
+          },
+          {
+            "page": "f57r",
+            "predictions": 452,
+            "delta_nats": 0.013465521815821056
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1452,
+            "delta_nats": 0.009663765707384836
+          },
+          {
+            "page": "f75r",
+            "predictions": 1834,
+            "delta_nats": 0.0040637493768928635
+          },
+          {
+            "page": "f75v",
+            "predictions": 1428,
+            "delta_nats": 1.1865384467570084e-05
+          },
+          {
+            "page": "f79r",
+            "predictions": 1737,
+            "delta_nats": 0.012244725892654316
+          },
+          {
+            "page": "f79v",
+            "predictions": 1662,
+            "delta_nats": 0.008267205627337647
+          },
+          {
+            "page": "f80r",
+            "predictions": 2054,
+            "delta_nats": 0.018894844999738182
+          },
+          {
+            "page": "f80v",
+            "predictions": 1699,
+            "delta_nats": -0.0036031442921457546
+          },
+          {
+            "page": "f84r",
+            "predictions": 1618,
+            "delta_nats": 0.006095039992031575
+          },
+          {
+            "page": "f84v",
+            "predictions": 1490,
+            "delta_nats": -0.0004421504186030084
+          },
+          {
+            "page": "f103r",
+            "predictions": 2586,
+            "delta_nats": 0.008308889659083251
+          },
+          {
+            "page": "f103v",
+            "predictions": 2097,
+            "delta_nats": 0.00696699113579761
+          },
+          {
+            "page": "f104r",
+            "predictions": 2284,
+            "delta_nats": 0.011711828751923697
+          },
+          {
+            "page": "f104v",
+            "predictions": 2415,
+            "delta_nats": 0.015035374053262046
+          },
+          {
+            "page": "f115r",
+            "predictions": 2305,
+            "delta_nats": 0.01459359370473759
+          },
+          {
+            "page": "f115v",
+            "predictions": 2109,
+            "delta_nats": 0.015029724772538855
+          },
+          {
+            "page": "f116r",
+            "predictions": 2397,
+            "delta_nats": 0.010591071423979321
+          }
+        ]
+      },
+      "it/raw/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 45022,
+        "delta_nats": 0.0043320063904661475,
+        "bifolio_bootstrap_95": [
+          -0.0001007398320053588,
+          0.009573714548574173
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 528,
+            "delta_nats": -0.0011506654293853558
+          },
+          {
+            "page": "f4r",
+            "predictions": 362,
+            "delta_nats": 0.006032938035333278
+          },
+          {
+            "page": "f4v",
+            "predictions": 475,
+            "delta_nats": 0.000448269553562568
+          },
+          {
+            "page": "f5r",
+            "predictions": 301,
+            "delta_nats": -0.0008718413732278344
+          },
+          {
+            "page": "f5v",
+            "predictions": 266,
+            "delta_nats": 0.038327396148088326
+          },
+          {
+            "page": "f7r",
+            "predictions": 387,
+            "delta_nats": 0.0008163395845780218
+          },
+          {
+            "page": "f36r",
+            "predictions": 327,
+            "delta_nats": -0.009436419582615966
+          },
+          {
+            "page": "f36v",
+            "predictions": 386,
+            "delta_nats": 0.007706745672410095
+          },
+          {
+            "page": "f37r",
+            "predictions": 427,
+            "delta_nats": 0.0014217705450717156
+          },
+          {
+            "page": "f37v",
+            "predictions": 502,
+            "delta_nats": 0.015794122124392393
+          },
+          {
+            "page": "f44r",
+            "predictions": 416,
+            "delta_nats": 0.021277077102620175
+          },
+          {
+            "page": "f44v",
+            "predictions": 527,
+            "delta_nats": 0.006449338329535797
+          },
+          {
+            "page": "f45v",
+            "predictions": 429,
+            "delta_nats": 0.02316469674411964
+          },
+          {
+            "page": "f52v",
+            "predictions": 432,
+            "delta_nats": 0.026724433844398047
+          },
+          {
+            "page": "f53r",
+            "predictions": 305,
+            "delta_nats": 0.0030791137109965764
+          },
+          {
+            "page": "f57r",
+            "predictions": 550,
+            "delta_nats": 0.021612329373198753
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1780,
+            "delta_nats": 0.0031296296522474692
+          },
+          {
+            "page": "f75r",
+            "predictions": 2309,
+            "delta_nats": -0.00508549177253106
+          },
+          {
+            "page": "f75v",
+            "predictions": 1786,
+            "delta_nats": 0.000765155270497276
+          },
+          {
+            "page": "f79r",
+            "predictions": 2170,
+            "delta_nats": -0.008496243233947534
+          },
+          {
+            "page": "f79v",
+            "predictions": 2059,
+            "delta_nats": 0.003968818915593505
+          },
+          {
+            "page": "f80r",
+            "predictions": 2528,
+            "delta_nats": 0.0014487666705277557
+          },
+          {
+            "page": "f80v",
+            "predictions": 2121,
+            "delta_nats": -0.008818753726960877
+          },
+          {
+            "page": "f84r",
+            "predictions": 1998,
+            "delta_nats": -0.0005775256842732212
+          },
+          {
+            "page": "f84v",
+            "predictions": 1878,
+            "delta_nats": 0.00012612021957671252
+          },
+          {
+            "page": "f103r",
+            "predictions": 3165,
+            "delta_nats": 0.004025022376463685
+          },
+          {
+            "page": "f103v",
+            "predictions": 2592,
+            "delta_nats": -0.000565166622429295
+          },
+          {
+            "page": "f104r",
+            "predictions": 2767,
+            "delta_nats": 0.015880371996633988
+          },
+          {
+            "page": "f104v",
+            "predictions": 2917,
+            "delta_nats": 0.010666487545867109
+          },
+          {
+            "page": "f115r",
+            "predictions": 2794,
+            "delta_nats": 0.004887870898054049
+          },
+          {
+            "page": "f115v",
+            "predictions": 2553,
+            "delta_nats": 0.014642010919254106
+          },
+          {
+            "page": "f116r",
+            "predictions": 2985,
+            "delta_nats": 0.007261767158165358
+          }
+        ]
+      },
+      "it/raw/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 44116,
+        "delta_nats": -0.007561060817603044,
+        "bifolio_bootstrap_95": [
+          -0.01054738248086404,
+          -0.004877013340555596
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 515,
+            "delta_nats": 0.0005137874876614324
+          },
+          {
+            "page": "f4r",
+            "predictions": 349,
+            "delta_nats": 0.015177544987712366
+          },
+          {
+            "page": "f4v",
+            "predictions": 461,
+            "delta_nats": -0.006751173014544818
+          },
+          {
+            "page": "f5r",
+            "predictions": 293,
+            "delta_nats": -0.030215712322370577
+          },
+          {
+            "page": "f5v",
+            "predictions": 260,
+            "delta_nats": 0.04267515561762838
+          },
+          {
+            "page": "f7r",
+            "predictions": 377,
+            "delta_nats": -0.03368704192416078
+          },
+          {
+            "page": "f36r",
+            "predictions": 318,
+            "delta_nats": 0.011963577480457843
+          },
+          {
+            "page": "f36v",
+            "predictions": 372,
+            "delta_nats": 0.030350225073440866
+          },
+          {
+            "page": "f37r",
+            "predictions": 416,
+            "delta_nats": -0.010590958082721941
+          },
+          {
+            "page": "f37v",
+            "predictions": 479,
+            "delta_nats": -0.043896759950536664
+          },
+          {
+            "page": "f44r",
+            "predictions": 405,
+            "delta_nats": -0.021713768182901192
+          },
+          {
+            "page": "f44v",
+            "predictions": 514,
+            "delta_nats": -0.0264400253190361
+          },
+          {
+            "page": "f45v",
+            "predictions": 418,
+            "delta_nats": 0.016613182281594054
+          },
+          {
+            "page": "f52v",
+            "predictions": 418,
+            "delta_nats": -0.007972469601425431
+          },
+          {
+            "page": "f53r",
+            "predictions": 296,
+            "delta_nats": 0.024190127173073617
+          },
+          {
+            "page": "f57r",
+            "predictions": 539,
+            "delta_nats": -0.006091727319031846
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1747,
+            "delta_nats": -0.007154155493221304
+          },
+          {
+            "page": "f75r",
+            "predictions": 2256,
+            "delta_nats": -0.021839807215935418
+          },
+          {
+            "page": "f75v",
+            "predictions": 1749,
+            "delta_nats": -0.011456398095553072
+          },
+          {
+            "page": "f79r",
+            "predictions": 2126,
+            "delta_nats": -0.0019265295677137605
+          },
+          {
+            "page": "f79v",
+            "predictions": 2016,
+            "delta_nats": -0.009671136495074825
+          },
+          {
+            "page": "f80r",
+            "predictions": 2485,
+            "delta_nats": 0.001323025036818146
+          },
+          {
+            "page": "f80v",
+            "predictions": 2077,
+            "delta_nats": -0.025101745395052978
+          },
+          {
+            "page": "f84r",
+            "predictions": 1964,
+            "delta_nats": -0.0026521870042092452
+          },
+          {
+            "page": "f84v",
+            "predictions": 1827,
+            "delta_nats": -0.016847517317770306
+          },
+          {
+            "page": "f103r",
+            "predictions": 3108,
+            "delta_nats": -0.004614588640465843
+          },
+          {
+            "page": "f103v",
+            "predictions": 2546,
+            "delta_nats": -0.006828695105795836
+          },
+          {
+            "page": "f104r",
+            "predictions": 2722,
+            "delta_nats": -0.0016251103306725665
+          },
+          {
+            "page": "f104v",
+            "predictions": 2873,
+            "delta_nats": -0.008240970834131972
+          },
+          {
+            "page": "f115r",
+            "predictions": 2749,
+            "delta_nats": -0.005664503335795592
+          },
+          {
+            "page": "f115v",
+            "predictions": 2508,
+            "delta_nats": -0.01360133386474267
+          },
+          {
+            "page": "f116r",
+            "predictions": 2933,
+            "delta_nats": -0.00019552164029345193
+          }
+        ]
+      },
+      "it/raw/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 43211,
+        "delta_nats": 0.002721636105216534,
+        "bifolio_bootstrap_95": [
+          -0.0011501172901203006,
+          0.004276066572524062
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 502,
+            "delta_nats": 0.0011238031920971295
+          },
+          {
+            "page": "f4r",
+            "predictions": 336,
+            "delta_nats": 0.020249674977883273
+          },
+          {
+            "page": "f4v",
+            "predictions": 447,
+            "delta_nats": 0.0012317011205252569
+          },
+          {
+            "page": "f5r",
+            "predictions": 285,
+            "delta_nats": -0.009085669130454613
+          },
+          {
+            "page": "f5v",
+            "predictions": 254,
+            "delta_nats": 0.010813482252278102
+          },
+          {
+            "page": "f7r",
+            "predictions": 367,
+            "delta_nats": -0.018063011024620466
+          },
+          {
+            "page": "f36r",
+            "predictions": 309,
+            "delta_nats": 0.004379721031531094
+          },
+          {
+            "page": "f36v",
+            "predictions": 358,
+            "delta_nats": 0.02775202740704733
+          },
+          {
+            "page": "f37r",
+            "predictions": 405,
+            "delta_nats": -0.03725162172946191
+          },
+          {
+            "page": "f37v",
+            "predictions": 456,
+            "delta_nats": -0.058930938958583895
+          },
+          {
+            "page": "f44r",
+            "predictions": 394,
+            "delta_nats": -0.015534613061803032
+          },
+          {
+            "page": "f44v",
+            "predictions": 501,
+            "delta_nats": -0.004955071568088759
+          },
+          {
+            "page": "f45v",
+            "predictions": 407,
+            "delta_nats": 0.03315267249249153
+          },
+          {
+            "page": "f52v",
+            "predictions": 404,
+            "delta_nats": -0.009868846405614513
+          },
+          {
+            "page": "f53r",
+            "predictions": 287,
+            "delta_nats": 0.013962204487423678
+          },
+          {
+            "page": "f57r",
+            "predictions": 528,
+            "delta_nats": 0.0027950676110151994
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1714,
+            "delta_nats": 0.0007797163776070945
+          },
+          {
+            "page": "f75r",
+            "predictions": 2203,
+            "delta_nats": 0.0008453012400829002
+          },
+          {
+            "page": "f75v",
+            "predictions": 1712,
+            "delta_nats": 0.002888139549003146
+          },
+          {
+            "page": "f79r",
+            "predictions": 2082,
+            "delta_nats": 0.006666845823484261
+          },
+          {
+            "page": "f79v",
+            "predictions": 1973,
+            "delta_nats": 0.0022497387375092037
+          },
+          {
+            "page": "f80r",
+            "predictions": 2442,
+            "delta_nats": 0.010698610362333966
+          },
+          {
+            "page": "f80v",
+            "predictions": 2033,
+            "delta_nats": -0.009557180097168903
+          },
+          {
+            "page": "f84r",
+            "predictions": 1930,
+            "delta_nats": 0.006471427694240696
+          },
+          {
+            "page": "f84v",
+            "predictions": 1776,
+            "delta_nats": 0.0016596171746499778
+          },
+          {
+            "page": "f103r",
+            "predictions": 3051,
+            "delta_nats": 0.0020450353578306208
+          },
+          {
+            "page": "f103v",
+            "predictions": 2500,
+            "delta_nats": 0.002092827205368121
+          },
+          {
+            "page": "f104r",
+            "predictions": 2677,
+            "delta_nats": 0.006977382988314328
+          },
+          {
+            "page": "f104v",
+            "predictions": 2829,
+            "delta_nats": 0.002844981718764349
+          },
+          {
+            "page": "f115r",
+            "predictions": 2704,
+            "delta_nats": 0.009853517024790669
+          },
+          {
+            "page": "f115v",
+            "predictions": 2463,
+            "delta_nats": 0.000931304406123371
+          },
+          {
+            "page": "f116r",
+            "predictions": 2882,
+            "delta_nats": 0.008574224196113906
+          }
+        ]
+      },
+      "it/eva-basic/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 34119,
+        "delta_nats": 0.0015165113096452336,
+        "bifolio_bootstrap_95": [
+          -0.00534082133575995,
+          0.009886731265180594
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 378,
+            "delta_nats": -0.0012885150916219943
+          },
+          {
+            "page": "f4r",
+            "predictions": 256,
+            "delta_nats": -0.0022728937342080258
+          },
+          {
+            "page": "f4v",
+            "predictions": 336,
+            "delta_nats": -0.008823171120234685
+          },
+          {
+            "page": "f5r",
+            "predictions": 214,
+            "delta_nats": -0.00597864724548219
+          },
+          {
+            "page": "f5v",
+            "predictions": 200,
+            "delta_nats": 0.04867940721279098
+          },
+          {
+            "page": "f7r",
+            "predictions": 277,
+            "delta_nats": -0.004001003681905589
+          },
+          {
+            "page": "f36r",
+            "predictions": 240,
+            "delta_nats": -0.015769431005125036
+          },
+          {
+            "page": "f36v",
+            "predictions": 283,
+            "delta_nats": 0.011561935712553966
+          },
+          {
+            "page": "f37r",
+            "predictions": 318,
+            "delta_nats": -0.005128006619878855
+          },
+          {
+            "page": "f37v",
+            "predictions": 389,
+            "delta_nats": 0.017858071528214805
+          },
+          {
+            "page": "f44r",
+            "predictions": 302,
+            "delta_nats": 0.02742324228636568
+          },
+          {
+            "page": "f44v",
+            "predictions": 366,
+            "delta_nats": 0.0034361420696006357
+          },
+          {
+            "page": "f45v",
+            "predictions": 305,
+            "delta_nats": 0.031209939391491852
+          },
+          {
+            "page": "f52v",
+            "predictions": 308,
+            "delta_nats": 0.031374251403950545
+          },
+          {
+            "page": "f53r",
+            "predictions": 227,
+            "delta_nats": -0.0025186015539190726
+          },
+          {
+            "page": "f57r",
+            "predictions": 398,
+            "delta_nats": 0.029536143493391568
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1343,
+            "delta_nats": 0.0009723360799117464
+          },
+          {
+            "page": "f75r",
+            "predictions": 1763,
+            "delta_nats": -0.015799297941275298
+          },
+          {
+            "page": "f75v",
+            "predictions": 1366,
+            "delta_nats": -0.003507990028559827
+          },
+          {
+            "page": "f79r",
+            "predictions": 1626,
+            "delta_nats": -0.017179161643504477
+          },
+          {
+            "page": "f79v",
+            "predictions": 1633,
+            "delta_nats": 0.0037103681312116847
+          },
+          {
+            "page": "f80r",
+            "predictions": 1909,
+            "delta_nats": -0.004601193068853993
+          },
+          {
+            "page": "f80v",
+            "predictions": 1616,
+            "delta_nats": -0.01805609184718647
+          },
+          {
+            "page": "f84r",
+            "predictions": 1513,
+            "delta_nats": -0.004055703006380296
+          },
+          {
+            "page": "f84v",
+            "predictions": 1472,
+            "delta_nats": -0.009963601067105636
+          },
+          {
+            "page": "f103r",
+            "predictions": 2419,
+            "delta_nats": 0.0012036446448736235
+          },
+          {
+            "page": "f103v",
+            "predictions": 1968,
+            "delta_nats": -0.0033755364663296695
+          },
+          {
+            "page": "f104r",
+            "predictions": 2149,
+            "delta_nats": 0.01862361759020584
+          },
+          {
+            "page": "f104v",
+            "predictions": 2229,
+            "delta_nats": 0.0125399308645559
+          },
+          {
+            "page": "f115r",
+            "predictions": 2121,
+            "delta_nats": 0.005639895104956516
+          },
+          {
+            "page": "f115v",
+            "predictions": 1957,
+            "delta_nats": 0.017050125256175858
+          },
+          {
+            "page": "f116r",
+            "predictions": 2238,
+            "delta_nats": 0.0027374109517421972
+          }
+        ]
+      },
+      "it/eva-basic/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 33213,
+        "delta_nats": -0.00559163666563667,
+        "bifolio_bootstrap_95": [
+          -0.009904867555550595,
+          -0.0010036463766901413
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 365,
+            "delta_nats": 0.006441239712019412
+          },
+          {
+            "page": "f4r",
+            "predictions": 243,
+            "delta_nats": 0.02254386891486633
+          },
+          {
+            "page": "f4v",
+            "predictions": 322,
+            "delta_nats": -0.021014604108822554
+          },
+          {
+            "page": "f5r",
+            "predictions": 206,
+            "delta_nats": -0.03546053745724713
+          },
+          {
+            "page": "f5v",
+            "predictions": 194,
+            "delta_nats": 0.0437595888847119
+          },
+          {
+            "page": "f7r",
+            "predictions": 267,
+            "delta_nats": -0.026880277972325093
+          },
+          {
+            "page": "f36r",
+            "predictions": 231,
+            "delta_nats": 0.000916953619093579
+          },
+          {
+            "page": "f36v",
+            "predictions": 269,
+            "delta_nats": 0.04523919736273914
+          },
+          {
+            "page": "f37r",
+            "predictions": 307,
+            "delta_nats": -0.01561916448821347
+          },
+          {
+            "page": "f37v",
+            "predictions": 366,
+            "delta_nats": -0.032488721994571944
+          },
+          {
+            "page": "f44r",
+            "predictions": 291,
+            "delta_nats": -0.007241053550454929
+          },
+          {
+            "page": "f44v",
+            "predictions": 353,
+            "delta_nats": -0.006251530782480171
+          },
+          {
+            "page": "f45v",
+            "predictions": 294,
+            "delta_nats": 0.0432187504310648
+          },
+          {
+            "page": "f52v",
+            "predictions": 294,
+            "delta_nats": 0.009380808895305093
+          },
+          {
+            "page": "f53r",
+            "predictions": 218,
+            "delta_nats": 0.03211319572398153
+          },
+          {
+            "page": "f57r",
+            "predictions": 387,
+            "delta_nats": 0.0126607728389081
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1310,
+            "delta_nats": -0.004716961222156688
+          },
+          {
+            "page": "f75r",
+            "predictions": 1710,
+            "delta_nats": -0.024888740154327887
+          },
+          {
+            "page": "f75v",
+            "predictions": 1329,
+            "delta_nats": -0.01244745257966495
+          },
+          {
+            "page": "f79r",
+            "predictions": 1582,
+            "delta_nats": -0.00835038419332893
+          },
+          {
+            "page": "f79v",
+            "predictions": 1590,
+            "delta_nats": -0.005695817452191957
+          },
+          {
+            "page": "f80r",
+            "predictions": 1866,
+            "delta_nats": 0.006377882614927672
+          },
+          {
+            "page": "f80v",
+            "predictions": 1572,
+            "delta_nats": -0.025924949405601277
+          },
+          {
+            "page": "f84r",
+            "predictions": 1479,
+            "delta_nats": -0.007235844125910246
+          },
+          {
+            "page": "f84v",
+            "predictions": 1421,
+            "delta_nats": -0.01759191621184208
+          },
+          {
+            "page": "f103r",
+            "predictions": 2362,
+            "delta_nats": -0.004108599042092541
+          },
+          {
+            "page": "f103v",
+            "predictions": 1922,
+            "delta_nats": -0.004917241857428839
+          },
+          {
+            "page": "f104r",
+            "predictions": 2104,
+            "delta_nats": -0.0014421277597108536
+          },
+          {
+            "page": "f104v",
+            "predictions": 2185,
+            "delta_nats": -0.001383344784941194
+          },
+          {
+            "page": "f115r",
+            "predictions": 2076,
+            "delta_nats": -0.006659274491158763
+          },
+          {
+            "page": "f115v",
+            "predictions": 1912,
+            "delta_nats": -0.0037839223873556665
+          },
+          {
+            "page": "f116r",
+            "predictions": 2186,
+            "delta_nats": -0.0005297413960571195
+          }
+        ]
+      },
+      "it/eva-basic/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 32308,
+        "delta_nats": 0.003147505043367863,
+        "bifolio_bootstrap_95": [
+          -0.00271487964960539,
+          0.006070693339577569
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 352,
+            "delta_nats": 0.0006517142867478883
+          },
+          {
+            "page": "f4r",
+            "predictions": 230,
+            "delta_nats": 0.02057332812909304
+          },
+          {
+            "page": "f4v",
+            "predictions": 308,
+            "delta_nats": -0.03538785103244275
+          },
+          {
+            "page": "f5r",
+            "predictions": 198,
+            "delta_nats": -0.03171301264304697
+          },
+          {
+            "page": "f5v",
+            "predictions": 188,
+            "delta_nats": -0.0034894432757164636
+          },
+          {
+            "page": "f7r",
+            "predictions": 257,
+            "delta_nats": -0.023991048547254774
+          },
+          {
+            "page": "f36r",
+            "predictions": 222,
+            "delta_nats": -0.008475150974789927
+          },
+          {
+            "page": "f36v",
+            "predictions": 255,
+            "delta_nats": 0.03703383938418951
+          },
+          {
+            "page": "f37r",
+            "predictions": 296,
+            "delta_nats": -0.05516239501888572
+          },
+          {
+            "page": "f37v",
+            "predictions": 343,
+            "delta_nats": -0.06701661386712077
+          },
+          {
+            "page": "f44r",
+            "predictions": 280,
+            "delta_nats": -0.020537282040323086
+          },
+          {
+            "page": "f44v",
+            "predictions": 340,
+            "delta_nats": 0.024101129929391285
+          },
+          {
+            "page": "f45v",
+            "predictions": 283,
+            "delta_nats": 0.03646581655002897
+          },
+          {
+            "page": "f52v",
+            "predictions": 280,
+            "delta_nats": 0.009952477569373334
+          },
+          {
+            "page": "f53r",
+            "predictions": 209,
+            "delta_nats": 0.013861464431304002
+          },
+          {
+            "page": "f57r",
+            "predictions": 376,
+            "delta_nats": 0.01517064580448876
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1277,
+            "delta_nats": 0.006318129987602466
+          },
+          {
+            "page": "f75r",
+            "predictions": 1657,
+            "delta_nats": -0.003443093827382782
+          },
+          {
+            "page": "f75v",
+            "predictions": 1292,
+            "delta_nats": -0.0016295972253745883
+          },
+          {
+            "page": "f79r",
+            "predictions": 1538,
+            "delta_nats": 0.009458087528032231
+          },
+          {
+            "page": "f79v",
+            "predictions": 1547,
+            "delta_nats": 0.005410171925551181
+          },
+          {
+            "page": "f80r",
+            "predictions": 1823,
+            "delta_nats": 0.01812242972841021
+          },
+          {
+            "page": "f80v",
+            "predictions": 1528,
+            "delta_nats": -0.006561214280221885
+          },
+          {
+            "page": "f84r",
+            "predictions": 1445,
+            "delta_nats": 0.0012876401034449133
+          },
+          {
+            "page": "f84v",
+            "predictions": 1370,
+            "delta_nats": -3.861350312839215e-06
+          },
+          {
+            "page": "f103r",
+            "predictions": 2305,
+            "delta_nats": 0.0014669981390829938
+          },
+          {
+            "page": "f103v",
+            "predictions": 1876,
+            "delta_nats": 0.006804502547234047
+          },
+          {
+            "page": "f104r",
+            "predictions": 2059,
+            "delta_nats": 0.004576203228542426
+          },
+          {
+            "page": "f104v",
+            "predictions": 2141,
+            "delta_nats": 0.006418418445194796
+          },
+          {
+            "page": "f115r",
+            "predictions": 2031,
+            "delta_nats": 0.00857465479504802
+          },
+          {
+            "page": "f115v",
+            "predictions": 1867,
+            "delta_nats": 0.0048394227695709256
+          },
+          {
+            "page": "f116r",
+            "predictions": 2135,
+            "delta_nats": 0.006804541985785902
+          }
+        ]
+      },
+      "it/eva-basic/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 40915,
+        "delta_nats": 0.0012602676817308712,
+        "bifolio_bootstrap_95": [
+          -0.004291708157165152,
+          0.008117898853877524
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 464,
+            "delta_nats": -0.0010549293178432264
+          },
+          {
+            "page": "f4r",
+            "predictions": 307,
+            "delta_nats": -0.0019005995726172498
+          },
+          {
+            "page": "f4v",
+            "predictions": 405,
+            "delta_nats": -0.007315874330077821
+          },
+          {
+            "page": "f5r",
+            "predictions": 261,
+            "delta_nats": -0.004903123004336438
+          },
+          {
+            "page": "f5v",
+            "predictions": 239,
+            "delta_nats": 0.04062895053497296
+          },
+          {
+            "page": "f7r",
+            "predictions": 329,
+            "delta_nats": -0.003361527556022147
+          },
+          {
+            "page": "f36r",
+            "predictions": 293,
+            "delta_nats": -0.01286653114310689
+          },
+          {
+            "page": "f36v",
+            "predictions": 340,
+            "delta_nats": 0.009622961205588901
+          },
+          {
+            "page": "f37r",
+            "predictions": 384,
+            "delta_nats": -0.00423970684695855
+          },
+          {
+            "page": "f37v",
+            "predictions": 454,
+            "delta_nats": 0.015294289326177107
+          },
+          {
+            "page": "f44r",
+            "predictions": 366,
+            "delta_nats": 0.02261186114153054
+          },
+          {
+            "page": "f44v",
+            "predictions": 449,
+            "delta_nats": 0.002796418206449067
+          },
+          {
+            "page": "f45v",
+            "predictions": 381,
+            "delta_nats": 0.024960471375226934
+          },
+          {
+            "page": "f52v",
+            "predictions": 369,
+            "delta_nats": 0.026145204362836585
+          },
+          {
+            "page": "f53r",
+            "predictions": 274,
+            "delta_nats": -0.0020810813775567253
+          },
+          {
+            "page": "f57r",
+            "predictions": 474,
+            "delta_nats": 0.024784599435507537
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1605,
+            "delta_nats": 0.0008083866037694552
+          },
+          {
+            "page": "f75r",
+            "predictions": 2132,
+            "delta_nats": -0.013061573369667982
+          },
+          {
+            "page": "f75v",
+            "predictions": 1650,
+            "delta_nats": -0.0029055409626242623
+          },
+          {
+            "page": "f79r",
+            "predictions": 1971,
+            "delta_nats": -0.014169521225719668
+          },
+          {
+            "page": "f79v",
+            "predictions": 1944,
+            "delta_nats": 0.0031074957738767193
+          },
+          {
+            "page": "f80r",
+            "predictions": 2297,
+            "delta_nats": -0.003826728942959203
+          },
+          {
+            "page": "f80v",
+            "predictions": 1950,
+            "delta_nats": -0.014960742824681428
+          },
+          {
+            "page": "f84r",
+            "predictions": 1825,
+            "delta_nats": -0.0033652680591236177
+          },
+          {
+            "page": "f84v",
+            "predictions": 1758,
+            "delta_nats": -0.008333974286020215
+          },
+          {
+            "page": "f103r",
+            "predictions": 2884,
+            "delta_nats": 0.0010039399154520173
+          },
+          {
+            "page": "f103v",
+            "predictions": 2371,
+            "delta_nats": -0.0028029692700763786
+          },
+          {
+            "page": "f104r",
+            "predictions": 2542,
+            "delta_nats": 0.015735374481694316
+          },
+          {
+            "page": "f104v",
+            "predictions": 2643,
+            "delta_nats": 0.010569613828030358
+          },
+          {
+            "page": "f115r",
+            "predictions": 2520,
+            "delta_nats": 0.0047441211060226165
+          },
+          {
+            "page": "f115v",
+            "predictions": 2311,
+            "delta_nats": 0.01442735238166898
+          },
+          {
+            "page": "f116r",
+            "predictions": 2723,
+            "delta_nats": 0.002239092076669843
+          }
+        ]
+      },
+      "it/eva-basic/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 40009,
+        "delta_nats": -0.009472124561085829,
+        "bifolio_bootstrap_95": [
+          -0.012549698020688001,
+          -0.006109124291561129
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 451,
+            "delta_nats": -0.0028835587468815974
+          },
+          {
+            "page": "f4r",
+            "predictions": 294,
+            "delta_nats": 0.01721582405003244
+          },
+          {
+            "page": "f4v",
+            "predictions": 391,
+            "delta_nats": -0.024547094430168143
+          },
+          {
+            "page": "f5r",
+            "predictions": 253,
+            "delta_nats": -0.03662257375859426
+          },
+          {
+            "page": "f5v",
+            "predictions": 233,
+            "delta_nats": 0.040271941373626795
+          },
+          {
+            "page": "f7r",
+            "predictions": 319,
+            "delta_nats": -0.026139096202422413
+          },
+          {
+            "page": "f36r",
+            "predictions": 284,
+            "delta_nats": 0.013585658928675425
+          },
+          {
+            "page": "f36v",
+            "predictions": 326,
+            "delta_nats": 0.040277992979145194
+          },
+          {
+            "page": "f37r",
+            "predictions": 373,
+            "delta_nats": -0.011977837439599232
+          },
+          {
+            "page": "f37v",
+            "predictions": 431,
+            "delta_nats": -0.045905936172475556
+          },
+          {
+            "page": "f44r",
+            "predictions": 355,
+            "delta_nats": -0.0190739317617781
+          },
+          {
+            "page": "f44v",
+            "predictions": 436,
+            "delta_nats": -0.02675741510064515
+          },
+          {
+            "page": "f45v",
+            "predictions": 370,
+            "delta_nats": 0.028376302262881223
+          },
+          {
+            "page": "f52v",
+            "predictions": 355,
+            "delta_nats": -0.0055487865510408935
+          },
+          {
+            "page": "f53r",
+            "predictions": 265,
+            "delta_nats": 0.025329107810007842
+          },
+          {
+            "page": "f57r",
+            "predictions": 463,
+            "delta_nats": 0.0008361911853946905
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1572,
+            "delta_nats": -0.009851349671920842
+          },
+          {
+            "page": "f75r",
+            "predictions": 2079,
+            "delta_nats": -0.024511005817999303
+          },
+          {
+            "page": "f75v",
+            "predictions": 1613,
+            "delta_nats": -0.013859106960028185
+          },
+          {
+            "page": "f79r",
+            "predictions": 1927,
+            "delta_nats": -0.004921090593772304
+          },
+          {
+            "page": "f79v",
+            "predictions": 1901,
+            "delta_nats": -0.010847776927126308
+          },
+          {
+            "page": "f80r",
+            "predictions": 2254,
+            "delta_nats": -0.00035234767003934305
+          },
+          {
+            "page": "f80v",
+            "predictions": 1906,
+            "delta_nats": -0.02787860517800954
+          },
+          {
+            "page": "f84r",
+            "predictions": 1791,
+            "delta_nats": -0.005368281892660604
+          },
+          {
+            "page": "f84v",
+            "predictions": 1707,
+            "delta_nats": -0.02066397105438641
+          },
+          {
+            "page": "f103r",
+            "predictions": 2827,
+            "delta_nats": -0.007529971101842481
+          },
+          {
+            "page": "f103v",
+            "predictions": 2325,
+            "delta_nats": -0.007058258632291508
+          },
+          {
+            "page": "f104r",
+            "predictions": 2497,
+            "delta_nats": -0.0036506386803164606
+          },
+          {
+            "page": "f104v",
+            "predictions": 2599,
+            "delta_nats": -0.01101271131959676
+          },
+          {
+            "page": "f115r",
+            "predictions": 2475,
+            "delta_nats": -0.008082832429278061
+          },
+          {
+            "page": "f115v",
+            "predictions": 2266,
+            "delta_nats": -0.014919357529809203
+          },
+          {
+            "page": "f116r",
+            "predictions": 2671,
+            "delta_nats": -0.0029462303970694387
+          }
+        ]
+      },
+      "it/eva-basic/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 33,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 39104,
+        "delta_nats": -0.0014663464603185785,
+        "bifolio_bootstrap_95": [
+          -0.00622041187188685,
+          0.00022722097919169765
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 438,
+            "delta_nats": -0.002193691765088161
+          },
+          {
+            "page": "f4r",
+            "predictions": 281,
+            "delta_nats": 0.014917321230572298
+          },
+          {
+            "page": "f4v",
+            "predictions": 377,
+            "delta_nats": -0.021142069317787157
+          },
+          {
+            "page": "f5r",
+            "predictions": 245,
+            "delta_nats": -0.023899773085642145
+          },
+          {
+            "page": "f5v",
+            "predictions": 227,
+            "delta_nats": -0.009244094162009048
+          },
+          {
+            "page": "f7r",
+            "predictions": 309,
+            "delta_nats": -0.020969595841322488
+          },
+          {
+            "page": "f36r",
+            "predictions": 275,
+            "delta_nats": -0.006348635497451637
+          },
+          {
+            "page": "f36v",
+            "predictions": 312,
+            "delta_nats": 0.030896449936159563
+          },
+          {
+            "page": "f37r",
+            "predictions": 362,
+            "delta_nats": -0.052990650163674054
+          },
+          {
+            "page": "f37v",
+            "predictions": 408,
+            "delta_nats": -0.0711366742628175
+          },
+          {
+            "page": "f44r",
+            "predictions": 344,
+            "delta_nats": -0.03315320145453419
+          },
+          {
+            "page": "f44v",
+            "predictions": 423,
+            "delta_nats": -0.015318305553809624
+          },
+          {
+            "page": "f45v",
+            "predictions": 359,
+            "delta_nats": 0.02502111112620377
+          },
+          {
+            "page": "f52v",
+            "predictions": 341,
+            "delta_nats": -0.010649258792121537
+          },
+          {
+            "page": "f53r",
+            "predictions": 256,
+            "delta_nats": 0.0074283883243810855
+          },
+          {
+            "page": "f57r",
+            "predictions": 452,
+            "delta_nats": 0.002492385257023439
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1539,
+            "delta_nats": -0.00239836743651836
+          },
+          {
+            "page": "f75r",
+            "predictions": 2026,
+            "delta_nats": -0.004550942574432536
+          },
+          {
+            "page": "f75v",
+            "predictions": 1576,
+            "delta_nats": 0.0022749520245136795
+          },
+          {
+            "page": "f79r",
+            "predictions": 1883,
+            "delta_nats": 0.00452119314620268
+          },
+          {
+            "page": "f79v",
+            "predictions": 1858,
+            "delta_nats": 0.0004360928837493886
+          },
+          {
+            "page": "f80r",
+            "predictions": 2211,
+            "delta_nats": 0.009244542494357669
+          },
+          {
+            "page": "f80v",
+            "predictions": 1862,
+            "delta_nats": -0.011483165701505784
+          },
+          {
+            "page": "f84r",
+            "predictions": 1757,
+            "delta_nats": 0.002297390314826334
+          },
+          {
+            "page": "f84v",
+            "predictions": 1656,
+            "delta_nats": 0.0023239015893551733
+          },
+          {
+            "page": "f103r",
+            "predictions": 2770,
+            "delta_nats": -0.0033398799393677563
+          },
+          {
+            "page": "f103v",
+            "predictions": 2279,
+            "delta_nats": 0.002735159455165357
+          },
+          {
+            "page": "f104r",
+            "predictions": 2452,
+            "delta_nats": 0.002127617484782027
+          },
+          {
+            "page": "f104v",
+            "predictions": 2555,
+            "delta_nats": -0.0034117034008913248
+          },
+          {
+            "page": "f115r",
+            "predictions": 2430,
+            "delta_nats": 0.005291950251043607
+          },
+          {
+            "page": "f115v",
+            "predictions": 2221,
+            "delta_nats": -0.006213085063415859
+          },
+          {
+            "page": "f116r",
+            "predictions": 2620,
+            "delta_nats": 0.004644199113667447
+          }
+        ]
+      },
+      "rf/raw/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 33949,
+        "delta_nats": 0.005362026145471549,
+        "bifolio_bootstrap_95": [
+          -0.0018655769114863745,
+          0.01444182491860871
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 442,
+            "delta_nats": -0.00866984218612185
+          },
+          {
+            "page": "f4r",
+            "predictions": 296,
+            "delta_nats": 0.013830100119779875
+          },
+          {
+            "page": "f4v",
+            "predictions": 385,
+            "delta_nats": 0.0031039042970181295
+          },
+          {
+            "page": "f5r",
+            "predictions": 248,
+            "delta_nats": -0.000986954608861417
+          },
+          {
+            "page": "f5v",
+            "predictions": 208,
+            "delta_nats": 0.042263336319834366
+          },
+          {
+            "page": "f7r",
+            "predictions": 321,
+            "delta_nats": 0.010667200296582541
+          },
+          {
+            "page": "f36r",
+            "predictions": 247,
+            "delta_nats": -0.007505233958360818
+          },
+          {
+            "page": "f36v",
+            "predictions": 292,
+            "delta_nats": 0.015382783494383398
+          },
+          {
+            "page": "f37r",
+            "predictions": 362,
+            "delta_nats": 4.904953019616925e-05
+          },
+          {
+            "page": "f37v",
+            "predictions": 381,
+            "delta_nats": 0.01711289455123658
+          },
+          {
+            "page": "f44r",
+            "predictions": 333,
+            "delta_nats": 0.02220734039824786
+          },
+          {
+            "page": "f44v",
+            "predictions": 425,
+            "delta_nats": 0.009476561895659924
+          },
+          {
+            "page": "f45v",
+            "predictions": 353,
+            "delta_nats": 0.028610855938401618
+          },
+          {
+            "page": "f52v",
+            "predictions": 373,
+            "delta_nats": 0.02973521030469511
+          },
+          {
+            "page": "f53r",
+            "predictions": 238,
+            "delta_nats": 0.026388863614511232
+          },
+          {
+            "page": "f57r",
+            "predictions": 399,
+            "delta_nats": 0.017185682205690216
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1285,
+            "delta_nats": 0.006945457843448468
+          },
+          {
+            "page": "f75r",
+            "predictions": 1644,
+            "delta_nats": -0.006585135089594675
+          },
+          {
+            "page": "f75v",
+            "predictions": 1291,
+            "delta_nats": -0.0030848915106409793
+          },
+          {
+            "page": "f79r",
+            "predictions": 1644,
+            "delta_nats": -0.009171149350058984
+          },
+          {
+            "page": "f79v",
+            "predictions": 1532,
+            "delta_nats": -0.0005317660178372045
+          },
+          {
+            "page": "f80r",
+            "predictions": 1914,
+            "delta_nats": -0.0008187072293022257
+          },
+          {
+            "page": "f80v",
+            "predictions": 1639,
+            "delta_nats": -0.012812154245355879
+          },
+          {
+            "page": "f84r",
+            "predictions": 1219,
+            "delta_nats": -0.0021264244885624978
+          },
+          {
+            "page": "f84v",
+            "predictions": 1219,
+            "delta_nats": -0.00738431396528699
+          },
+          {
+            "page": "f103r",
+            "predictions": 2384,
+            "delta_nats": 0.0027979444651799247
+          },
+          {
+            "page": "f103v",
+            "predictions": 2037,
+            "delta_nats": -0.004271140592889122
+          },
+          {
+            "page": "f104r",
+            "predictions": 2113,
+            "delta_nats": 0.02207989029428384
+          },
+          {
+            "page": "f104v",
+            "predictions": 2284,
+            "delta_nats": 0.0194980985438653
+          },
+          {
+            "page": "f115r",
+            "predictions": 2158,
+            "delta_nats": 0.011556716817453514
+          },
+          {
+            "page": "f115v",
+            "predictions": 1979,
+            "delta_nats": 0.01817663069546577
+          },
+          {
+            "page": "f116r",
+            "predictions": 2304,
+            "delta_nats": 0.008484273088262582
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/raw/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 32605,
+        "delta_nats": -0.0006331885058687876,
+        "bifolio_bootstrap_95": [
+          -0.00669892481015822,
+          0.004761077370871931
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 429,
+            "delta_nats": -0.00572456674063981
+          },
+          {
+            "page": "f4r",
+            "predictions": 282,
+            "delta_nats": -0.009300396500425401
+          },
+          {
+            "page": "f4v",
+            "predictions": 370,
+            "delta_nats": -0.0016825705813928564
+          },
+          {
+            "page": "f5r",
+            "predictions": 239,
+            "delta_nats": -0.011613430554167989
+          },
+          {
+            "page": "f5v",
+            "predictions": 200,
+            "delta_nats": 0.04023537541953431
+          },
+          {
+            "page": "f7r",
+            "predictions": 309,
+            "delta_nats": -0.03386511935887665
+          },
+          {
+            "page": "f36r",
+            "predictions": 235,
+            "delta_nats": -0.006272097455009674
+          },
+          {
+            "page": "f36v",
+            "predictions": 275,
+            "delta_nats": 0.020200892279094867
+          },
+          {
+            "page": "f37r",
+            "predictions": 351,
+            "delta_nats": -0.009037222104111243
+          },
+          {
+            "page": "f37v",
+            "predictions": 351,
+            "delta_nats": -0.036628386676347366
+          },
+          {
+            "page": "f44r",
+            "predictions": 319,
+            "delta_nats": -0.005310679425982225
+          },
+          {
+            "page": "f44v",
+            "predictions": 411,
+            "delta_nats": -0.002817133747815697
+          },
+          {
+            "page": "f45v",
+            "predictions": 342,
+            "delta_nats": 0.0384053755103933
+          },
+          {
+            "page": "f52v",
+            "predictions": 359,
+            "delta_nats": 0.0055993556366329255
+          },
+          {
+            "page": "f53r",
+            "predictions": 226,
+            "delta_nats": 0.054873676570039845
+          },
+          {
+            "page": "f57r",
+            "predictions": 384,
+            "delta_nats": -0.0060819058570530755
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1232,
+            "delta_nats": -0.00697303913485505
+          },
+          {
+            "page": "f75r",
+            "predictions": 1563,
+            "delta_nats": -0.015374723066362698
+          },
+          {
+            "page": "f75v",
+            "predictions": 1229,
+            "delta_nats": -0.0006189876798704578
+          },
+          {
+            "page": "f79r",
+            "predictions": 1583,
+            "delta_nats": 0.004285737992111522
+          },
+          {
+            "page": "f79v",
+            "predictions": 1463,
+            "delta_nats": -0.00930774005840473
+          },
+          {
+            "page": "f80r",
+            "predictions": 1847,
+            "delta_nats": 0.0012096942267195289
+          },
+          {
+            "page": "f80v",
+            "predictions": 1576,
+            "delta_nats": -0.024618366043451023
+          },
+          {
+            "page": "f84r",
+            "predictions": 1141,
+            "delta_nats": -0.0053770997367317335
+          },
+          {
+            "page": "f84v",
+            "predictions": 1141,
+            "delta_nats": -0.015206974615005083
+          },
+          {
+            "page": "f103r",
+            "predictions": 2291,
+            "delta_nats": 0.005548640199049577
+          },
+          {
+            "page": "f103v",
+            "predictions": 1974,
+            "delta_nats": -0.004882693465956118
+          },
+          {
+            "page": "f104r",
+            "predictions": 2042,
+            "delta_nats": 0.006426710183434189
+          },
+          {
+            "page": "f104v",
+            "predictions": 2216,
+            "delta_nats": 0.012253495440481092
+          },
+          {
+            "page": "f115r",
+            "predictions": 2084,
+            "delta_nats": 0.008384746583203978
+          },
+          {
+            "page": "f115v",
+            "predictions": 1909,
+            "delta_nats": 0.002740287791281604
+          },
+          {
+            "page": "f116r",
+            "predictions": 2232,
+            "delta_nats": 0.006293678450556872
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/raw/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 31271,
+        "delta_nats": 0.011404028259923406,
+        "bifolio_bootstrap_95": [
+          0.0032965452680115046,
+          0.014877444812015665
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 416,
+            "delta_nats": 0.004284480809279063
+          },
+          {
+            "page": "f4r",
+            "predictions": 268,
+            "delta_nats": -0.014844932075483435
+          },
+          {
+            "page": "f4v",
+            "predictions": 355,
+            "delta_nats": -0.01203182736935912
+          },
+          {
+            "page": "f5r",
+            "predictions": 230,
+            "delta_nats": 0.008096458779307193
+          },
+          {
+            "page": "f5v",
+            "predictions": 192,
+            "delta_nats": 0.018450079753355553
+          },
+          {
+            "page": "f7r",
+            "predictions": 297,
+            "delta_nats": -0.01664118548794011
+          },
+          {
+            "page": "f36r",
+            "predictions": 223,
+            "delta_nats": -0.01716880259173786
+          },
+          {
+            "page": "f36v",
+            "predictions": 258,
+            "delta_nats": 0.011904555416154075
+          },
+          {
+            "page": "f37r",
+            "predictions": 340,
+            "delta_nats": -0.0326082832041794
+          },
+          {
+            "page": "f37v",
+            "predictions": 322,
+            "delta_nats": -0.07425836015289086
+          },
+          {
+            "page": "f44r",
+            "predictions": 305,
+            "delta_nats": 0.010177029269905942
+          },
+          {
+            "page": "f44v",
+            "predictions": 397,
+            "delta_nats": 0.0305278435118561
+          },
+          {
+            "page": "f45v",
+            "predictions": 331,
+            "delta_nats": 0.03882218765205638
+          },
+          {
+            "page": "f52v",
+            "predictions": 345,
+            "delta_nats": 0.0077767552808424715
+          },
+          {
+            "page": "f53r",
+            "predictions": 214,
+            "delta_nats": 0.016112124959031398
+          },
+          {
+            "page": "f57r",
+            "predictions": 369,
+            "delta_nats": 0.012031462798282386
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1179,
+            "delta_nats": 0.0011267656328486008
+          },
+          {
+            "page": "f75r",
+            "predictions": 1483,
+            "delta_nats": 0.013304247812351235
+          },
+          {
+            "page": "f75v",
+            "predictions": 1169,
+            "delta_nats": 0.00965241444708894
+          },
+          {
+            "page": "f79r",
+            "predictions": 1522,
+            "delta_nats": 0.023130123248305674
+          },
+          {
+            "page": "f79v",
+            "predictions": 1396,
+            "delta_nats": 0.0068371182887036076
+          },
+          {
+            "page": "f80r",
+            "predictions": 1780,
+            "delta_nats": 0.018619818861761714
+          },
+          {
+            "page": "f80v",
+            "predictions": 1514,
+            "delta_nats": 0.002996630288604724
+          },
+          {
+            "page": "f84r",
+            "predictions": 1063,
+            "delta_nats": 0.006694012069574575
+          },
+          {
+            "page": "f84v",
+            "predictions": 1064,
+            "delta_nats": 0.011317312695260262
+          },
+          {
+            "page": "f103r",
+            "predictions": 2198,
+            "delta_nats": 0.015412174359629157
+          },
+          {
+            "page": "f103v",
+            "predictions": 1911,
+            "delta_nats": 0.011672809465867486
+          },
+          {
+            "page": "f104r",
+            "predictions": 1971,
+            "delta_nats": 0.013183268862126698
+          },
+          {
+            "page": "f104v",
+            "predictions": 2148,
+            "delta_nats": 0.021278156051439037
+          },
+          {
+            "page": "f115r",
+            "predictions": 2011,
+            "delta_nats": 0.01948820840942357
+          },
+          {
+            "page": "f115v",
+            "predictions": 1840,
+            "delta_nats": 0.013908768450770891
+          },
+          {
+            "page": "f116r",
+            "predictions": 2160,
+            "delta_nats": 0.015346179783190379
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/raw/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 39666,
+        "delta_nats": 0.004585202712932958,
+        "bifolio_bootstrap_95": [
+          -0.0014512767421846111,
+          0.011889929761631097
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 526,
+            "delta_nats": -0.00728495255551832
+          },
+          {
+            "page": "f4r",
+            "predictions": 341,
+            "delta_nats": 0.011996370097109911
+          },
+          {
+            "page": "f4v",
+            "predictions": 445,
+            "delta_nats": 0.002721028005612425
+          },
+          {
+            "page": "f5r",
+            "predictions": 290,
+            "delta_nats": -0.0008392372355523281
+          },
+          {
+            "page": "f5v",
+            "predictions": 241,
+            "delta_nats": 0.03640543312783596
+          },
+          {
+            "page": "f7r",
+            "predictions": 371,
+            "delta_nats": 0.009233064004492942
+          },
+          {
+            "page": "f36r",
+            "predictions": 291,
+            "delta_nats": -0.0063596351156260285
+          },
+          {
+            "page": "f36v",
+            "predictions": 338,
+            "delta_nats": 0.01329190978274847
+          },
+          {
+            "page": "f37r",
+            "predictions": 425,
+            "delta_nats": 4.865526950732815e-05
+          },
+          {
+            "page": "f37v",
+            "predictions": 429,
+            "delta_nats": 0.015192725496361519
+          },
+          {
+            "page": "f44r",
+            "predictions": 387,
+            "delta_nats": 0.01909158811677833
+          },
+          {
+            "page": "f44v",
+            "predictions": 503,
+            "delta_nats": 0.008003032148283394
+          },
+          {
+            "page": "f45v",
+            "predictions": 424,
+            "delta_nats": 0.023814617778266694
+          },
+          {
+            "page": "f52v",
+            "predictions": 434,
+            "delta_nats": 0.025525855333260745
+          },
+          {
+            "page": "f53r",
+            "predictions": 279,
+            "delta_nats": 0.02255560847025866
+          },
+          {
+            "page": "f57r",
+            "predictions": 458,
+            "delta_nats": 0.015016946680648001
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1478,
+            "delta_nats": 0.006026807476491395
+          },
+          {
+            "page": "f75r",
+            "predictions": 1928,
+            "delta_nats": -0.005607773899100957
+          },
+          {
+            "page": "f75v",
+            "predictions": 1507,
+            "delta_nats": -0.0026434242101519905
+          },
+          {
+            "page": "f79r",
+            "predictions": 1943,
+            "delta_nats": -0.007759497614476491
+          },
+          {
+            "page": "f79v",
+            "predictions": 1785,
+            "delta_nats": -0.00046373462989987357
+          },
+          {
+            "page": "f80r",
+            "predictions": 2244,
+            "delta_nats": -0.0007023702590334092
+          },
+          {
+            "page": "f80v",
+            "predictions": 1934,
+            "delta_nats": -0.010852914212455806
+          },
+          {
+            "page": "f84r",
+            "predictions": 1418,
+            "delta_nats": -0.0018317226129014818
+          },
+          {
+            "page": "f84v",
+            "predictions": 1420,
+            "delta_nats": -0.006339534217610096
+          },
+          {
+            "page": "f103r",
+            "predictions": 2770,
+            "delta_nats": 0.002403045812257383
+          },
+          {
+            "page": "f103v",
+            "predictions": 2394,
+            "delta_nats": -0.0036342791471863207
+          },
+          {
+            "page": "f104r",
+            "predictions": 2450,
+            "delta_nats": 0.01903253142193887
+          },
+          {
+            "page": "f104v",
+            "predictions": 2666,
+            "delta_nats": 0.016693030008151317
+          },
+          {
+            "page": "f115r",
+            "predictions": 2512,
+            "delta_nats": 0.009924077536886185
+          },
+          {
+            "page": "f115v",
+            "predictions": 2288,
+            "delta_nats": 0.01570953870390153
+          },
+          {
+            "page": "f116r",
+            "predictions": 2747,
+            "delta_nats": 0.007100778134363603
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/raw/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 38322,
+        "delta_nats": -0.00605667645428005,
+        "bifolio_bootstrap_95": [
+          -0.011327001104633895,
+          -0.0014174162402244305
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 513,
+            "delta_nats": -0.011456946022824393
+          },
+          {
+            "page": "f4r",
+            "predictions": 327,
+            "delta_nats": -0.010801930526638972
+          },
+          {
+            "page": "f4v",
+            "predictions": 430,
+            "delta_nats": -0.00659514283829462
+          },
+          {
+            "page": "f5r",
+            "predictions": 281,
+            "delta_nats": -0.016057200434313166
+          },
+          {
+            "page": "f5v",
+            "predictions": 233,
+            "delta_nats": 0.03876765290699139
+          },
+          {
+            "page": "f7r",
+            "predictions": 359,
+            "delta_nats": -0.027759851227469462
+          },
+          {
+            "page": "f36r",
+            "predictions": 279,
+            "delta_nats": 0.009592480650133513
+          },
+          {
+            "page": "f36v",
+            "predictions": 321,
+            "delta_nats": 0.0194601394857777
+          },
+          {
+            "page": "f37r",
+            "predictions": 414,
+            "delta_nats": -0.006706039481797774
+          },
+          {
+            "page": "f37v",
+            "predictions": 399,
+            "delta_nats": -0.049148149438549026
+          },
+          {
+            "page": "f44r",
+            "predictions": 373,
+            "delta_nats": -0.000828555450398357
+          },
+          {
+            "page": "f44v",
+            "predictions": 489,
+            "delta_nats": -0.023000345566904022
+          },
+          {
+            "page": "f45v",
+            "predictions": 413,
+            "delta_nats": 0.03067179191956597
+          },
+          {
+            "page": "f52v",
+            "predictions": 420,
+            "delta_nats": -0.0063057823428734885
+          },
+          {
+            "page": "f53r",
+            "predictions": 267,
+            "delta_nats": 0.046171092592328176
+          },
+          {
+            "page": "f57r",
+            "predictions": 443,
+            "delta_nats": -0.0036690316797852816
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1425,
+            "delta_nats": -0.012755069915393873
+          },
+          {
+            "page": "f75r",
+            "predictions": 1847,
+            "delta_nats": -0.020358747356592485
+          },
+          {
+            "page": "f75v",
+            "predictions": 1445,
+            "delta_nats": -0.003655900984233186
+          },
+          {
+            "page": "f79r",
+            "predictions": 1882,
+            "delta_nats": 0.0014271719860780273
+          },
+          {
+            "page": "f79v",
+            "predictions": 1716,
+            "delta_nats": -0.019533311847681565
+          },
+          {
+            "page": "f80r",
+            "predictions": 2177,
+            "delta_nats": -0.0034755848951626587
+          },
+          {
+            "page": "f80v",
+            "predictions": 1871,
+            "delta_nats": -0.02883805401298175
+          },
+          {
+            "page": "f84r",
+            "predictions": 1340,
+            "delta_nats": -0.012584636364140894
+          },
+          {
+            "page": "f84v",
+            "predictions": 1342,
+            "delta_nats": -0.019413071198335616
+          },
+          {
+            "page": "f103r",
+            "predictions": 2677,
+            "delta_nats": -0.0017951493538151291
+          },
+          {
+            "page": "f103v",
+            "predictions": 2331,
+            "delta_nats": -0.008365129112313994
+          },
+          {
+            "page": "f104r",
+            "predictions": 2379,
+            "delta_nats": 0.0031078925904407845
+          },
+          {
+            "page": "f104v",
+            "predictions": 2598,
+            "delta_nats": 0.002606306551459041
+          },
+          {
+            "page": "f115r",
+            "predictions": 2438,
+            "delta_nats": 0.004729715961338778
+          },
+          {
+            "page": "f115v",
+            "predictions": 2218,
+            "delta_nats": -0.010460886079432644
+          },
+          {
+            "page": "f116r",
+            "predictions": 2675,
+            "delta_nats": 0.003001365806255401
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/raw/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 36988,
+        "delta_nats": 0.004092514093417907,
+        "bifolio_bootstrap_95": [
+          -0.0022478697928033685,
+          0.006535990354696245
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 500,
+            "delta_nats": -0.00041621662068746444
+          },
+          {
+            "page": "f4r",
+            "predictions": 313,
+            "delta_nats": -0.010881189707456164
+          },
+          {
+            "page": "f4v",
+            "predictions": 415,
+            "delta_nats": -0.011679926067157443
+          },
+          {
+            "page": "f5r",
+            "predictions": 272,
+            "delta_nats": -0.0037999103155670734
+          },
+          {
+            "page": "f5v",
+            "predictions": 225,
+            "delta_nats": 0.011057885240745437
+          },
+          {
+            "page": "f7r",
+            "predictions": 347,
+            "delta_nats": -0.017359747189000043
+          },
+          {
+            "page": "f36r",
+            "predictions": 267,
+            "delta_nats": -0.022907529596945263
+          },
+          {
+            "page": "f36v",
+            "predictions": 304,
+            "delta_nats": 0.013412528351254855
+          },
+          {
+            "page": "f37r",
+            "predictions": 403,
+            "delta_nats": -0.02928747213694389
+          },
+          {
+            "page": "f37v",
+            "predictions": 370,
+            "delta_nats": -0.07186871964815626
+          },
+          {
+            "page": "f44r",
+            "predictions": 359,
+            "delta_nats": 0.006542509700311471
+          },
+          {
+            "page": "f44v",
+            "predictions": 475,
+            "delta_nats": -0.003805565164342098
+          },
+          {
+            "page": "f45v",
+            "predictions": 402,
+            "delta_nats": 0.03558870378731313
+          },
+          {
+            "page": "f52v",
+            "predictions": 406,
+            "delta_nats": -0.0063931326300579435
+          },
+          {
+            "page": "f53r",
+            "predictions": 255,
+            "delta_nats": 0.008102392012141331
+          },
+          {
+            "page": "f57r",
+            "predictions": 428,
+            "delta_nats": 0.009492254221961248
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1372,
+            "delta_nats": -0.008989584913165238
+          },
+          {
+            "page": "f75r",
+            "predictions": 1767,
+            "delta_nats": 0.008288204726253306
+          },
+          {
+            "page": "f75v",
+            "predictions": 1385,
+            "delta_nats": 0.010004608678139773
+          },
+          {
+            "page": "f79r",
+            "predictions": 1821,
+            "delta_nats": 0.016430451925614868
+          },
+          {
+            "page": "f79v",
+            "predictions": 1649,
+            "delta_nats": -0.003324357757695286
+          },
+          {
+            "page": "f80r",
+            "predictions": 2110,
+            "delta_nats": 0.011297140708596722
+          },
+          {
+            "page": "f80v",
+            "predictions": 1809,
+            "delta_nats": -0.005778435423215592
+          },
+          {
+            "page": "f84r",
+            "predictions": 1262,
+            "delta_nats": 0.0035159210838373737
+          },
+          {
+            "page": "f84v",
+            "predictions": 1265,
+            "delta_nats": 0.0027289705034436985
+          },
+          {
+            "page": "f103r",
+            "predictions": 2584,
+            "delta_nats": 0.004375861763472781
+          },
+          {
+            "page": "f103v",
+            "predictions": 2268,
+            "delta_nats": 0.002591679766600852
+          },
+          {
+            "page": "f104r",
+            "predictions": 2308,
+            "delta_nats": 0.008387700883874019
+          },
+          {
+            "page": "f104v",
+            "predictions": 2530,
+            "delta_nats": 0.009926643189144333
+          },
+          {
+            "page": "f115r",
+            "predictions": 2365,
+            "delta_nats": 0.013436534352106202
+          },
+          {
+            "page": "f115v",
+            "predictions": 2149,
+            "delta_nats": -0.0023758337803332025
+          },
+          {
+            "page": "f116r",
+            "predictions": 2603,
+            "delta_nats": 0.013925300033797685
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/none/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 30185,
+        "delta_nats": 0.00021685560282500994,
+        "bifolio_bootstrap_95": [
+          -0.00962382384774606,
+          0.012300175851605429
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 381,
+            "delta_nats": -0.02832485723064591
+          },
+          {
+            "page": "f4r",
+            "predictions": 242,
+            "delta_nats": 0.004650029682233777
+          },
+          {
+            "page": "f4v",
+            "predictions": 317,
+            "delta_nats": -0.006493259046696346
+          },
+          {
+            "page": "f5r",
+            "predictions": 208,
+            "delta_nats": -0.008019550265304569
+          },
+          {
+            "page": "f5v",
+            "predictions": 183,
+            "delta_nats": 0.030060665696792777
+          },
+          {
+            "page": "f7r",
+            "predictions": 264,
+            "delta_nats": 0.011578341925888634
+          },
+          {
+            "page": "f36r",
+            "predictions": 215,
+            "delta_nats": -0.009681738946247066
+          },
+          {
+            "page": "f36v",
+            "predictions": 251,
+            "delta_nats": 0.02083831239789075
+          },
+          {
+            "page": "f37r",
+            "predictions": 318,
+            "delta_nats": -0.006998152585787446
+          },
+          {
+            "page": "f37v",
+            "predictions": 340,
+            "delta_nats": 0.004427728992925829
+          },
+          {
+            "page": "f44r",
+            "predictions": 284,
+            "delta_nats": 0.02313838165870938
+          },
+          {
+            "page": "f44v",
+            "predictions": 350,
+            "delta_nats": 0.0043641709539240636
+          },
+          {
+            "page": "f45v",
+            "predictions": 305,
+            "delta_nats": 0.03500352687732197
+          },
+          {
+            "page": "f52v",
+            "predictions": 310,
+            "delta_nats": 0.03040964699985308
+          },
+          {
+            "page": "f53r",
+            "predictions": 207,
+            "delta_nats": 0.03477037171285878
+          },
+          {
+            "page": "f57r",
+            "predictions": 333,
+            "delta_nats": 0.013633890049430686
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1131,
+            "delta_nats": -0.001041441927046619
+          },
+          {
+            "page": "f75r",
+            "predictions": 1489,
+            "delta_nats": -0.016133177407611315
+          },
+          {
+            "page": "f75v",
+            "predictions": 1173,
+            "delta_nats": -0.009933413828197079
+          },
+          {
+            "page": "f79r",
+            "predictions": 1462,
+            "delta_nats": -0.01685633971669351
+          },
+          {
+            "page": "f79v",
+            "predictions": 1432,
+            "delta_nats": -0.002729782263652498
+          },
+          {
+            "page": "f80r",
+            "predictions": 1702,
+            "delta_nats": -0.010949052746750369
+          },
+          {
+            "page": "f80v",
+            "predictions": 1482,
+            "delta_nats": -0.021499022032719143
+          },
+          {
+            "page": "f84r",
+            "predictions": 1076,
+            "delta_nats": -0.012427032776193066
+          },
+          {
+            "page": "f84v",
+            "predictions": 1116,
+            "delta_nats": -0.017316646715263895
+          },
+          {
+            "page": "f103r",
+            "predictions": 2130,
+            "delta_nats": -0.0021725319432140517
+          },
+          {
+            "page": "f103v",
+            "predictions": 1830,
+            "delta_nats": -0.008684693137795085
+          },
+          {
+            "page": "f104r",
+            "predictions": 1913,
+            "delta_nats": 0.022086455544990724
+          },
+          {
+            "page": "f104v",
+            "predictions": 2030,
+            "delta_nats": 0.020025798800530726
+          },
+          {
+            "page": "f115r",
+            "predictions": 1908,
+            "delta_nats": 0.011862967909708
+          },
+          {
+            "page": "f115v",
+            "predictions": 1752,
+            "delta_nats": 0.01845268191080755
+          },
+          {
+            "page": "f116r",
+            "predictions": 2051,
+            "delta_nats": 0.00012897330720569925
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/none/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 28841,
+        "delta_nats": -0.007947245425401385,
+        "bifolio_bootstrap_95": [
+          -0.01465982659908939,
+          -0.0016082400786172582
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 368,
+            "delta_nats": -0.005140490120814619
+          },
+          {
+            "page": "f4r",
+            "predictions": 228,
+            "delta_nats": -0.018419595234275613
+          },
+          {
+            "page": "f4v",
+            "predictions": 302,
+            "delta_nats": -0.025793972294110856
+          },
+          {
+            "page": "f5r",
+            "predictions": 199,
+            "delta_nats": -0.021195069662927203
+          },
+          {
+            "page": "f5v",
+            "predictions": 175,
+            "delta_nats": 0.02235917938774589
+          },
+          {
+            "page": "f7r",
+            "predictions": 252,
+            "delta_nats": -0.02562836275001584
+          },
+          {
+            "page": "f36r",
+            "predictions": 203,
+            "delta_nats": -0.003356458003407387
+          },
+          {
+            "page": "f36v",
+            "predictions": 234,
+            "delta_nats": 0.02910376039037081
+          },
+          {
+            "page": "f37r",
+            "predictions": 307,
+            "delta_nats": -0.011760260786163917
+          },
+          {
+            "page": "f37v",
+            "predictions": 310,
+            "delta_nats": -0.029260803691383605
+          },
+          {
+            "page": "f44r",
+            "predictions": 270,
+            "delta_nats": -0.004420493012279352
+          },
+          {
+            "page": "f44v",
+            "predictions": 336,
+            "delta_nats": -0.006344340627467746
+          },
+          {
+            "page": "f45v",
+            "predictions": 294,
+            "delta_nats": 0.04944555186758797
+          },
+          {
+            "page": "f52v",
+            "predictions": 296,
+            "delta_nats": 0.009928310799352857
+          },
+          {
+            "page": "f53r",
+            "predictions": 195,
+            "delta_nats": 0.03738517177799179
+          },
+          {
+            "page": "f57r",
+            "predictions": 318,
+            "delta_nats": 0.002071922494060317
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1078,
+            "delta_nats": -0.029417158270596454
+          },
+          {
+            "page": "f75r",
+            "predictions": 1408,
+            "delta_nats": -0.01854291548905416
+          },
+          {
+            "page": "f75v",
+            "predictions": 1111,
+            "delta_nats": -0.009917968565845836
+          },
+          {
+            "page": "f79r",
+            "predictions": 1401,
+            "delta_nats": -0.0032447539787661002
+          },
+          {
+            "page": "f79v",
+            "predictions": 1363,
+            "delta_nats": -0.011475993676489623
+          },
+          {
+            "page": "f80r",
+            "predictions": 1635,
+            "delta_nats": -0.0018098835263682118
+          },
+          {
+            "page": "f80v",
+            "predictions": 1419,
+            "delta_nats": -0.03160993231025716
+          },
+          {
+            "page": "f84r",
+            "predictions": 998,
+            "delta_nats": -0.016451809823161103
+          },
+          {
+            "page": "f84v",
+            "predictions": 1038,
+            "delta_nats": -0.03761031073105513
+          },
+          {
+            "page": "f103r",
+            "predictions": 2037,
+            "delta_nats": -0.0035131179428960334
+          },
+          {
+            "page": "f103v",
+            "predictions": 1767,
+            "delta_nats": -0.008783020704109823
+          },
+          {
+            "page": "f104r",
+            "predictions": 1842,
+            "delta_nats": 0.001877283257177904
+          },
+          {
+            "page": "f104v",
+            "predictions": 1962,
+            "delta_nats": 0.00670234011000636
+          },
+          {
+            "page": "f115r",
+            "predictions": 1834,
+            "delta_nats": 0.00010540351231309063
+          },
+          {
+            "page": "f115v",
+            "predictions": 1682,
+            "delta_nats": -0.006430257012310326
+          },
+          {
+            "page": "f116r",
+            "predictions": 1979,
+            "delta_nats": -0.007640352354057969
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/none/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 27509,
+        "delta_nats": 0.0010691798312846292,
+        "bifolio_bootstrap_95": [
+          -0.009220945089467497,
+          0.005935968334402282
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 355,
+            "delta_nats": -0.006282990534115514
+          },
+          {
+            "page": "f4r",
+            "predictions": 214,
+            "delta_nats": -0.028381960294598975
+          },
+          {
+            "page": "f4v",
+            "predictions": 287,
+            "delta_nats": -0.05867781699226648
+          },
+          {
+            "page": "f5r",
+            "predictions": 190,
+            "delta_nats": -0.023730995624176604
+          },
+          {
+            "page": "f5v",
+            "predictions": 167,
+            "delta_nats": -0.02540600215973735
+          },
+          {
+            "page": "f7r",
+            "predictions": 240,
+            "delta_nats": -0.02106555111567635
+          },
+          {
+            "page": "f36r",
+            "predictions": 191,
+            "delta_nats": -0.021458753099045203
+          },
+          {
+            "page": "f36v",
+            "predictions": 217,
+            "delta_nats": 0.012997915310126515
+          },
+          {
+            "page": "f37r",
+            "predictions": 296,
+            "delta_nats": -0.05087777316985749
+          },
+          {
+            "page": "f37v",
+            "predictions": 281,
+            "delta_nats": -0.10504529143569434
+          },
+          {
+            "page": "f44r",
+            "predictions": 256,
+            "delta_nats": -0.0028179174769564774
+          },
+          {
+            "page": "f44v",
+            "predictions": 322,
+            "delta_nats": 0.02348093111125341
+          },
+          {
+            "page": "f45v",
+            "predictions": 283,
+            "delta_nats": 0.029009691797733553
+          },
+          {
+            "page": "f52v",
+            "predictions": 282,
+            "delta_nats": 0.006184555680533373
+          },
+          {
+            "page": "f53r",
+            "predictions": 184,
+            "delta_nats": -0.01847084475752758
+          },
+          {
+            "page": "f57r",
+            "predictions": 303,
+            "delta_nats": 0.021123473979544168
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1025,
+            "delta_nats": -0.015032597215947867
+          },
+          {
+            "page": "f75r",
+            "predictions": 1328,
+            "delta_nats": 0.007226806450402356
+          },
+          {
+            "page": "f75v",
+            "predictions": 1052,
+            "delta_nats": -0.0003652942045327707
+          },
+          {
+            "page": "f79r",
+            "predictions": 1340,
+            "delta_nats": 0.018521700515438468
+          },
+          {
+            "page": "f79v",
+            "predictions": 1296,
+            "delta_nats": 0.007384705511093422
+          },
+          {
+            "page": "f80r",
+            "predictions": 1568,
+            "delta_nats": 0.015627405415856124
+          },
+          {
+            "page": "f80v",
+            "predictions": 1357,
+            "delta_nats": -0.007047017469314084
+          },
+          {
+            "page": "f84r",
+            "predictions": 920,
+            "delta_nats": -0.007691161236619376
+          },
+          {
+            "page": "f84v",
+            "predictions": 961,
+            "delta_nats": -0.01309607386335167
+          },
+          {
+            "page": "f103r",
+            "predictions": 1944,
+            "delta_nats": 0.010651627134976898
+          },
+          {
+            "page": "f103v",
+            "predictions": 1704,
+            "delta_nats": 0.007253340778917862
+          },
+          {
+            "page": "f104r",
+            "predictions": 1771,
+            "delta_nats": 0.004164955395673039
+          },
+          {
+            "page": "f104v",
+            "predictions": 1894,
+            "delta_nats": 0.006828673549688773
+          },
+          {
+            "page": "f115r",
+            "predictions": 1761,
+            "delta_nats": 0.006975633162731354
+          },
+          {
+            "page": "f115v",
+            "predictions": 1613,
+            "delta_nats": -0.0024274652982648804
+          },
+          {
+            "page": "f116r",
+            "predictions": 1907,
+            "delta_nats": 0.0048275798250071765
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/markers/2": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 35902,
+        "delta_nats": 0.00017788499668952907,
+        "bifolio_bootstrap_95": [
+          -0.007885887566458378,
+          0.010031509034034698
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 465,
+            "delta_nats": -0.02319026217711785
+          },
+          {
+            "page": "f4r",
+            "predictions": 287,
+            "delta_nats": 0.003911929354090774
+          },
+          {
+            "page": "f4v",
+            "predictions": 377,
+            "delta_nats": -0.005426310984159442
+          },
+          {
+            "page": "f5r",
+            "predictions": 250,
+            "delta_nats": -0.006670080856283221
+          },
+          {
+            "page": "f5v",
+            "predictions": 216,
+            "delta_nats": 0.025397729935544393
+          },
+          {
+            "page": "f7r",
+            "predictions": 314,
+            "delta_nats": 0.009737804233783892
+          },
+          {
+            "page": "f36r",
+            "predictions": 259,
+            "delta_nats": -0.008030402495698395
+          },
+          {
+            "page": "f36v",
+            "predictions": 297,
+            "delta_nats": 0.01760868846209079
+          },
+          {
+            "page": "f37r",
+            "predictions": 381,
+            "delta_nats": -0.005832003535992165
+          },
+          {
+            "page": "f37v",
+            "predictions": 388,
+            "delta_nats": 0.0038776272306714635
+          },
+          {
+            "page": "f44r",
+            "predictions": 338,
+            "delta_nats": 0.019419908303742708
+          },
+          {
+            "page": "f44v",
+            "predictions": 428,
+            "delta_nats": 0.0035604551700585013
+          },
+          {
+            "page": "f45v",
+            "predictions": 376,
+            "delta_nats": 0.028382181307769826
+          },
+          {
+            "page": "f52v",
+            "predictions": 371,
+            "delta_nats": 0.025374287279122217
+          },
+          {
+            "page": "f53r",
+            "predictions": 248,
+            "delta_nats": 0.0290535463458664
+          },
+          {
+            "page": "f57r",
+            "predictions": 392,
+            "delta_nats": 0.01162153366305159
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1324,
+            "delta_nats": -0.0009020790676361457
+          },
+          {
+            "page": "f75r",
+            "predictions": 1773,
+            "delta_nats": -0.013540450524223388
+          },
+          {
+            "page": "f75v",
+            "predictions": 1389,
+            "delta_nats": -0.008388872152281667
+          },
+          {
+            "page": "f79r",
+            "predictions": 1761,
+            "delta_nats": -0.013993227917386762
+          },
+          {
+            "page": "f79v",
+            "predictions": 1685,
+            "delta_nats": -0.0023277757367039438
+          },
+          {
+            "page": "f80r",
+            "predictions": 2032,
+            "delta_nats": -0.00917369465237785
+          },
+          {
+            "page": "f80v",
+            "predictions": 1777,
+            "delta_nats": -0.017922894560927688
+          },
+          {
+            "page": "f84r",
+            "predictions": 1275,
+            "delta_nats": -0.010490144050006575
+          },
+          {
+            "page": "f84v",
+            "predictions": 1317,
+            "delta_nats": -0.014672456326457979
+          },
+          {
+            "page": "f103r",
+            "predictions": 2516,
+            "delta_nats": -0.0018447455066884636
+          },
+          {
+            "page": "f103v",
+            "predictions": 2187,
+            "delta_nats": -0.007267581959566733
+          },
+          {
+            "page": "f104r",
+            "predictions": 2250,
+            "delta_nats": 0.018766091055379852
+          },
+          {
+            "page": "f104v",
+            "predictions": 2412,
+            "delta_nats": 0.01684104974870409
+          },
+          {
+            "page": "f115r",
+            "predictions": 2262,
+            "delta_nats": 0.010000580592523014
+          },
+          {
+            "page": "f115v",
+            "predictions": 2061,
+            "delta_nats": 0.015670687474653663
+          },
+          {
+            "page": "f116r",
+            "predictions": 2494,
+            "delta_nats": 9.196578018893027e-05
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/markers/3": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 34558,
+        "delta_nats": -0.012455957101228349,
+        "bifolio_bootstrap_95": [
+          -0.018202515875609587,
+          -0.007168055905826944
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 452,
+            "delta_nats": -0.011072602314349481
+          },
+          {
+            "page": "f4r",
+            "predictions": 273,
+            "delta_nats": -0.018229117030620814
+          },
+          {
+            "page": "f4v",
+            "predictions": 362,
+            "delta_nats": -0.028315107801502638
+          },
+          {
+            "page": "f5r",
+            "predictions": 241,
+            "delta_nats": -0.02652958846412647
+          },
+          {
+            "page": "f5v",
+            "predictions": 208,
+            "delta_nats": 0.022799493903288948
+          },
+          {
+            "page": "f7r",
+            "predictions": 302,
+            "delta_nats": -0.01959189157527146
+          },
+          {
+            "page": "f36r",
+            "predictions": 247,
+            "delta_nats": 0.0167550431432093
+          },
+          {
+            "page": "f36v",
+            "predictions": 280,
+            "delta_nats": 0.023033892086820426
+          },
+          {
+            "page": "f37r",
+            "predictions": 370,
+            "delta_nats": -0.00917035040761374
+          },
+          {
+            "page": "f37v",
+            "predictions": 358,
+            "delta_nats": -0.04686799974260654
+          },
+          {
+            "page": "f44r",
+            "predictions": 324,
+            "delta_nats": -4.1581885274884676e-05
+          },
+          {
+            "page": "f44v",
+            "predictions": 414,
+            "delta_nats": -0.02696142601935087
+          },
+          {
+            "page": "f45v",
+            "predictions": 365,
+            "delta_nats": 0.04260085776113244
+          },
+          {
+            "page": "f52v",
+            "predictions": 357,
+            "delta_nats": -0.003958463702435377
+          },
+          {
+            "page": "f53r",
+            "predictions": 236,
+            "delta_nats": 0.03159162064327302
+          },
+          {
+            "page": "f57r",
+            "predictions": 377,
+            "delta_nats": 0.002492383460800608
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1271,
+            "delta_nats": -0.03275554222210982
+          },
+          {
+            "page": "f75r",
+            "predictions": 1692,
+            "delta_nats": -0.0227699735716143
+          },
+          {
+            "page": "f75v",
+            "predictions": 1327,
+            "delta_nats": -0.010074063291080824
+          },
+          {
+            "page": "f79r",
+            "predictions": 1700,
+            "delta_nats": -0.005044568103586939
+          },
+          {
+            "page": "f79v",
+            "predictions": 1616,
+            "delta_nats": -0.0209515115656403
+          },
+          {
+            "page": "f80r",
+            "predictions": 1965,
+            "delta_nats": -0.0062568220659957536
+          },
+          {
+            "page": "f80v",
+            "predictions": 1714,
+            "delta_nats": -0.03404848139596587
+          },
+          {
+            "page": "f84r",
+            "predictions": 1197,
+            "delta_nats": -0.022244839691878307
+          },
+          {
+            "page": "f84v",
+            "predictions": 1239,
+            "delta_nats": -0.03916013465843146
+          },
+          {
+            "page": "f103r",
+            "predictions": 2423,
+            "delta_nats": -0.010487652667932158
+          },
+          {
+            "page": "f103v",
+            "predictions": 2124,
+            "delta_nats": -0.011609809026616012
+          },
+          {
+            "page": "f104r",
+            "predictions": 2179,
+            "delta_nats": -0.0007954169440134842
+          },
+          {
+            "page": "f104v",
+            "predictions": 2344,
+            "delta_nats": -0.0027559342751047743
+          },
+          {
+            "page": "f115r",
+            "predictions": 2188,
+            "delta_nats": -0.002359772553900481
+          },
+          {
+            "page": "f115v",
+            "predictions": 1991,
+            "delta_nats": -0.019005069538167007
+          },
+          {
+            "page": "f116r",
+            "predictions": 2422,
+            "delta_nats": -0.008834978168558227
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      },
+      "rf/eva-basic/markers/4": {
+        "training_pages": 158,
+        "evaluation_pages": 34,
+        "evaluation_bifolia": 10,
+        "prediction_tokens": 33226,
+        "delta_nats": -0.0038502175094342794,
+        "bifolio_bootstrap_95": [
+          -0.012601047734908066,
+          -0.0004969697160542738
+        ],
+        "per_page": [
+          {
+            "page": "f2r",
+            "predictions": 439,
+            "delta_nats": -0.0050478370518442705
+          },
+          {
+            "page": "f4r",
+            "predictions": 259,
+            "delta_nats": -0.02633036486534468
+          },
+          {
+            "page": "f4v",
+            "predictions": 347,
+            "delta_nats": -0.04370311178748941
+          },
+          {
+            "page": "f5r",
+            "predictions": 232,
+            "delta_nats": -0.024561696151856927
+          },
+          {
+            "page": "f5v",
+            "predictions": 200,
+            "delta_nats": -0.02791086169857948
+          },
+          {
+            "page": "f7r",
+            "predictions": 290,
+            "delta_nats": -0.014965976564284268
+          },
+          {
+            "page": "f36r",
+            "predictions": 235,
+            "delta_nats": -0.015001252409125938
+          },
+          {
+            "page": "f36v",
+            "predictions": 263,
+            "delta_nats": 0.009940632466126679
+          },
+          {
+            "page": "f37r",
+            "predictions": 359,
+            "delta_nats": -0.043430273754463546
+          },
+          {
+            "page": "f37v",
+            "predictions": 329,
+            "delta_nats": -0.10124059319719292
+          },
+          {
+            "page": "f44r",
+            "predictions": 310,
+            "delta_nats": -0.007819218131645255
+          },
+          {
+            "page": "f44v",
+            "predictions": 400,
+            "delta_nats": -0.01233186848320031
+          },
+          {
+            "page": "f45v",
+            "predictions": 354,
+            "delta_nats": 0.02650014883803229
+          },
+          {
+            "page": "f52v",
+            "predictions": 343,
+            "delta_nats": -0.01100484550672002
+          },
+          {
+            "page": "f53r",
+            "predictions": 225,
+            "delta_nats": -0.020260615145309656
+          },
+          {
+            "page": "f57r",
+            "predictions": 362,
+            "delta_nats": 0.014781917286137859
+          },
+          {
+            "page": "f57v",
+            "predictions": 0,
+            "delta_nats": null
+          },
+          {
+            "page": "f66r",
+            "predictions": 1218,
+            "delta_nats": -0.021962325828444897
+          },
+          {
+            "page": "f75r",
+            "predictions": 1612,
+            "delta_nats": 0.00429628596002737
+          },
+          {
+            "page": "f75v",
+            "predictions": 1268,
+            "delta_nats": 0.0029141779388561183
+          },
+          {
+            "page": "f79r",
+            "predictions": 1639,
+            "delta_nats": 0.013138886261554537
+          },
+          {
+            "page": "f79v",
+            "predictions": 1549,
+            "delta_nats": -0.0019907144258831037
+          },
+          {
+            "page": "f80r",
+            "predictions": 1898,
+            "delta_nats": 0.008398853744768783
+          },
+          {
+            "page": "f80v",
+            "predictions": 1652,
+            "delta_nats": -0.013622723743322252
+          },
+          {
+            "page": "f84r",
+            "predictions": 1119,
+            "delta_nats": -0.0062663694614719725
+          },
+          {
+            "page": "f84v",
+            "predictions": 1162,
+            "delta_nats": -0.017366962413846502
+          },
+          {
+            "page": "f103r",
+            "predictions": 2330,
+            "delta_nats": 0.0011978164076602341
+          },
+          {
+            "page": "f103v",
+            "predictions": 2061,
+            "delta_nats": -0.000751468688627313
+          },
+          {
+            "page": "f104r",
+            "predictions": 2108,
+            "delta_nats": 0.001754959372394738
+          },
+          {
+            "page": "f104v",
+            "predictions": 2276,
+            "delta_nats": -0.0009351360581742103
+          },
+          {
+            "page": "f115r",
+            "predictions": 2115,
+            "delta_nats": 0.0036267286206338586
+          },
+          {
+            "page": "f115v",
+            "predictions": 1922,
+            "delta_nats": -0.014161568632747878
+          },
+          {
+            "page": "f116r",
+            "predictions": 2350,
+            "delta_nats": 0.004609169431872014
+          },
+          {
+            "page": "f116v",
+            "predictions": 0,
+            "delta_nats": null
+          }
+        ]
+      }
+    }
+  }
 }
