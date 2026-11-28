@@ -1,0 +1,222 @@
+{
+  "title": "Held-out test of a glyph chain with previous-line copying",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "A training-only order-three character chain gives ZL held-out previous-line exact matches 2.83% versus observed 6.91%; adding independent 1/25 copying raises the simulation mean to 6.49% (30-sample range 5.71\u20137.72%). The same held-out ZL has 47.6% new types in the first 1000 tokens versus means 56.26% chain and 54.17% copy (copy range 50.8\u201357.6%). IT observed 6.69% previous-line matches and 48.8% novelty. First-word lengths are also reported: ZL observed 5.321 EVA characters, chain 5.309, copy 5.296. Thus the adaptation improves one copy statistic but does not jointly reproduce the novelty statistic in this sample; no predeclared acceptance threshold or formal significance claim is made. Witnesses share physical sheets and identical generator draws; this is a single public split, not two independent confirmations.",
+  "check": "Repeat on genuinely unobserved pages with a separately frozen extraction and physical sheet grouping, measuring line position, word novelty and local copying jointly. Compare the published model and plausible copy variants, include page-level heterogeneity and uncertainty, and test sensitivity to unclear-token and line-boundary handling.",
+  "source": "Jimmy Carvalho, Eighty experiments on the Voynich manuscript, https://jimmycarvalho.github.io/voynich-experiments/ ; chain implementation https://github.com/JimmyCarvalho/voynich-experiments/blob/main/experiments/exp66.py ; text extraction exp64.py. The published text describes occasional copying from the preceding line, while this 1/25 random-previous-word rule is our operationalization, not a claim to replicate an author-provided combined implementation.",
+  "preregistered_protocol": "Before evaluating the held-out pages: Use only practice-training pages. Group by LSI physical bifolio pairs. Seed 68001 shuffles groups; hold out 10 and fit on the rest. Fit the author's exp66 order-3 character-chain using spaces and start/end symbols on ZL training lines, preserving the author's 120-character line cap. Generate a matched number of nonempty lines per held-out page, with 30 independent samples, once without copying and once replacing each generated word independently with probability 1/25 by a random word in the preceding generated line. Reset copying at page boundaries. This is an explicit adaptation of the author's qualitative copy proposal, not a claimed exact implementation of a published joint generator. Evaluate ZL and IT held-out pages from the same physical sheets, without retuning: initial versus interior mean token length, token novelty in first 500 and 1000 words, and fraction of words repeated from the preceding line. Record the empirical held-out measures and simulation mean and range; no tolerance chosen after seeing results. Input layout and page count are held fixed, but the generator predicts line word counts, so total token count is not forced. Break on nonalphabetic uncertain tokens, which is stricter than author's source cleaning. Fixed page/line counts condition the evaluation and IT and ZL are not independent manuscripts. Report omitted page mood and other mechanisms rather than interpreting failure as evidence against the full informal hypothesis.\n",
+  "deviations": "The preregistered statement says break on uncertain tokens, but the implemented extraction drops them from each line and joins the remaining tokens. This can create artificial adjacency and change first positions; the results are conditional on that actual extraction. Nonempty synthetic lines are forced even where a source line becomes empty after filtering. Other differences include literal EVA character length (not segmented glyph length), training on public practice-training ZL rather than the author\u2019s full input, and no page-mood mechanism. The chain is adapted from exp66 and is not a bit-identical full-data replay. No fitting on the ten evaluation bifolia; their line/page layout fixes the output size. 30-sample min/max are predictive sample ranges, not confidence intervals. IT and ZL have equal line counts in this split and use the same random streams, explaining identical simulation results.",
+  "reproduction": "Save python to /tmp/k068_test.py and run PYTHONPATH=. python3 /tmp/k068_test.py from the repository with pinned raw corpora. Writes /tmp/k068_results.json.",
+  "script_sha256": "cfe5ada8e9e45c153bb57cf43c62570207946000673492d5a60c772d88d1eac9",
+  "python": "import collections,json,random,re,statistics\nfrom vs import corpus,ivtff\nS=68001\nls=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',ls)});mp={}\nfor pair in pairs:\n for f in pair:\n  if f in mp and mp[f]!=pair:raise ValueError(f)\n  mp[f]=pair\ndef folio(p):return re.match(r'(f\\d+)',p.id).group(1)\npublic,_=corpus.split_pages('practice','zl');groups=sorted({mp[folio(p)] for p in public});random.Random(S).shuffle(groups);held=set(groups[:10]);fit=set(groups[10:]);assert held.isdisjoint(fit)\ndef pages(ps):\n return [[[w for w in ln.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w)] for ln in p.lines if ln.unit=='P'] for p in ps]\ntrain=pages([p for p in public if mp[folio(p)] in fit]);ctx=collections.defaultdict(collections.Counter)\nfor p in train:\n for ln in p:\n  if not ln:continue\n  s='^^^'+' '.join(ln)+'$'\n  for i in range(3,len(s)):ctx[s[i-3:i]][s[i]]+=1\ndef line(r):\n s='^^^'\n while len(s)<123:\n  c=ctx.get(s[-3:])\n  if not c:break\n  x=r.choices(list(c),weights=list(c.values()))[0]\n  if x=='$':break\n  s+=x\n return s[3:].split()\ndef simulate(layout,copy,r):\n out=[]\n for p in layout:\n  q=[];prev=[]\n  for _ in p:\n   ln=[]\n   while not ln:ln=line(r)\n   if copy and prev:ln=[r.choice(prev) if r.random()<.04 else w for w in ln]\n   q.append(ln);prev=ln\n  out.append(q)\n return out\ndef metrics(ps):\n first=[];inside=[];stream=[];prevhits=den=0\n for p in ps:\n  prev=[]\n  for ln in p:\n   if not ln:prev=[];continue\n   first.append(len(ln[0]));inside.extend(map(len,ln[1:]));stream.extend(ln)\n   if prev:\n    den+=len(ln);prevhits+=sum(w in prev for w in ln)\n   prev=ln\n d={'words':len(stream),'first_word_length':statistics.mean(first),'interior_word_length':statistics.mean(inside),'previous_line_match':prevhits/den}\n for n in (500,1000):\n  seen=set();new=0\n  for w in stream[:n]:new+=w not in seen;seen.add(w)\n  d['novelty_'+str(n)]=new/n if len(stream)>=n else None\n return d\nout={'seed':S,'heldout_bifolia':sorted(held),'fit_bifolia_count':len(fit),'fit_lines':sum(len(p) for p in train),'fit_words':sum(len(l) for p in train for l in p),'context_count':len(ctx),'replicates':30,'witnesses':{}}\nfor trans in ('zl','it'):\n ps,_=corpus.split_pages('practice',trans);test=pages([p for p in ps if mp[folio(p)] in held]);observed=metrics(test);models={}\n for copy in (False,True):\n  rng=random.Random(S+copy);vals=[metrics(simulate(test,copy,rng)) for _ in range(30)];models['copy' if copy else 'chain']={k:{'mean':statistics.mean(x[k] for x in vals if x[k]!=None),'min':min(x[k] for x in vals if x[k]!=None),'max':max(x[k] for x in vals if x[k]!=None)} for k in observed if vals[0][k]!=None}\n out['witnesses'][trans]={'pages':len(test),'lines':sum(len(p) for p in test),'observed':observed,'models':models}\njson.dump(out,open('/tmp/k068_results.json','w'),indent=2)\nprint(json.dumps(out,indent=2))\n",
+  "results": {
+    "seed": 68001,
+    "heldout_bifolia": [
+      [
+        "f10",
+        "f15"
+      ],
+      [
+        "f103",
+        "f116"
+      ],
+      [
+        "f107",
+        "f112"
+      ],
+      [
+        "f20",
+        "f21"
+      ],
+      [
+        "f25",
+        "f32"
+      ],
+      [
+        "f33",
+        "f40"
+      ],
+      [
+        "f58",
+        "f65"
+      ],
+      [
+        "f67",
+        "f68"
+      ],
+      [
+        "f88",
+        "f89"
+      ],
+      [
+        "f93",
+        "f96"
+      ]
+    ],
+    "fit_bifolia_count": 42,
+    "fit_lines": 2770,
+    "fit_words": 23440,
+    "context_count": 1835,
+    "replicates": 30,
+    "witnesses": {
+      "zl": {
+        "pages": 44,
+        "lines": 697,
+        "observed": {
+          "words": 5925,
+          "first_word_length": 5.321377331420373,
+          "interior_word_length": 4.900918133129304,
+          "previous_line_match": 0.06905829596412556,
+          "novelty_500": 0.558,
+          "novelty_1000": 0.476
+        },
+        "models": {
+          "chain": {
+            "words": {
+              "mean": 5472.533333333334,
+              "min": 5053,
+              "max": 5909
+            },
+            "first_word_length": {
+              "mean": 5.308943089430894,
+              "min": 5.139167862266858,
+              "max": 5.486370157819225
+            },
+            "interior_word_length": {
+              "mean": 4.951385488635866,
+              "min": 4.91505968778696,
+              "max": 4.995595595595596
+            },
+            "previous_line_match": {
+              "mean": 0.02832048033626259,
+              "min": 0.021914409758114532,
+              "max": 0.03474403991868416
+            },
+            "novelty_500": {
+              "mean": 0.6646,
+              "min": 0.612,
+              "max": 0.696
+            },
+            "novelty_1000": {
+              "mean": 0.5625666666666667,
+              "min": 0.526,
+              "max": 0.592
+            }
+          },
+          "copy": {
+            "words": {
+              "mean": 5459.9,
+              "min": 5115,
+              "max": 5779
+            },
+            "first_word_length": {
+              "mean": 5.295743663318986,
+              "min": 5.182209469153515,
+              "max": 5.4232424677187945
+            },
+            "interior_word_length": {
+              "mean": 4.951180921389869,
+              "min": 4.8859212313263924,
+              "max": 5.04524886877828
+            },
+            "previous_line_match": {
+              "mean": 0.06491880790014169,
+              "min": 0.057108863771564544,
+              "max": 0.07716169057774332
+            },
+            "novelty_500": {
+              "mean": 0.6413333333333333,
+              "min": 0.604,
+              "max": 0.68
+            },
+            "novelty_1000": {
+              "mean": 0.5417000000000001,
+              "min": 0.508,
+              "max": 0.576
+            }
+          }
+        }
+      },
+      "it": {
+        "pages": 43,
+        "lines": 697,
+        "observed": {
+          "words": 5865,
+          "first_word_length": 5.378766140602583,
+          "interior_word_length": 4.969814241486068,
+          "previous_line_match": 0.06689630166787527,
+          "novelty_500": 0.552,
+          "novelty_1000": 0.488
+        },
+        "models": {
+          "chain": {
+            "words": {
+              "mean": 5472.533333333334,
+              "min": 5053,
+              "max": 5909
+            },
+            "first_word_length": {
+              "mean": 5.308943089430894,
+              "min": 5.139167862266858,
+              "max": 5.486370157819225
+            },
+            "interior_word_length": {
+              "mean": 4.951385488635866,
+              "min": 4.91505968778696,
+              "max": 4.995595595595596
+            },
+            "previous_line_match": {
+              "mean": 0.02832048033626259,
+              "min": 0.021914409758114532,
+              "max": 0.03474403991868416
+            },
+            "novelty_500": {
+              "mean": 0.6646,
+              "min": 0.612,
+              "max": 0.696
+            },
+            "novelty_1000": {
+              "mean": 0.5625666666666667,
+              "min": 0.526,
+              "max": 0.592
+            }
+          },
+          "copy": {
+            "words": {
+              "mean": 5459.9,
+              "min": 5115,
+              "max": 5779
+            },
+            "first_word_length": {
+              "mean": 5.295743663318986,
+              "min": 5.182209469153515,
+              "max": 5.4232424677187945
+            },
+            "interior_word_length": {
+              "mean": 4.951180921389869,
+              "min": 4.8859212313263924,
+              "max": 5.04524886877828
+            },
+            "previous_line_match": {
+              "mean": 0.06491880790014169,
+              "min": 0.057108863771564544,
+              "max": 0.07716169057774332
+            },
+            "novelty_500": {
+              "mean": 0.6413333333333333,
+              "min": 0.604,
+              "max": 0.68
+            },
+            "novelty_1000": {
+              "mean": 0.5417000000000001,
+              "min": 0.508,
+              "max": 0.576
+            }
+          }
+        }
+      }
+    }
+  }
+}
