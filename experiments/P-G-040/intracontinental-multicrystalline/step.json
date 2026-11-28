@@ -1,0 +1,164 @@
+{
+  "title": "Evaluate a fold-refitted page-copy baseline with a sentinel check",
+  "program": "G",
+  "on_path": false,
+  "hard": false,
+  "statement": "The archived PROJECT ZERO1 fold-refit files remain unavailable; this is an independent simplified baseline, not its generator or an AUC for it. On public ZL pages group by f-number and allocate five folds with seed 59021. In each fold fit a word-frequency table only on the other four folds. Generate a synthetic page at each real page\u2019s line-length geometry by drawing words from this table, except with fixed probability .2 copy a uniformly chosen earlier word on that synthetic page. For each real or synthetic page compute seven predetermined features: mean word length, word entropy, hapax type share, adjacent-repeat rate, p/f-initial share, short-word share and line-final m share. On training pages and their generated counterparts standardize using training values and fit an L2-regularized logistic model; apply frozen means, scales and weights to held-out real/generated pages. Per-fold AUCs are .9716, .9751, .9325, .9792 and .9174 (held-out page counts 44, 42, 42, 38 and 36). Complete per-fold real/synthetic feature means, table hashes and code are included. As a narrow sentinel test, replace the first word of each held-out line with SENTINEL, refit the vocabulary through the fold filter, and verify the training table hash is unchanged in all folds. The fixed feature list is not selected from test values. This check covers the vocabulary path, not every possible leakage path; test page line lengths are deliberately supplied to the generator, so the evaluation conditions on layout. Words removed as uncertain can create artificial adjacency; no guard against copied manuscript four-word runs was applied because no generated text is submitted as a red-team attack. AUC varies with the chosen features, regularization, generator and split; no ZERO1 performance or hidden-page result is implied. F-number grouping is a leaf proxy, not guaranteed bifolium grouping, and no leaf-level uncertainty or independent witness was measured.",
+  "check": "Reproduce the included code and hashes, extend the sentinel audit to all fitted tables, parameters and classifier preprocessing, use uncertain tokens as barriers, and test physical bifolia and independent transliterations. Obtain the missing ZERO1 source or build and document a genuinely comparable fold-refitted generator; report matched baselines, copy guards, calibration and uncertainty before claiming ZERO1 discrimination.",
+  "analysis_code": "import random,re,collections,math,json,hashlib\nimport numpy as np\nfrom vs import corpus,ivtff\nSEED=59021; leaf=lambda p:re.match(r'f\\d+',p.id).group();pages=corpus.pages()\nids=sorted({leaf(p) for p in pages});random.Random(SEED).shuffle(ids);fold={x:i%5 for i,x in enumerate(ids)}\ndef shape(p):\n return [[w for w in l.words if w.isascii() and w.isalpha() and not ivtff.uncertain(w)] for l in p.lines if l.unit=='P']\ndef clean(p):return [l for l in shape(p) if l]\ndef words(lines):return [w for l in lines for w in l]\ndef digest(cnt):return hashlib.sha256(json.dumps(sorted(cnt.items()),separators=(',',':')).encode()).hexdigest()\ndef gen(layout,vocab,r):\n population=list(vocab);weights=list(vocab.values());page=[];prior=[]\n for line in layout:\n  out=[]\n  for _ in line:\n   w=r.choice(prior) if prior and r.random()<.2 else r.choices(population,weights=weights,k=1)[0]\n   out.append(w);prior.append(w)\n  page.append(out)\n return page\ndef feat(lines):\n w=words(lines);c=collections.Counter(w);n=len(w);lens=sum(map(len,w))/n;entropy=-sum((v/n)*math.log2(v/n) for v in c.values());hap=sum(v==1 for v in c.values())/len(c);adj=[(a,b) for l in lines for a,b in zip(l,l[1:])];rep=sum(a==b for a,b in adj)/max(len(adj),1);prefix=sum(x.startswith(('p','f')) for x in w)/n;short=sum(len(x)<=3 for x in w)/n;end=sum(l[-1].endswith('m') for l in lines)/len(lines);return [lens,entropy,hap,rep,prefix,short,end]\ndef logistic(X,y):\n a=np.zeros(X.shape[1]);\n for _ in range(800):\n  z=np.clip(X@a,-30,30);pred=1/(1+np.exp(-z));a-=.12*(X.T@(pred-y)/len(y)+.002*a)\n return a\ndef auc(y,s):\n real=[s[i] for i,v in enumerate(y) if v];fake=[s[i] for i,v in enumerate(y) if not v];return sum((a>b)+.5*(a==b) for a in real for b in fake)/(len(real)*len(fake))\nresults=[]\nfor f in range(5):\n tr=[p for p in pages if fold[leaf(p)]!=f];te=[p for p in pages if fold[leaf(p)]==f];vocab=collections.Counter(w for p in tr for w in words(clean(p)))\n # Sentinel modifies only the held-out corpus. The fit is repeated from training pages.\n sentinel=[[[('SENTINEL' if j==0 else w) for j,w in enumerate(line)] for line in clean(p)] for p in te]\n poisoned=[(p,clean(p) if fold[leaf(p)]!=f else sentinel[te.index(p)]) for p in pages]\n vocab_after=collections.Counter(w for p,layout in poisoned if fold[leaf(p)]!=f for w in words(layout));assert digest(vocab)==digest(vocab_after) and 'SENTINEL' not in vocab_after\n r=random.Random(SEED+f);trainlayouts=[clean(p) for p in tr if len(words(clean(p)))>=40];testlayouts=[clean(p) for p in te if len(words(clean(p)))>=40]\n real=[feat(x) for x in trainlayouts];fake=[feat(gen(x,vocab,r)) for x in trainlayouts]; X=np.array(real+fake);y=np.array([1]*len(real)+[0]*len(fake));mu=X.mean(axis=0);sd=X.std(axis=0);sd[sd==0]=1;Xs=(X-mu)/sd;Xtrain=np.column_stack((np.ones(len(X)),Xs));coef=logistic(Xtrain,y)\n realtest=[feat(x) for x in testlayouts];faketest=[feat(gen(x,vocab,r)) for x in testlayouts];XX=np.array(realtest+faketest);yy=[1]*len(realtest)+[0]*len(faketest);pred=np.column_stack((np.ones(len(XX)),(XX-mu)/sd))@coef\n results.append({'fold':f,'train_pages':len(trainlayouts),'test_pages':len(testlayouts),'train_types':len(vocab),'train_digest':digest(vocab),'sentinel_injected_pages':len(sentinel),'sentinel_train_digest_unchanged':digest(vocab)==digest(vocab_after),'auc':auc(yy,pred),'real_mean':np.mean(realtest,axis=0).tolist(),'generated_mean':np.mean(faketest,axis=0).tolist()})\nprint(json.dumps({'seed':SEED,'groups':len(ids),'features':['mean_word_length','word_entropy','hapax_type_share','adjacent_repeat_rate','p_or_f_initial_share','short_word_share','line_final_m_share'],'result':results},indent=2))\n",
+  "analysis_output": {
+    "seed": 59021,
+    "groups": 102,
+    "features": [
+      "mean_word_length",
+      "word_entropy",
+      "hapax_type_share",
+      "adjacent_repeat_rate",
+      "p_or_f_initial_share",
+      "short_word_share",
+      "line_final_m_share"
+    ],
+    "result": [
+      {
+        "fold": 0,
+        "train_pages": 158,
+        "test_pages": 44,
+        "train_types": 6096,
+        "train_digest": "db249195042d2cb76ad868e609b96ad7c95142ad12c7e955a7651c4325596b73",
+        "sentinel_injected_pages": 52,
+        "sentinel_train_digest_unchanged": true,
+        "auc": 0.9715909090909091,
+        "real_mean": [
+          4.835968690146869,
+          6.205582528053921,
+          0.8538068285664454,
+          0.00809077103355046,
+          0.01946823676058857,
+          0.2064968447084996,
+          0.14429643101608924
+        ],
+        "generated_mean": [
+          4.9808981500591125,
+          5.988674588904288,
+          0.749174690755369,
+          0.01804380169157148,
+          0.020463044978103584,
+          0.19381651736933775,
+          0.030363778625810703
+        ]
+      },
+      {
+        "fold": 1,
+        "train_pages": 160,
+        "test_pages": 42,
+        "train_types": 6158,
+        "train_digest": "efe9c22e3a902b237085af27371c7bb8c938a8dd05cba1224a6fb990af117844",
+        "sentinel_injected_pages": 44,
+        "sentinel_train_digest_unchanged": true,
+        "auc": 0.9750566893424036,
+        "real_mean": [
+          4.880262692293702,
+          6.224481598147623,
+          0.8414184317207152,
+          0.008962479995652523,
+          0.015769767975957666,
+          0.20906996874703038,
+          0.11124349381211085
+        ],
+        "generated_mean": [
+          4.970683694875612,
+          6.118538034140785,
+          0.7405934212842086,
+          0.017991433919405702,
+          0.019414991954573968,
+          0.18476384133131882,
+          0.018362234370624248
+        ]
+      },
+      {
+        "fold": 2,
+        "train_pages": 160,
+        "test_pages": 42,
+        "train_types": 5718,
+        "train_digest": "6c0587e95d11cc47f03001e7455fc19a5db625ca7d28540ede420c042ef43af1",
+        "sentinel_injected_pages": 42,
+        "sentinel_train_digest_unchanged": true,
+        "auc": 0.9325396825396826,
+        "real_mean": [
+          4.856424989403406,
+          6.5186137841015235,
+          0.8145469969117785,
+          0.010230985668695328,
+          0.01521016407936762,
+          0.20820465375355793,
+          0.14306562967739592
+        ],
+        "generated_mean": [
+          4.996373384249165,
+          6.443887747935282,
+          0.7217625374907359,
+          0.01724779653004461,
+          0.021691704374223884,
+          0.1823845801708718,
+          0.022104513303788882
+        ]
+      },
+      {
+        "fold": 3,
+        "train_pages": 164,
+        "test_pages": 38,
+        "train_types": 6080,
+        "train_digest": "b11e7c3154ef314f75626cdf896a17e8fe3669a918d9175f9371e6ded64ae7af",
+        "sentinel_injected_pages": 46,
+        "sentinel_train_digest_unchanged": true,
+        "auc": 0.9792243767313019,
+        "real_mean": [
+          4.905250755161208,
+          6.338378231801057,
+          0.831255354712214,
+          0.009547260435926727,
+          0.016436245700493676,
+          0.19582234924181335,
+          0.1390815539934003
+        ],
+        "generated_mean": [
+          5.04797691813501,
+          6.184212870674996,
+          0.7287838176632132,
+          0.017799347076733082,
+          0.01543399911879861,
+          0.17820633473514141,
+          0.022814506073985507
+        ]
+      },
+      {
+        "fold": 4,
+        "train_pages": 166,
+        "test_pages": 36,
+        "train_types": 6053,
+        "train_digest": "8ec52a10bd66cebee0fc705c08977a362934d9c7c4089157e122fbe9f54ee12a",
+        "sentinel_injected_pages": 42,
+        "sentinel_train_digest_unchanged": true,
+        "auc": 0.9174382716049383,
+        "real_mean": [
+          4.914976477624102,
+          6.519762404113251,
+          0.811725660594248,
+          0.012200395435448345,
+          0.015781514462917444,
+          0.19798602864654033,
+          0.16132449015473815
+        ],
+        "generated_mean": [
+          4.93380053291,
+          6.451500196227574,
+          0.7179248292106842,
+          0.01226054605553795,
+          0.016800317953395993,
+          0.19230448598032412,
+          0.02556569636532562
+        ]
+      }
+    ]
+  }
+}
