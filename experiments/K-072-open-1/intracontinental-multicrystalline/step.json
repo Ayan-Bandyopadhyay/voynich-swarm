@@ -1,11 +1,1287 @@
 {
-  "title": "Recheck a frozen Currier boundary contrast by physical folio",
+  "title": "Currier’s boundary contrast remains stronger in the small biological-B sample",
   "program": "L2",
   "on_path": false,
   "hard": false,
-  "statement": "Operationalize Currier’s Biological B example as odds of next-word qo versus ch/sh after final y, compared with after final l/r/n; estimate the contrast on public practice evaluation folios for both ZL and Takahashi. Report four cells, all sections and hands, and descriptive folio bootstrap intervals. This all-word approximation is not the original table’s selected-word sample.",
+  "statement": "For the frozen all-word approximation to Currier’s contrast, compare odds of next-word qo versus ch/sh after final y with odds after final l/r/n, within paragraph lines. On public practice evaluation pages, the 0.5-corrected odds ratio is 22.17 in ZL and 22.96 in Takahashi for biological B (three pages, two physical folios); herbal A gives 3.28 and 3.39 (16 pages, 15 folios), and herbal B gives 4.85 and 4.52 (three pages, three folios). The two witnesses are transcriptions of the same pages, not independent manuscript samples. These are descriptive pooled contrasts; the biological sample is too small for a folio-bootstrap interval, and hand and section are confounded. The modern counts include every eligible adjacent word, whereas Currier’s original table selected high-frequency forms; no exact numerical replication or causal claim is made.",
   "check": "Run the fixed code, inspect each folio and witness, and evaluate the frozen contrast on genuinely unobserved project-held-out pages with the original glyph-class mapping and sampling differences documented.",
   "source": "Prescott H. Currier, Some Important New Statistical Findings, https://voynich.nu/extra/curr_main.html and https://voynich.nu/extra/img/curr_tab6.pdf. The HTML EVA-font representation explicitly displays qo, ch/Sh, y and l/r/n series; map its uppercase Sh to EVA sh.",
   "script_sha256": "2bf8eff444bdfdd2cb9a51a7b9fa6a77d7a1daa34f39ec606d7254e7058974a3",
-  "python": "import collections,json,math,random,re,statistics\nfrom vs import corpus\nSEED=72041;DRAWS=2000\nGROUPS={'biological_B':lambda p:p.section=='B' and p.language=='B','herbal_B':lambda p:p.section=='H' and p.language=='B','herbal_A':lambda p:p.section=='H' and p.language=='A',**{f'hand_{h}':lambda p,h=h:str(p.hand)==h for h in '12345'}}\ndef fno(p):\n m=re.match(r'^f(\\d+)',p.id);return int(m.group(1)) if m else None\ndef cells(p):\n c=[0,0,0,0]\n for ln in p.lines:\n  if ln.unit!='P':continue\n  for a,b in zip(ln.words,ln.words[1:]):\n   if not re.fullmatch('[a-z]+',a) or not re.fullmatch('[a-z]+',b):continue\n   end=0 if a.endswith('y') else 1 if a.endswith(('l','r','n')) else None\n   start=0 if b.startswith('qo') else 1 if b.startswith(('ch','sh')) else None\n   if end is not None and start is not None:c[2*end+start]+=1\n return c\ndef orr(c):\n a,b,c_,d=(x+0.5 for x in c);return a*d/(b*c_)\ndef quantile(a,q):\n a=sorted(a);i=(len(a)-1)*q;l=math.floor(i);h=math.ceil(i);return a[l]+(a[h]-a[l])*(i-l)\nout={'design':{'seed':SEED,'bootstrap_replicates':DRAWS,'text':'certain lowercase paragraph tokens; consecutive words within the same line only','outcome':'odds ratio of next qo versus next ch/sh after y versus after l/r/n; four cell totals reported in that order','zero_cells':'Haldane 0.5 added to each aggregate cell','uncertainty':'resample physical folio groups with replacement; percentile 95% descriptive intervals when at least four groups','historical_scope':'all eligible words; Currier’s table selected high-frequency words, so this is an operationalized contrast rather than a facsimile replication','evaluation':'public practice evaluation split only; not the project hidden split; ZL and IT transcribe the same pages'},'witnesses':{}}\nfor trans in ('zl','it'):\n _,evalp=corpus.split_pages('practice',trans);out['witnesses'][trans]={}\n for name,pred in GROUPS.items():\n  pages=[p for p in evalp if pred(p) and fno(p) is not None];clusters={}\n  for p in pages:\n   fid=fno(p);v=cells(p);old=clusters.setdefault(fid,[0,0,0,0]);clusters[fid]=[x+y for x,y in zip(old,v)]\n  totals=[sum(v[i] for v in clusters.values()) for i in range(4)];effect=orr(totals) if sum(totals) else None;ci=None\n  if len(clusters)>=4 and effect is not None:\n   rr=random.Random(f'{SEED}/{trans}/{name}');cs=list(clusters.values());boot=[]\n   for _ in range(DRAWS):\n    sampled=rr.choices(cs,k=len(cs));boot.append(orr([sum(x[i] for x in sampled) for i in range(4)]))\n   ci=[quantile(boot,.025),quantile(boot,.975)]\n  out['witnesses'][trans][name]={'pages':len(pages),'physical_folios':len(clusters),'cells_y_qo_y_chsh_lrn_qo_lrn_chsh':totals,'odds_ratio_0_5':effect,'bootstrap_95_percentile':ci,'per_page':[{'id':p.id,'cells':cells(p)} for p in pages]}\njson.dump(out,open('/tmp/k072_currier_results.json','w'),indent=2)\n"
+  "python": "import collections,json,math,random,re,statistics\nfrom vs import corpus\nSEED=72041;DRAWS=2000\nGROUPS={'biological_B':lambda p:p.section=='B' and p.language=='B','herbal_B':lambda p:p.section=='H' and p.language=='B','herbal_A':lambda p:p.section=='H' and p.language=='A',**{f'hand_{h}':lambda p,h=h:str(p.hand)==h for h in '12345'}}\ndef fno(p):\n m=re.match(r'^f(\\d+)',p.id);return int(m.group(1)) if m else None\ndef cells(p):\n c=[0,0,0,0]\n for ln in p.lines:\n  if ln.unit!='P':continue\n  for a,b in zip(ln.words,ln.words[1:]):\n   if not re.fullmatch('[a-z]+',a) or not re.fullmatch('[a-z]+',b):continue\n   end=0 if a.endswith('y') else 1 if a.endswith(('l','r','n')) else None\n   start=0 if b.startswith('qo') else 1 if b.startswith(('ch','sh')) else None\n   if end is not None and start is not None:c[2*end+start]+=1\n return c\ndef orr(c):\n a,b,c_,d=(x+0.5 for x in c);return a*d/(b*c_)\ndef quantile(a,q):\n a=sorted(a);i=(len(a)-1)*q;l=math.floor(i);h=math.ceil(i);return a[l]+(a[h]-a[l])*(i-l)\nout={'design':{'seed':SEED,'bootstrap_replicates':DRAWS,'text':'certain lowercase paragraph tokens; consecutive words within the same line only','outcome':'odds ratio of next qo versus next ch/sh after y versus after l/r/n; four cell totals reported in that order','zero_cells':'Haldane 0.5 added to each aggregate cell','uncertainty':'resample physical folio groups with replacement; percentile 95% descriptive intervals when at least four groups','historical_scope':'all eligible words; Currier’s table selected high-frequency words, so this is an operationalized contrast rather than a facsimile replication','evaluation':'public practice evaluation split only; not the project hidden split; ZL and IT transcribe the same pages'},'witnesses':{}}\nfor trans in ('zl','it'):\n _,evalp=corpus.split_pages('practice',trans);out['witnesses'][trans]={}\n for name,pred in GROUPS.items():\n  pages=[p for p in evalp if pred(p) and fno(p) is not None];clusters={}\n  for p in pages:\n   fid=fno(p);v=cells(p);old=clusters.setdefault(fid,[0,0,0,0]);clusters[fid]=[x+y for x,y in zip(old,v)]\n  totals=[sum(v[i] for v in clusters.values()) for i in range(4)];effect=orr(totals) if sum(totals) else None;ci=None\n  if len(clusters)>=4 and effect is not None:\n   rr=random.Random(f'{SEED}/{trans}/{name}');cs=list(clusters.values());boot=[]\n   for _ in range(DRAWS):\n    sampled=rr.choices(cs,k=len(cs));boot.append(orr([sum(x[i] for x in sampled) for i in range(4)]))\n   ci=[quantile(boot,.025),quantile(boot,.975)]\n  out['witnesses'][trans][name]={'pages':len(pages),'physical_folios':len(clusters),'cells_y_qo_y_chsh_lrn_qo_lrn_chsh':totals,'odds_ratio_0_5':effect,'bootstrap_95_percentile':ci,'per_page':[{'id':p.id,'cells':cells(p)} for p in pages]}\njson.dump(out,open('/tmp/k072_currier_results.json','w'),indent=2)\n",
+  "design": "Freeze EVA qo and ch/sh next-initial groups and y versus l/r/n previous-final groups before evaluation, interpreting Currier’s l/r/n series as final EVA characters. Use only certain lowercase adjacent words within the same paragraph line. Cell order is (y,qo), (y,ch/sh), (l/r/n,qo), (l/r/n,ch/sh); add 0.5 to all aggregate cells. The script reports every page and 2,000-resample physical-folio percentile intervals only where at least four folios are available. The public practice evaluation split is exploratory and is not the season hidden split.",
+  "reproduction": "Save python to /tmp/k072_currier.py and run PYTHONPATH=. python3 /tmp/k072_currier.py from a checkout with the pinned ZL and Takahashi files. The output includes all page-level cells.",
+  "results": {
+    "design": {
+      "seed": 72041,
+      "bootstrap_replicates": 2000,
+      "text": "certain lowercase paragraph tokens; consecutive words within the same line only",
+      "outcome": "odds ratio of next qo versus next ch/sh after y versus after l/r/n; four cell totals reported in that order",
+      "zero_cells": "Haldane 0.5 added to each aggregate cell",
+      "uncertainty": "resample physical folio groups with replacement; percentile 95% descriptive intervals when at least four groups",
+      "historical_scope": "all eligible words; Currier’s table selected high-frequency words, so this is an operationalized contrast rather than a facsimile replication",
+      "evaluation": "public practice evaluation split only; not the project hidden split; ZL and IT transcribe the same pages"
+    },
+    "witnesses": {
+      "zl": {
+        "biological_B": {
+          "pages": 3,
+          "physical_folios": 2,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            155,
+            38,
+            22,
+            123
+          ],
+          "odds_ratio_0_5": 22.16940836940837,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f78r",
+              "cells": [
+                44,
+                11,
+                4,
+                31
+              ]
+            },
+            {
+              "id": "f78v",
+              "cells": [
+                41,
+                10,
+                4,
+                41
+              ]
+            },
+            {
+              "id": "f82v",
+              "cells": [
+                70,
+                17,
+                14,
+                51
+              ]
+            }
+          ]
+        },
+        "herbal_B": {
+          "pages": 3,
+          "physical_folios": 3,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            29,
+            38,
+            4,
+            28
+          ],
+          "odds_ratio_0_5": 4.852813852813853,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f41r",
+              "cells": [
+                16,
+                17,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f50v",
+              "cells": [
+                7,
+                7,
+                4,
+                10
+              ]
+            },
+            {
+              "id": "f66v",
+              "cells": [
+                6,
+                14,
+                0,
+                15
+              ]
+            }
+          ]
+        },
+        "herbal_A": {
+          "pages": 16,
+          "physical_folios": 15,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            34,
+            90,
+            25,
+            219
+          ],
+          "odds_ratio_0_5": 3.281442963925902,
+          "bootstrap_95_percentile": [
+            2.1491787205387207,
+            5.379482665400693
+          ],
+          "per_page": [
+            {
+              "id": "f1v",
+              "cells": [
+                0,
+                11,
+                0,
+                14
+              ]
+            },
+            {
+              "id": "f2v",
+              "cells": [
+                1,
+                7,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f6r",
+              "cells": [
+                0,
+                3,
+                1,
+                17
+              ]
+            },
+            {
+              "id": "f7v",
+              "cells": [
+                2,
+                5,
+                3,
+                9
+              ]
+            },
+            {
+              "id": "f11r",
+              "cells": [
+                1,
+                6,
+                0,
+                6
+              ]
+            },
+            {
+              "id": "f11v",
+              "cells": [
+                4,
+                6,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f13v",
+              "cells": [
+                3,
+                3,
+                1,
+                7
+              ]
+            },
+            {
+              "id": "f14r",
+              "cells": [
+                1,
+                5,
+                1,
+                10
+              ]
+            },
+            {
+              "id": "f29v",
+              "cells": [
+                0,
+                8,
+                1,
+                21
+              ]
+            },
+            {
+              "id": "f30v",
+              "cells": [
+                1,
+                7,
+                0,
+                16
+              ]
+            },
+            {
+              "id": "f35v",
+              "cells": [
+                1,
+                6,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f42r",
+              "cells": [
+                0,
+                8,
+                0,
+                45
+              ]
+            },
+            {
+              "id": "f45r",
+              "cells": [
+                5,
+                2,
+                4,
+                8
+              ]
+            },
+            {
+              "id": "f52r",
+              "cells": [
+                6,
+                3,
+                2,
+                6
+              ]
+            },
+            {
+              "id": "f53v",
+              "cells": [
+                4,
+                6,
+                3,
+                8
+              ]
+            },
+            {
+              "id": "f54v",
+              "cells": [
+                5,
+                4,
+                7,
+                13
+              ]
+            }
+          ]
+        },
+        "hand_1": {
+          "pages": 18,
+          "physical_folios": 17,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            46,
+            104,
+            46,
+            279
+          ],
+          "odds_ratio_0_5": 2.674641148325359,
+          "bootstrap_95_percentile": [
+            1.9438078389901552,
+            4.137722588776039
+          ],
+          "per_page": [
+            {
+              "id": "f1v",
+              "cells": [
+                0,
+                11,
+                0,
+                14
+              ]
+            },
+            {
+              "id": "f2v",
+              "cells": [
+                1,
+                7,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f6r",
+              "cells": [
+                0,
+                3,
+                1,
+                17
+              ]
+            },
+            {
+              "id": "f7v",
+              "cells": [
+                2,
+                5,
+                3,
+                9
+              ]
+            },
+            {
+              "id": "f11r",
+              "cells": [
+                1,
+                6,
+                0,
+                6
+              ]
+            },
+            {
+              "id": "f11v",
+              "cells": [
+                4,
+                6,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f13v",
+              "cells": [
+                3,
+                3,
+                1,
+                7
+              ]
+            },
+            {
+              "id": "f14r",
+              "cells": [
+                1,
+                5,
+                1,
+                10
+              ]
+            },
+            {
+              "id": "f29v",
+              "cells": [
+                0,
+                8,
+                1,
+                21
+              ]
+            },
+            {
+              "id": "f30v",
+              "cells": [
+                1,
+                7,
+                0,
+                16
+              ]
+            },
+            {
+              "id": "f35v",
+              "cells": [
+                1,
+                6,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f42r",
+              "cells": [
+                0,
+                8,
+                0,
+                45
+              ]
+            },
+            {
+              "id": "f45r",
+              "cells": [
+                5,
+                2,
+                4,
+                8
+              ]
+            },
+            {
+              "id": "f52r",
+              "cells": [
+                6,
+                3,
+                2,
+                6
+              ]
+            },
+            {
+              "id": "f53v",
+              "cells": [
+                4,
+                6,
+                3,
+                8
+              ]
+            },
+            {
+              "id": "f54v",
+              "cells": [
+                5,
+                4,
+                7,
+                13
+              ]
+            },
+            {
+              "id": "f88r",
+              "cells": [
+                3,
+                5,
+                11,
+                37
+              ]
+            },
+            {
+              "id": "f102v1",
+              "cells": [
+                9,
+                9,
+                10,
+                23
+              ]
+            }
+          ]
+        },
+        "hand_2": {
+          "pages": 5,
+          "physical_folios": 4,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            245,
+            99,
+            34,
+            233
+          ],
+          "odds_ratio_0_5": 16.6992207413881,
+          "bootstrap_95_percentile": [
+            8.811015990954612,
+            28.094297007340487
+          ],
+          "per_page": [
+            {
+              "id": "f50v",
+              "cells": [
+                7,
+                7,
+                4,
+                10
+              ]
+            },
+            {
+              "id": "f76r",
+              "cells": [
+                83,
+                54,
+                8,
+                100
+              ]
+            },
+            {
+              "id": "f78r",
+              "cells": [
+                44,
+                11,
+                4,
+                31
+              ]
+            },
+            {
+              "id": "f78v",
+              "cells": [
+                41,
+                10,
+                4,
+                41
+              ]
+            },
+            {
+              "id": "f82v",
+              "cells": [
+                70,
+                17,
+                14,
+                51
+              ]
+            }
+          ]
+        },
+        "hand_3": {
+          "pages": 4,
+          "physical_folios": 4,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            174,
+            119,
+            87,
+            357
+          ],
+          "odds_ratio_0_5": 5.966168559473998,
+          "bootstrap_95_percentile": [
+            3.9967738296672306,
+            8.724521404521404
+          ],
+          "per_page": [
+            {
+              "id": "f58v",
+              "cells": [
+                28,
+                13,
+                30,
+                49
+              ]
+            },
+            {
+              "id": "f107r",
+              "cells": [
+                39,
+                25,
+                17,
+                77
+              ]
+            },
+            {
+              "id": "f111v",
+              "cells": [
+                63,
+                38,
+                21,
+                127
+              ]
+            },
+            {
+              "id": "f113r",
+              "cells": [
+                44,
+                43,
+                19,
+                104
+              ]
+            }
+          ]
+        },
+        "hand_4": {
+          "pages": 5,
+          "physical_folios": 3,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            6,
+            12,
+            3,
+            23
+          ],
+          "odds_ratio_0_5": 3.4914285714285715,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f67r2",
+              "cells": [
+                3,
+                5,
+                1,
+                1
+              ]
+            },
+            {
+              "id": "f70r1",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "f70r2",
+              "cells": [
+                3,
+                7,
+                2,
+                22
+              ]
+            },
+            {
+              "id": "f72r1",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "f72v2",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        "hand_5": {
+          "pages": 2,
+          "physical_folios": 2,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            22,
+            31,
+            0,
+            18
+          ],
+          "odds_ratio_0_5": 26.428571428571427,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f41r",
+              "cells": [
+                16,
+                17,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f66v",
+              "cells": [
+                6,
+                14,
+                0,
+                15
+              ]
+            }
+          ]
+        }
+      },
+      "it": {
+        "biological_B": {
+          "pages": 3,
+          "physical_folios": 2,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            156,
+            36,
+            22,
+            120
+          ],
+          "odds_ratio_0_5": 22.962861491628615,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f78r",
+              "cells": [
+                44,
+                11,
+                4,
+                31
+              ]
+            },
+            {
+              "id": "f78v",
+              "cells": [
+                42,
+                8,
+                4,
+                38
+              ]
+            },
+            {
+              "id": "f82v",
+              "cells": [
+                70,
+                17,
+                14,
+                51
+              ]
+            }
+          ]
+        },
+        "herbal_B": {
+          "pages": 3,
+          "physical_folios": 3,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            27,
+            38,
+            4,
+            28
+          ],
+          "odds_ratio_0_5": 4.523809523809524,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f41r",
+              "cells": [
+                14,
+                17,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f50v",
+              "cells": [
+                7,
+                7,
+                4,
+                10
+              ]
+            },
+            {
+              "id": "f66v",
+              "cells": [
+                6,
+                14,
+                0,
+                15
+              ]
+            }
+          ]
+        },
+        "herbal_A": {
+          "pages": 16,
+          "physical_folios": 15,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            34,
+            89,
+            25,
+            224
+          ],
+          "odds_ratio_0_5": 3.393690437068682,
+          "bootstrap_95_percentile": [
+            2.303302995488629,
+            5.536470481504159
+          ],
+          "per_page": [
+            {
+              "id": "f1v",
+              "cells": [
+                0,
+                11,
+                0,
+                15
+              ]
+            },
+            {
+              "id": "f2v",
+              "cells": [
+                1,
+                7,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f6r",
+              "cells": [
+                0,
+                3,
+                2,
+                17
+              ]
+            },
+            {
+              "id": "f7v",
+              "cells": [
+                2,
+                5,
+                2,
+                10
+              ]
+            },
+            {
+              "id": "f11r",
+              "cells": [
+                1,
+                7,
+                0,
+                6
+              ]
+            },
+            {
+              "id": "f11v",
+              "cells": [
+                4,
+                6,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f13v",
+              "cells": [
+                3,
+                3,
+                1,
+                7
+              ]
+            },
+            {
+              "id": "f14r",
+              "cells": [
+                1,
+                5,
+                1,
+                12
+              ]
+            },
+            {
+              "id": "f29v",
+              "cells": [
+                0,
+                8,
+                1,
+                20
+              ]
+            },
+            {
+              "id": "f30v",
+              "cells": [
+                1,
+                7,
+                0,
+                17
+              ]
+            },
+            {
+              "id": "f35v",
+              "cells": [
+                1,
+                6,
+                1,
+                21
+              ]
+            },
+            {
+              "id": "f42r",
+              "cells": [
+                0,
+                7,
+                0,
+                44
+              ]
+            },
+            {
+              "id": "f45r",
+              "cells": [
+                5,
+                2,
+                4,
+                7
+              ]
+            },
+            {
+              "id": "f52r",
+              "cells": [
+                6,
+                3,
+                2,
+                5
+              ]
+            },
+            {
+              "id": "f53v",
+              "cells": [
+                4,
+                6,
+                3,
+                9
+              ]
+            },
+            {
+              "id": "f54v",
+              "cells": [
+                5,
+                3,
+                7,
+                13
+              ]
+            }
+          ]
+        },
+        "hand_1": {
+          "pages": 18,
+          "physical_folios": 17,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            46,
+            102,
+            46,
+            282
+          ],
+          "odds_ratio_0_5": 2.7560975609756095,
+          "bootstrap_95_percentile": [
+            2.00755807794938,
+            4.284998535644616
+          ],
+          "per_page": [
+            {
+              "id": "f1v",
+              "cells": [
+                0,
+                11,
+                0,
+                15
+              ]
+            },
+            {
+              "id": "f2v",
+              "cells": [
+                1,
+                7,
+                1,
+                18
+              ]
+            },
+            {
+              "id": "f6r",
+              "cells": [
+                0,
+                3,
+                2,
+                17
+              ]
+            },
+            {
+              "id": "f7v",
+              "cells": [
+                2,
+                5,
+                2,
+                10
+              ]
+            },
+            {
+              "id": "f11r",
+              "cells": [
+                1,
+                7,
+                0,
+                6
+              ]
+            },
+            {
+              "id": "f11v",
+              "cells": [
+                4,
+                6,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f13v",
+              "cells": [
+                3,
+                3,
+                1,
+                7
+              ]
+            },
+            {
+              "id": "f14r",
+              "cells": [
+                1,
+                5,
+                1,
+                12
+              ]
+            },
+            {
+              "id": "f29v",
+              "cells": [
+                0,
+                8,
+                1,
+                20
+              ]
+            },
+            {
+              "id": "f30v",
+              "cells": [
+                1,
+                7,
+                0,
+                17
+              ]
+            },
+            {
+              "id": "f35v",
+              "cells": [
+                1,
+                6,
+                1,
+                21
+              ]
+            },
+            {
+              "id": "f42r",
+              "cells": [
+                0,
+                7,
+                0,
+                44
+              ]
+            },
+            {
+              "id": "f45r",
+              "cells": [
+                5,
+                2,
+                4,
+                7
+              ]
+            },
+            {
+              "id": "f52r",
+              "cells": [
+                6,
+                3,
+                2,
+                5
+              ]
+            },
+            {
+              "id": "f53v",
+              "cells": [
+                4,
+                6,
+                3,
+                9
+              ]
+            },
+            {
+              "id": "f54v",
+              "cells": [
+                5,
+                3,
+                7,
+                13
+              ]
+            },
+            {
+              "id": "f88r",
+              "cells": [
+                3,
+                5,
+                11,
+                36
+              ]
+            },
+            {
+              "id": "f102v1",
+              "cells": [
+                9,
+                8,
+                10,
+                22
+              ]
+            }
+          ]
+        },
+        "hand_2": {
+          "pages": 5,
+          "physical_folios": 4,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            247,
+            97,
+            34,
+            233
+          ],
+          "odds_ratio_0_5": 17.180602006688964,
+          "bootstrap_95_percentile": [
+            9.099822322726538,
+            29.60594439117929
+          ],
+          "per_page": [
+            {
+              "id": "f50v",
+              "cells": [
+                7,
+                7,
+                4,
+                10
+              ]
+            },
+            {
+              "id": "f76r",
+              "cells": [
+                84,
+                54,
+                8,
+                103
+              ]
+            },
+            {
+              "id": "f78r",
+              "cells": [
+                44,
+                11,
+                4,
+                31
+              ]
+            },
+            {
+              "id": "f78v",
+              "cells": [
+                42,
+                8,
+                4,
+                38
+              ]
+            },
+            {
+              "id": "f82v",
+              "cells": [
+                70,
+                17,
+                14,
+                51
+              ]
+            }
+          ]
+        },
+        "hand_3": {
+          "pages": 4,
+          "physical_folios": 4,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            175,
+            112,
+            91,
+            354
+          ],
+          "odds_ratio_0_5": 6.043934426229508,
+          "bootstrap_95_percentile": [
+            3.6508059883072557,
+            9.225317015333292
+          ],
+          "per_page": [
+            {
+              "id": "f58v",
+              "cells": [
+                29,
+                13,
+                33,
+                46
+              ]
+            },
+            {
+              "id": "f107r",
+              "cells": [
+                39,
+                24,
+                17,
+                75
+              ]
+            },
+            {
+              "id": "f111v",
+              "cells": [
+                63,
+                35,
+                22,
+                129
+              ]
+            },
+            {
+              "id": "f113r",
+              "cells": [
+                44,
+                40,
+                19,
+                104
+              ]
+            }
+          ]
+        },
+        "hand_4": {
+          "pages": 5,
+          "physical_folios": 3,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            5,
+            11,
+            3,
+            24
+          ],
+          "odds_ratio_0_5": 3.347826086956522,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f67r2",
+              "cells": [
+                3,
+                4,
+                1,
+                1
+              ]
+            },
+            {
+              "id": "f70r1",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "f70r2",
+              "cells": [
+                2,
+                7,
+                2,
+                23
+              ]
+            },
+            {
+              "id": "f72r1",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "id": "f72v2",
+              "cells": [
+                0,
+                0,
+                0,
+                0
+              ]
+            }
+          ]
+        },
+        "hand_5": {
+          "pages": 2,
+          "physical_folios": 2,
+          "cells_y_qo_y_chsh_lrn_qo_lrn_chsh": [
+            20,
+            31,
+            0,
+            18
+          ],
+          "odds_ratio_0_5": 24.07936507936508,
+          "bootstrap_95_percentile": null,
+          "per_page": [
+            {
+              "id": "f41r",
+              "cells": [
+                14,
+                17,
+                0,
+                3
+              ]
+            },
+            {
+              "id": "f66v",
+              "cells": [
+                6,
+                14,
+                0,
+                15
+              ]
+            }
+          ]
+        }
+      }
+    }
+  }
 }
