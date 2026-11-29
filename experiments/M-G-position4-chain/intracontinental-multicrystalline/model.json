@@ -1,0 +1,41 @@
+{
+  "title": "Whole text: four-gram position spelling with word-transition chain",
+  "statement": "Add a word-transition chain to M-032, whose position-conditioned speller uses four-gram context; retain its trigram boundary-conditioned speller, position vocabulary, exact and edited local copy, and template. Fit weights on public training pages. Compare to M-032 on the same held-out pages to ask whether word identity transitions add predictive power beyond the longer position context. The chain crosses line breaks but resets at page boundaries; page and line positions are supplied, and predictive fit does not identify historical production. On 6048 public practice evaluation words, the chain mixture scores 10.9941 bits per word versus 10.9961 without chain; bag 11.5859, letters 11.4004. This is an exploratory single-split comparison without an uncertainty estimate.",
+  "source": "M-032 and M-019; trusted components in vs/models.py.",
+  "components": [
+    {
+      "type": "letters",
+      "order": 3
+    },
+    {
+      "type": "position_letters",
+      "order": 4
+    },
+    {
+      "type": "boundary_letters",
+      "order": 3
+    },
+    {
+      "type": "position"
+    },
+    {
+      "type": "copy",
+      "window": 50,
+      "edits": 0
+    },
+    {
+      "type": "copy",
+      "window": 50,
+      "edits": 1
+    },
+    {
+      "type": "template",
+      "prefix": 2,
+      "suffix": 3
+    },
+    {
+      "type": "chain"
+    }
+  ],
+  "weights": "fit"
+}
