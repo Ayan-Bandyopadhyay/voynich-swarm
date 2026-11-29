@@ -1,0 +1,295 @@
+{
+  "title": "Frozen common-word exclusions on disjoint public groups",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "PR #1168 removed the top word types ranked within the same public physical-group sample that it measured. Here freeze instead each witness's top-10 and top-25 lists from the distinct practice-evaluation sample of PR #1157, and apply those fixed rankings without refitting to #1123's separate practice-training Q/B groups. The Q/B grouping is a proxy for physical separation and has not been independently collated. Under the within-page 5-token-length-binned line shuffle (999 draws), ZL/IT after top-10 exclusion have 785 pairs and means 0.352866/0.346497 versus 0.269165/0.255741; after top-25 exclusion they have 783 pairs and means 0.208174/0.212005 versus 0.156224/0.151831. All four add-one upper-tail p values are 0.001. Top-25 removal empties one line per witness, retained as a barrier. Full excluded lists and unrestricted-null results are included. The frozen sets differ by witness, the witnesses share folios, and the 999-draw tests and comparisons are exploratory and unadjusted. Training-sample selection was already inspected in #1123/#1168, and ranking terms on the public practice sample does not imply manuscript languages share frequency distributions. These results do not establish meaning or compare unobserved hidden folios.",
+  "check": "Verify the frozen lists match the first 10/25 positions in #1157; verify the public Q/B group selection and the original witness hashes in #1123. Save analysis_code to /tmp/voy_p062_frequency_frozen.py and run PYTHONPATH=. python3 /tmp/voy_p062_frequency_frozen.py. Check pair and empty-line counts and both nulls. Test a truly fresh allocation with line and lexical-frequency controls fixed in advance and independently collated physical groups.",
+  "sources": {
+    "discovery_ranks": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1157",
+    "evaluation_group_selection": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1123",
+    "within_sample_ranks": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1168",
+    "zl_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "it_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "script_sha256": "89a364c2a607014913546a46e75d11ea8bc0bf5b8b50342d716c0cd961c7dbdd"
+  },
+  "analysis_code": "import collections, json, random, statistics\nfrom vs import corpus, ivtff\nALPHA=set('acdefghiklmnopqrsty')\ndef key(p):return p.meta.get('Q'),p.meta.get('B')\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=ALPHA for w in l.words)\ntrain,ev=corpus.split_pages('practice','zl');used={key(p) for p in ev}\nchoices=sorted({key(p) for p in train if all(key(p)) and key(p) not in used});random.Random(774005).shuffle(choices);selected=set(choices[:len(choices)//2]);chosen_ids={p.id for p in train if key(p) in selected}\nsource={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in chosen_ids] for t in ('zl','it')}\nby={t:{l.id:l.words for p in source[t] for l in p.lines if ok(l)} for t in source}; common=set(by['zl']) & set(by['it'])\npages={t:[(p.id,key(p),[(l.n,by[t][l.id]) if l.id in common else None for l in p.lines]) for p in source[t] if any(l.id in common for l in p.lines)] for t in source}\ndef stat(ps):\n total=pairs=0\n for _,_,pg in ps:\n  for a,b in zip(pg,pg[1:]):\n   if a is not None and b is not None and b[0]==a[0]+1:pairs+=1;total+=len(set(a[1])&set(b[1]))\n return {'pairs':pairs,'shared':total,'mean':total/pairs if pairs else None}\ndef shuffle(ps,r,matched):\n out=[]\n for pid,physical,pg in ps:\n  groups=collections.defaultdict(list)\n  for i,v in enumerate(pg):\n   if v is not None:groups[(len(v[1])-1)//5 if matched else 0].append(i)\n  repl=pg[:]\n  for ix in groups.values():\n   vals=[pg[i][1] for i in ix];r.shuffle(vals)\n   for i,v in zip(ix,vals):repl[i]=(pg[i][0],v)\n  out.append((pid,physical,repl))\n return out\n\nfixed_ranks={'zl': ['daiin', 'chedy', 'ol', 'shedy', 'aiin', 'chol', 'qokain', 'chey', 'ar', 'qokedy', 'y', 'or', 'dar', 'shey', 'qokaiin', 'dal', 'dy', 'okaiin', 'qokal', 's', 'al', 'qokeey', 'shol', 'dain', 'l'], 'it': ['daiin', 'chedy', 'ol', 'shedy', 'chol', 'chey', 'qokain', 'aiin', 'qokedy', 'ar', 'dal', 'dar', 'shey', 'or', 'qokaiin', 'dy', 'okaiin', 'qokal', 'qokeey', 'shol', 'al', 'dain', 'okain', 's', 'cheol']}\nout={'selection':{'groups':sorted(selected),'groups_total':len(choices),'page_ids':sorted(chosen_ids),'common_lines':len(common)},'witnesses':{}}\nfor t,ps in pages.items():\n out['witnesses'][t]={}\n counts=collections.Counter(w for _,_,pg in ps for v in pg if v is not None for w in v[1])\n for k in (10,25):\n  excluded=fixed_ranks[t][:k];bad=set(excluded)\n  trimmed=[]\n  for pid,group,pg in ps:\n   line=[]\n   for v in pg:\n    if v is None:line.append(None);continue\n    words=[w for w in v[1] if w not in bad]\n    line.append((v[0],words) if words else None)\n   trimmed.append((pid,group,line))\n  obs=stat(trimmed);record={'excluded':excluded,'pages':len(trimmed),'groups':len({p[1] for p in trimmed}),'empty_lines':sum(v is not None for _,_,pg in ps for v in pg)-sum(v is not None for _,_,pg in trimmed for v in pg),'observed':obs}\n  for matched in (False,True):\n   r=random.Random(978110+int(matched));values=[stat(shuffle(trimmed,r,matched))['mean'] for _ in range(999)]\n   record['word_count_bin' if matched else 'unrestricted']={'mean':statistics.mean(values),'min':min(values),'max':max(values),'p_upper':(1+sum(v>=obs['mean']-1e-14 for v in values))/1000}\n  out['witnesses'][t]['omit_'+str(k)]=record\nprint(json.dumps(out,indent=2))\n",
+  "analysis_output": {
+    "selection": {
+      "groups": [
+        [
+          "A",
+          "4"
+        ],
+        [
+          "B",
+          "2"
+        ],
+        [
+          "C",
+          "1"
+        ],
+        [
+          "D",
+          "1"
+        ],
+        [
+          "D",
+          "2"
+        ],
+        [
+          "E",
+          "1"
+        ],
+        [
+          "F",
+          "3"
+        ],
+        [
+          "M",
+          "1"
+        ],
+        [
+          "M",
+          "5"
+        ],
+        [
+          "Q",
+          "1"
+        ],
+        [
+          "S",
+          "2"
+        ],
+        [
+          "T",
+          "1"
+        ]
+      ],
+      "groups_total": 25,
+      "page_ids": [
+        "f100r",
+        "f100v",
+        "f101r",
+        "f101v",
+        "f103r",
+        "f103v",
+        "f10r",
+        "f10v",
+        "f116r",
+        "f116v",
+        "f15r",
+        "f15v",
+        "f17r",
+        "f17v",
+        "f24r",
+        "f24v",
+        "f25r",
+        "f25v",
+        "f26r",
+        "f26v",
+        "f31r",
+        "f31v",
+        "f32r",
+        "f32v",
+        "f33r",
+        "f33v",
+        "f40r",
+        "f40v",
+        "f43r",
+        "f43v",
+        "f46r",
+        "f46v",
+        "f4r",
+        "f4v",
+        "f5r",
+        "f5v",
+        "f75r",
+        "f75v",
+        "f79r",
+        "f79v",
+        "f80r",
+        "f80v",
+        "f84r",
+        "f84v",
+        "f93r",
+        "f93v",
+        "f96r",
+        "f96v"
+      ],
+      "common_lines": 882
+    },
+    "witnesses": {
+      "zl": {
+        "omit_10": {
+          "excluded": [
+            "daiin",
+            "chedy",
+            "ol",
+            "shedy",
+            "aiin",
+            "chol",
+            "qokain",
+            "chey",
+            "ar",
+            "qokedy"
+          ],
+          "pages": 46,
+          "groups": 12,
+          "empty_lines": 0,
+          "observed": {
+            "pairs": 785,
+            "shared": 277,
+            "mean": 0.35286624203821654
+          },
+          "unrestricted": {
+            "mean": 0.259672411264768,
+            "min": 0.20254777070063695,
+            "max": 0.3184713375796178,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.26916470610738125,
+            "min": 0.22165605095541402,
+            "max": 0.3159235668789809,
+            "p_upper": 0.001
+          }
+        },
+        "omit_25": {
+          "excluded": [
+            "daiin",
+            "chedy",
+            "ol",
+            "shedy",
+            "aiin",
+            "chol",
+            "qokain",
+            "chey",
+            "ar",
+            "qokedy",
+            "y",
+            "or",
+            "dar",
+            "shey",
+            "qokaiin",
+            "dal",
+            "dy",
+            "okaiin",
+            "qokal",
+            "s",
+            "al",
+            "qokeey",
+            "shol",
+            "dain",
+            "l"
+          ],
+          "pages": 46,
+          "groups": 12,
+          "empty_lines": 1,
+          "observed": {
+            "pairs": 783,
+            "shared": 163,
+            "mean": 0.2081736909323116
+          },
+          "unrestricted": {
+            "mean": 0.15223141404495172,
+            "min": 0.11749680715197956,
+            "max": 0.19540229885057472,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.15622391229032354,
+            "min": 0.12132822477650064,
+            "max": 0.1979565772669221,
+            "p_upper": 0.001
+          }
+        }
+      },
+      "it": {
+        "omit_10": {
+          "excluded": [
+            "daiin",
+            "chedy",
+            "ol",
+            "shedy",
+            "chol",
+            "chey",
+            "qokain",
+            "aiin",
+            "qokedy",
+            "ar"
+          ],
+          "pages": 46,
+          "groups": 12,
+          "empty_lines": 0,
+          "observed": {
+            "pairs": 785,
+            "shared": 272,
+            "mean": 0.3464968152866242
+          },
+          "unrestricted": {
+            "mean": 0.24867797734039773,
+            "min": 0.1859872611464968,
+            "max": 0.3095541401273885,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.2557410914098812,
+            "min": 0.21273885350318472,
+            "max": 0.3070063694267516,
+            "p_upper": 0.001
+          }
+        },
+        "omit_25": {
+          "excluded": [
+            "daiin",
+            "chedy",
+            "ol",
+            "shedy",
+            "chol",
+            "chey",
+            "qokain",
+            "aiin",
+            "qokedy",
+            "ar",
+            "dal",
+            "dar",
+            "shey",
+            "or",
+            "qokaiin",
+            "dy",
+            "okaiin",
+            "qokal",
+            "qokeey",
+            "shol",
+            "al",
+            "dain",
+            "okain",
+            "s",
+            "cheol"
+          ],
+          "pages": 46,
+          "groups": 12,
+          "empty_lines": 1,
+          "observed": {
+            "pairs": 783,
+            "shared": 166,
+            "mean": 0.2120051085568327
+          },
+          "unrestricted": {
+            "mean": 0.14816604599490935,
+            "min": 0.1136653895274585,
+            "max": 0.1839080459770115,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.15183126932807647,
+            "min": 0.11749680715197956,
+            "max": 0.18646232439335889,
+            "p_upper": 0.001
+          }
+        }
+      }
+    }
+  }
+}
