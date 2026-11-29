@@ -1,0 +1,234 @@
+{
+  "title": "Audit lossless character coding on a larger independent Cuva cohort",
+  "program": "L2",
+  "on_path": true,
+  "hard": false,
+  "statement": "P-L2-083 follows the exact K-079-open-1 replay. Excluding all prior evaluation sheets yields an independent deterministic public test cohort of 26 panels in six sheets (276 shared paragraph loci), and 78 training panels in the remaining groups. Input support is shared across all representations for a fixed witness and spacing policy. With split commas, lossy Cuva is 0.0398 bits per original EVA character below EVA-basic in both ZL and IT. A lossless conditional code for the canonical rule sequence costs 0.234 and 0.239 bits per word. Charging that cost changes the paired differences to +0.0085 bits per original EVA character in ZL (cluster 95% interval −0.0066 to +0.0229) and +0.0090 in IT (−0.0036 to +0.0206). Joined ZL gives a similar point difference of +0.0098. A directly reversible inventory of source-rule atoms scores +0.0114 and +0.0095 bits per character relative to EVA-basic in ZL and IT, while shortening the mean output sequence relative to both EVA-basic and the two-symbol Cuva rule outputs. The training dictionary code plus a lossless full-spelling escape has costs of 4.17 and 4.31 bits per word, with escape shares of 20.9% and 21.6%. The conditional rule-sequence code permits a superset of canonical paths and is a simple practical upper-cost comparison. The six held-out physical groups limit precision. The point benefit of the transformed data disappears for both lossless approaches in this evaluation.",
+  "check": "Replay the exact conversion and both spelling-recovery procedures. Freeze an independent set of physical groups and a canonical-only finite-state inverse, or a compact learned spelling code with explicit prefix-free escapes. Check round-trip recovery on every eligible word and report predictive rate per original EVA character with uncertainty across physical groups. Keep the underlying unit inventory fixed while varying only the reconstruction code.",
+  "sources": [
+    "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1215",
+    "https://www.voynich.nu/extra/sp_analysis.html#Cuva",
+    "https://www.voynich.nu/software/bitrans/Eva-Cuva.bit"
+  ],
+  "reproduce": {
+    "runtime_commit": "bbdcfb15e63d0e40b336793585de53c28aeac36f",
+    "setup": "Extract reproduce.code and reproduce.cuva_core_code as reproduce.py and cuva_core.py in one directory. From the repository root with pinned ZL3b-n and IT2a-n, download Eva-Cuva.bit from the source URL. Run PYTHONPATH=. python3 /path/to/reproduce.py /path/to/Eva-Cuva.bit > result.json. The prior common-support replay is in cuva_core.py and its exact result digest in PR 1215.",
+    "plan_fixed_utc": "2026-11-29T12:56:57Z",
+    "plan_sha256": "05df7e4b13e2549b92a174b12dff33db85c989396a463716d403d764241ae905",
+    "plan": "P-L2-083 public lossless Cuva evaluation fixed before measurement.\n\nReuse the exact official conversion, source byte pins, and common-support paragraph selection checked in K-079-open-1. Remove all physical groups in the earlier public evaluation cohort completely. Among the remaining public sheets, test on groups whose first eight SHA-256 bytes of ASCII 'P-L2-083-lossless-v1:' plus sheet ID yield an integer congruent to 0 modulo 4, and train on all other groups. Preserve identical eligible raw tokens in both representations within each witness and uncertain-space mode. Report split and join-before-conversion.\n\nUse fixed alphabets and within-word order-two additive-0.5 models with a word-end marker for EVA-basic, Cuva output and the reversible source-rule atoms. First measure a dictionary correction. Given the Cuva word, transmit the source spelling from its training dictionary with additive-0.5 probabilities and an escape option. The escape transmits the complete spelling with the EVA-basic model, which is a conservative lossless code. Separately correct by coding the canonical conversion rule sequence conditional on its Cuva output. Its probability is proportional to the product of training rule frequencies with additive-0.5 smoothing, normalized over all rule sequences producing the received output. Dynamic programming computes this normalization. Canonical encoding selects the official priority trace. Decode back by concatenating rule inputs. The allowed decoding paths can include extra noncanonical sequences, which can make this correction less efficient while preserving the source. Finally, score a directly reversible inventory of official rule input atoms. Cuva output may have one or two symbols per rule atom.\n\nReport bits per input EVA character and mean unit counts. Quantify correction cost, dictionary escapes, trace correctness, and paired 2,000-draw whole-sheet intervals for each Cuva-coded approach minus EVA-basic. Keep tests on the disjoint public sheets, and compare these concrete predictive codes without interpreting them as theoretical optimum compression.\n",
+    "code": "\"\"\"Lossless Cuva spelling costs on public sheets separate from K-079-open-1.\"\"\"\nfrom collections import Counter, defaultdict\nfrom functools import lru_cache\nfrom hashlib import sha256\nimport json\nfrom math import exp2, log2\nfrom pathlib import Path\nimport random\nimport statistics\nimport string\nimport sys\n\nfrom vs import corpus\nimport cuva_core as core\n\nSTART, END = \"^\", \"$\"\nPOLICIES = (\"split\", \"join_before\")\nSEED = 830201\n\n\ndef split_group(name):\n    payload = (\"P-L2-083-lossless-v1:\" + name).encode(\"ascii\")\n    return int.from_bytes(sha256(payload).digest()[:8], \"big\") % 4 == 0\n\n\ndef make_tracer(rules, official):\n    @lru_cache(maxsize=None)\n    def trace(source):\n        marked = [False] * len(source)\n        found = []\n        for left, right in rules:\n            start = 0\n            while (i := source.find(left, start)) >= 0:\n                final = i + len(left)\n                if any(marked[i:final]):\n                    start = i + 1\n                else:\n                    marked[i:final] = [True] * len(left)\n                    found.append((i, left, right))\n                    start = final\n        assert all(marked), source\n        ordered = sorted(found)\n        written = \"\".join(r for _, _, r in ordered)\n        decoded = \"\".join(l for _, l, _ in ordered)\n        assert decoded == source and written == official(source)\n        return tuple(l for _, l, _ in ordered)\n    return trace\n\n\ndef train_unit_code(lines, vocabulary):\n    contexts = defaultdict(Counter)\n    for units in lines:\n        assert set(units) <= vocabulary\n        tape = (START, START) + units + (END,)\n        for a, b, target in zip(tape, tape[1:], tape[2:]):\n            contexts[(a, b)][target] += 1\n    totals = {key: counts.total() for key, counts in contexts.items()}\n\n    @lru_cache(maxsize=None)\n    def cost(units):\n        assert set(units) <= vocabulary\n        tape = (START, START) + units + (END,)\n        return -sum(log2((contexts.get((a, b), {}).get(target, 0) + 0.5) /\n                         (totals.get((a, b), 0) + 0.5 * len(vocabulary)))\n                    for a, b, target in zip(tape, tape[1:], tape[2:]))\n    return cost\n\n\ndef logsum(terms):\n    peak = max(terms, default=float(\"-inf\"))\n    if peak == float(\"-inf\"):\n        return peak\n    return peak + log2(sum(exp2(value - peak) for value in terms))\n\n\ndef correction_codes(train, rules, trace, baseline):\n    dictionary = defaultdict(Counter)\n    spellings = Counter()\n    for word, encoded in train:\n        transformed = \"\".join(encoded[\"cuva\"])\n        dictionary[transformed][word] += 1\n        spellings.update(trace(word))\n    total = spellings.total() + 0.5 * len(rules)\n    weights = {source: log2((spellings[source] + 0.5) / total) for source, _ in rules}\n    class_total = {code: value.total() for code, value in dictionary.items()}\n\n    @lru_cache(maxsize=None)\n    def normalizer(cuva):\n        tail = [float(\"-inf\")] * len(cuva) + [0.0]\n        for i in range(len(cuva) - 1, -1, -1):\n            tail[i] = logsum([weights[src] + tail[i + len(out)]\n                              for src, out in rules if cuva.startswith(out, i)])\n        return tail[0]\n\n    def dictionary_cost(word, cuva, basic):\n        counts = dictionary.get(cuva, {})\n        escape = word not in counts\n        prior = class_total.get(cuva, 0) + 0.5 * (len(counts) + 1)\n        bits = -log2((counts.get(word, 0) + 0.5) / prior)\n        if escape:\n            bits += baseline(basic)\n        return bits, escape\n\n    def inverse_cost(word, cuva):\n        result = normalizer(cuva) - sum(weights[r] for r in trace(word))\n        assert result >= -1e-10\n        return max(0., result)\n\n    return dictionary_cost, inverse_cost\n\n\ndef summary(total):\n    chars, words, base, lossy, dictionary, inverse, atoms, escape, n_basic, n_cuva, n_atoms = total\n    return {\n        \"words\": words, \"original_eva_characters\": chars,\n        \"bits_per_original_eva_character\": {\n            \"eva_basic\": base / chars, \"cuva_without_correction\": lossy / chars,\n            \"cuva_plus_dictionary\": (lossy + dictionary) / chars,\n            \"cuva_plus_rule_sequence\": (lossy + inverse) / chars,\n            \"reversible_input_atoms\": atoms / chars,\n        },\n        \"mean_correction_bits_per_word\": {\"dictionary\": dictionary / words, \"rule_sequence\": inverse / words},\n        \"dictionary_escape_share\": escape / words,\n        \"mean_units_per_word\": {\"eva_basic\": n_basic / words, \"cuva\": n_cuva / words, \"reversible_input_atoms\": n_atoms / words},\n    }\n\n\ndef evaluate(train, groups, rules, trace):\n    input_letters = set(string.ascii_lowercase)\n    basic_vocab = input_letters | {\"cth\", \"ckh\", \"cph\", \"cfh\", \"ch\", \"sh\", END}\n    cuva_vocab = set(\"\".join(out for _, out in rules)) | {END}\n    atom_vocab = {source for source, _ in rules} | {END}\n    basic = train_unit_code((encoded[\"eva_basic\"] for _, encoded in train), basic_vocab)\n    reduced = train_unit_code((encoded[\"cuva\"] for _, encoded in train), cuva_vocab)\n    atoms = train_unit_code((trace(word) for word, _ in train), atom_vocab)\n    dictionary, inverse = correction_codes(train, rules, trace, basic)\n    rows = {}\n    for name, pairs in sorted(groups.items()):\n        aggregate = []\n        for word, encoded in pairs:\n            cuva = \"\".join(encoded[\"cuva\"])\n            basic_word = encoded[\"eva_basic\"]\n            fallback, escape = dictionary(word, cuva, basic_word)\n            atom_word = trace(word)\n            aggregate.append((len(word), 1, basic(basic_word), reduced(encoded[\"cuva\"]), fallback,\n                              inverse(word, cuva), atoms(atom_word), escape, len(basic_word),\n                              len(cuva), len(atom_word)))\n        rows[name] = tuple(map(sum, zip(*aggregate)))\n\n    observed = summary(tuple(map(sum, zip(*rows.values()))))\n    modes = [\"cuva_without_correction\", \"cuva_plus_dictionary\", \"cuva_plus_rule_sequence\", \"reversible_input_atoms\"]\n    rng = random.Random(SEED)\n    names = sorted(rows)\n    differences = defaultdict(list)\n    for _ in range(2000):\n        drawn = rng.choices(names, k=len(names))\n        totals = tuple(map(sum, zip(*(rows[n] for n in drawn))))\n        b = summary(totals)[\"bits_per_original_eva_character\"]\n        for method in modes:\n            differences[method].append(b[method] - b[\"eva_basic\"])\n    for method in modes:\n        quantiles = statistics.quantiles(differences[method], n=40, method=\"inclusive\")\n        observed.setdefault(\"paired_cluster_95_pct_ci_vs_eva_basic\", {})[method] = [quantiles[0], quantiles[-1]]\n    return observed\n\n\ndef main(rule_path):\n    substitutions = core.rules(rule_path)\n    official, greedy = core.converters(substitutions)\n    trace = make_tracer(substitutions, official)\n    assert trace(\"iiiin\") == (\"i\", \"iiin\")\n    assert trace(\"cth\") == (\"cth\",)\n    original_training, original_evaluation = corpus.split_pages(\"practice\")\n    excluded = {core.sheet(page) for page in original_evaluation}\n    eligible = [page for page in original_training if core.sheet(page) not in excluded]\n    train = [page for page in eligible if not split_group(core.sheet(page))]\n    test = [page for page in eligible if split_group(core.sheet(page))]\n    assert {core.sheet(page) for page in train}.isdisjoint(core.sheet(page) for page in test)\n    report = {\n        \"train_panels\": len(train), \"evaluation_panels\": len(test),\n        \"training_physical_groups\": len({core.sheet(page) for page in train}),\n        \"evaluation_physical_groups\": len({core.sheet(page) for page in test}),\n        \"previous_physical_groups_excluded\": len(excluded), \"witnesses\": {},\n    }\n    partitions = {}\n    for name, pages in ((\"train\", train), (\"eval\", test)):\n        clusters = {page.id: core.sheet(page) for page in pages}\n        source = {witness: core.lines(witness, clusters) for witness in core.RAW}\n        shared = source[\"zl\"].keys() & source[\"it\"].keys()\n        partitions[name] = {key: core.encoded_rows(data, shared, clusters, official, greedy)\n                            for key, data in source.items()}\n        report[name + \"_common_loci\"] = len(shared)\n    for witness in core.RAW:\n        training, training_support = partitions[\"train\"][witness]\n        evaluation, evaluation_support = partitions[\"eval\"][witness]\n        report[\"witnesses\"][witness] = {\n            \"training_support\": training_support, \"evaluation_support\": evaluation_support,\n            \"modes\": {policy: evaluate([row for group in training[policy].values() for row in group],\n                                       evaluation[policy], substitutions, trace) for policy in POLICIES},\n        }\n    print(json.dumps(report, indent=2, sort_keys=True))\n\n\nif __name__ == \"__main__\":\n    main(Path(sys.argv[1]))\n",
+    "cuva_core_code": "\"\"\"Compare published Cuva against EVA-basic on the open public practice split.\"\"\"\nfrom collections import Counter, defaultdict\nfrom functools import lru_cache\nfrom hashlib import sha256\nimport json\nfrom math import log2, sqrt\nfrom pathlib import Path\nimport random\nimport re\nimport statistics\nimport sys\n\nfrom vs import corpus, ivtff\n\nRULE_HASH = \"0a2b693cdd76cc28fe81c44927456e81fe48d12d01c6c7aefaa23ae1bdc1fdb6\"\nRAW = {\n    \"zl\": (\"ZL3b-n.txt\", \"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"),\n    \"it\": (\"IT2a-n.txt\", \"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\"),\n}\nMODES = (\"split\", \"join_before\", \"join_after\")\nENCODINGS = (\"raw\", \"eva_basic\", \"cuva\")\nEVA = re.compile(r\"[a-z]+\")\nOUT = re.compile(r\"[A-Z]+\")\nSTART, END, UNK = \"^\", \"$\", \"?\"\n\n\ndef rules(path):\n    data = path.read_bytes()\n    assert sha256(data).hexdigest() == RULE_HASH\n    rows = []\n    for line in data.decode().splitlines():\n        fields = line.split()\n        if len(fields) == 2 and EVA.fullmatch(fields[0]) and OUT.fullmatch(fields[1]):\n            rows.append(tuple(fields))\n    assert len(rows) == 37\n    return sorted(rows, key=lambda item: -len(item[0]))\n\n\ndef converters(substitutions):\n    @lru_cache(maxsize=None)\n    def official(word):\n        for source, target in substitutions:\n            word = word.replace(source, target)\n        return word\n\n    @lru_cache(maxsize=None)\n    def local(word):\n        at = 0\n        output = []\n        while at < len(word):\n            found = next(((a, b) for a, b in substitutions if word.startswith(a, at)), None)\n            if found is None:\n                output.append(word[at])\n                at += 1\n            else:\n                a, b = found\n                output.append(b)\n                at += len(a)\n        return \"\".join(output)\n\n    assert official(\"iiiin\") == \"INN\" and local(\"iiiin\") == \"MN\"\n    assert official(\"cth\") == \"TS\" and official(\"iiii\") == \"MI\"\n    return official, local\n\n\ndef sheet(page):\n    codes = page.meta.get(\"Q\"), page.meta.get(\"B\")\n    return \":\".join(codes) if all(codes) else re.sub(r\"[rv].*$\", \"\", page.id)\n\n\ndef lines(source, pages):\n    filename, expected = RAW[source]\n    raw = Path(\"data/raw\", filename).read_bytes()\n    assert sha256(raw).hexdigest() == expected\n    result = {}\n    for line in raw.decode().splitlines():\n        match = ivtff.LINE_RE.fullmatch(line)\n        if match:\n            page, number, _, kind, _, body = match.groups()\n            if page in pages and kind == \"P\":\n                key = (page, int(number))\n                assert key not in result\n                result[key] = body\n    return result\n\n\ndef blocks(body):\n    body = re.sub(r\"<![^>]*>|<[%$]>\", \"\", body)\n    body = re.sub(r\"<[-~]>\", \".\", body)\n    body = re.sub(r\"<[^>]*>\", \"\", body)\n    body = re.sub(r\"\\[([^:\\]]*)(?::[^\\]]*)?\\]\", r\"\\1\", body)\n    body = re.sub(r\"@\\d+;\", \"?\", body)\n    body = re.sub(r\"[{}!'\\s]\", \"\", body).lower()\n    return [tuple(fragment for fragment in block.split(\",\") if fragment)\n            for block in body.split(\".\") if block.strip(\",\")]\n\n\ndef encode_word(word, official):\n    return {\"raw\": tuple(word), \"eva_basic\": tuple(ivtff.segment(word, \"eva-basic\")), \"cuva\": tuple(official(word))}\n\n\ndef encoded_rows(data, common, page_clusters, official, greedy):\n    support = Counter()\n    rows = {mode: defaultdict(list) for mode in MODES}\n    for key in sorted(common):\n        cluster = page_clusters[key[0]]\n        for parts in blocks(data[key]):\n            support[\"all_blocks\"] += 1\n            if not all(EVA.fullmatch(fragment) for fragment in parts):\n                support[\"unreadable_blocks\"] += 1\n                continue\n            joined = \"\".join(parts)\n            partial = [encode_word(fragment, official) for fragment in parts]\n            merged = encode_word(joined, official)\n            staged = {name: tuple(unit for variants in partial for unit in variants[name]) for name in ENCODINGS}\n            if not all(OUT.fullmatch(\"\".join(d[\"cuva\"])) for d in (*partial, merged)):\n                support[\"unsupported_rule_blocks\"] += 1\n                continue\n            support[\"eligible_blocks\"] += 1\n            support[\"comma_blocks_admitted\"] += len(parts) > 1\n            support[\"split_words_with_alternate_priority\"] += sum(\n                \"\".join(variants[\"cuva\"]) != greedy(word) for word, variants in zip(parts, partial, strict=True)\n            )\n            support[\"join_stage_changes_cuva\"] += staged[\"cuva\"] != merged[\"cuva\"]\n            for word, variants in zip(parts, partial, strict=True):\n                rows[\"split\"][cluster].append((word, variants))\n            rows[\"join_before\"][cluster].append((joined, merged))\n            rows[\"join_after\"][cluster].append((joined, staged))\n    return rows, support\n\n\ndef events(units):\n    tape = (START, START) + units + (END,)\n    return zip(zip(tape, tape[1:]), tape[2:])\n\n\ndef fit(training_rows, encoding):\n    contexts = defaultdict(Counter)\n    alphabet = {END, UNK}\n    for _, variants in training_rows:\n        units = variants[encoding]\n        alphabet.update(units)\n        for context, unit in events(units):\n            contexts[context][unit] += 1\n    totals = {key: counts.total() for key, counts in contexts.items()}\n    return contexts, totals, alphabet\n\n\ndef score_group(rows, encoding, model):\n    contexts, totals, alphabet = model\n    bits, slots, chars, units, second = 0., 0, 0, 0, 0\n    symbols = Counter()\n    empirical = defaultdict(Counter)\n    spellings = defaultdict(set)\n    for word, views in rows:\n        symbols.update(views[encoding])\n        spellings[views[encoding]].add(word)\n        length = len(views[encoding])\n        slots += 1\n        chars += len(word)\n        units += length\n        second += length * length\n        for context, unit in events(views[encoding]):\n            empirical[context][unit] += 1\n        model_units = tuple(unit if unit in alphabet else UNK for unit in views[encoding])\n        for context, unit in events(model_units):\n            count = contexts.get(context, {}).get(unit, 0)\n            bits -= log2((count + 0.5) / (totals.get(context, 0) + 0.5 * len(alphabet)))\n    return (bits, slots, chars, units, second), symbols, empirical, spellings\n\n\ndef entropy_counts(counter):\n    total = counter.total()\n    return sum(n * log2(total / n) for n in counter.values())\n\n\ndef normalize(stats):\n    bits, words, chars, units, second = stats\n    return bits / (units + words), bits / chars, units / words, sqrt(max(0, second / words - (units / words)**2))\n\n\ndef summarize(blocks):\n    totals = tuple(map(sum, zip(*(item[0] for item in blocks))))\n    symbols = Counter()\n    empirical = defaultdict(Counter)\n    spellings = defaultdict(set)\n    for _, glyph_counts, contexts, words in blocks:\n        symbols.update(glyph_counts)\n        for key, c in contexts.items():\n            empirical[key].update(c)\n        for key, members in words.items():\n            spellings[key].update(members)\n    predictive_units, predictive_chars, mean, sd = normalize(totals)\n    multi = {form for form, raw_types in spellings.items() if len(raw_types) > 1}\n    return {\n        \"tokens\": totals[1], \"original_eva_characters\": totals[2], \"output_units\": totals[3],\n        \"mean_units_per_word\": mean, \"sd_units_per_word\": sd,\n        \"empirical_unigram_bits_per_glyph\": entropy_counts(symbols) / symbols.total(),\n        \"empirical_two_context_bits_per_prediction\": (\n            sum(entropy_counts(c) for c in empirical.values()) / (totals[1] + totals[3])\n        ),\n        \"heldout_bits_per_predicted_unit\": predictive_units, \"heldout_bits_per_input_eva_character\": predictive_chars,\n        \"encoded_forms\": len(spellings), \"original_types\": sum(map(len, spellings.values())),\n        \"encoded_forms_with_multiple_spellings\": len(multi),\n        \"illustrative_collisions\": [sorted(spellings[k]) for k in sorted(multi, key=lambda k: (-len(spellings[k]), k))[:10]],\n    }\n\n\ndef bootstrap(first, second):\n    assert first.keys() == second.keys()\n    rng = random.Random(7901)\n    groups = sorted(first)\n    deltas = [[] for _ in range(3)]\n    for _ in range(2000):\n        sample = rng.choices(groups, k=len(groups))\n        a = normalize(tuple(map(sum, zip(*(first[key][0] for key in sample)))))\n        b = normalize(tuple(map(sum, zip(*(second[key][0] for key in sample)))))\n        for i, (x, y) in enumerate(zip(a[:3], b[:3])):\n            deltas[i].append(y - x)\n    names = (\"bits_per_predicted_unit\", \"bits_per_original_eva_character\", \"mean_units_per_word\")\n    result = {}\n    for name, dist in zip(names, deltas):\n        quantiles = statistics.quantiles(dist, n=40, method=\"inclusive\")\n        result[name] = {\"p025\": quantiles[0], \"p975\": quantiles[-1]}\n    return result\n\n\ndef main(filename):\n    official, greedy = converters(rules(Path(filename)))\n    train, evaluation = corpus.split_pages(\"practice\")\n    evaluation_clusters = {sheet(page) for page in evaluation}\n    keep = [page for page in train if sheet(page) not in evaluation_clusters]\n    report = {\"source\": \"Zandbergen Eva-Cuva.bit, compiled Bitrans 1.5 synthetic checks\",\n              \"cuva_rule_sha256\": RULE_HASH, \"eval_panels\": len(evaluation), \"retained_training_panels\": len(keep),\n              \"allocated_eval_clusters\": len(evaluation_clusters), \"witnesses\": {}}\n    partitions = {}\n    for name, pages in ((\"train\", keep), (\"eval\", evaluation)):\n        clusters = {page.id: sheet(page) for page in pages}\n        by_reading = {source: lines(source, clusters) for source in RAW}\n        common = by_reading[\"zl\"].keys() & by_reading[\"it\"].keys()\n        partitions[name] = {source: encoded_rows(by_reading[source], common, clusters, official, greedy) for source in RAW}\n        report[f\"{name}_common_loci\"] = len(common)\n    for source in RAW:\n        tran, tran_support = partitions[\"train\"][source]\n        ev, support = partitions[\"eval\"][source]\n        result = {\"train_support\": tran_support, \"eval_support\": support, \"modes\": {}}\n        for mode in MODES:\n            training_rows = [row for block in tran[mode].values() for row in block]\n            trained = {encoding: fit(training_rows, encoding) for encoding in ENCODINGS}\n            scores = {\n                encoding: {cluster: score_group(eval_rows, encoding, trained[encoding])\n                           for cluster, eval_rows in ev[mode].items()} for encoding in ENCODINGS\n            }\n            vals = {encoding: summarize(list(blocks.values())) for encoding, blocks in scores.items()}\n            keys = (\"heldout_bits_per_predicted_unit\", \"heldout_bits_per_input_eva_character\", \"mean_units_per_word\")\n            assert len({row[\"tokens\"] for row in vals.values()}) == 1\n            assert len({row[\"original_eva_characters\"] for row in vals.values()}) == 1\n            variants = defaultdict(set)\n            eval_rows = [row for block in ev[mode].values() for row in block]\n            for word, views in eval_rows:\n                variants[views[\"cuva\"]].add(word)\n            result[\"modes\"][mode] = {\n                \"eval_clusters\": len(ev[mode]), \"encoding\": vals,\n                \"cuva_minus_eva_basic\": {key: vals[\"cuva\"][key] - vals[\"eva_basic\"][key] for key in keys},\n                \"cuva_collision_class_token_share\": sum(len(variants[views[\"cuva\"]]) > 1\n                                                        for _, views in eval_rows) / len(eval_rows),\n                \"paired_cluster_intervals\": bootstrap(scores[\"eva_basic\"], scores[\"cuva\"]),\n            }\n        report[\"witnesses\"][source] = result\n    print(json.dumps(report, indent=2, sort_keys=True))\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1])\n",
+    "output": {
+      "eval_common_loci": 276,
+      "evaluation_panels": 26,
+      "evaluation_physical_groups": 6,
+      "previous_physical_groups_excluded": 27,
+      "train_common_loci": 1721,
+      "train_panels": 78,
+      "training_physical_groups": 19,
+      "witnesses": {
+        "it": {
+          "evaluation_support": {
+            "all_blocks": 2306,
+            "comma_blocks_admitted": 0,
+            "eligible_blocks": 2281,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 3,
+            "unsupported_rule_blocks": 22
+          },
+          "modes": {
+            "join_before": {
+              "bits_per_original_eva_character": {
+                "cuva_plus_dictionary": 3.2647437533414823,
+                "cuva_plus_rule_sequence": 2.4329892534606987,
+                "cuva_without_correction": 2.3842141852854364,
+                "eva_basic": 2.4239523936721126,
+                "reversible_input_atoms": 2.4334122514392034
+              },
+              "dictionary_escape_share": 0.21569487067075843,
+              "mean_correction_bits_per_word": {
+                "dictionary": 4.310387179707939,
+                "rule_sequence": 0.23876475723146703
+              },
+              "mean_units_per_word": {
+                "cuva": 4.058746163963174,
+                "eva_basic": 4.35861464270057,
+                "reversible_input_atoms": 3.97851819377466
+              },
+              "original_eva_characters": 11166,
+              "paired_cluster_95_pct_ci_vs_eva_basic": {
+                "cuva_plus_dictionary": [
+                  0.6931761239862548,
+                  1.0273433935290641
+                ],
+                "cuva_plus_rule_sequence": [
+                  -0.0035654366653155023,
+                  0.020561240679147996
+                ],
+                "cuva_without_correction": [
+                  -0.05533332836893434,
+                  -0.027467252241250684
+                ],
+                "reversible_input_atoms": [
+                  0.005932280689489922,
+                  0.01395283707265138
+                ]
+              },
+              "words": 2281
+            },
+            "split": {
+              "bits_per_original_eva_character": {
+                "cuva_plus_dictionary": 3.2647437533414823,
+                "cuva_plus_rule_sequence": 2.4329892534606987,
+                "cuva_without_correction": 2.3842141852854364,
+                "eva_basic": 2.4239523936721126,
+                "reversible_input_atoms": 2.4334122514392034
+              },
+              "dictionary_escape_share": 0.21569487067075843,
+              "mean_correction_bits_per_word": {
+                "dictionary": 4.310387179707939,
+                "rule_sequence": 0.23876475723146703
+              },
+              "mean_units_per_word": {
+                "cuva": 4.058746163963174,
+                "eva_basic": 4.35861464270057,
+                "reversible_input_atoms": 3.97851819377466
+              },
+              "original_eva_characters": 11166,
+              "paired_cluster_95_pct_ci_vs_eva_basic": {
+                "cuva_plus_dictionary": [
+                  0.6931761239862548,
+                  1.0273433935290641
+                ],
+                "cuva_plus_rule_sequence": [
+                  -0.0035654366653155023,
+                  0.020561240679147996
+                ],
+                "cuva_without_correction": [
+                  -0.05533332836893434,
+                  -0.027467252241250684
+                ],
+                "reversible_input_atoms": [
+                  0.005932280689489922,
+                  0.01395283707265138
+                ]
+              },
+              "words": 2281
+            }
+          },
+          "training_support": {
+            "all_blocks": 14281,
+            "comma_blocks_admitted": 0,
+            "eligible_blocks": 14119,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 1,
+            "unreadable_blocks": 41,
+            "unsupported_rule_blocks": 121
+          }
+        },
+        "zl": {
+          "evaluation_support": {
+            "all_blocks": 2177,
+            "comma_blocks_admitted": 134,
+            "eligible_blocks": 2138,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 14,
+            "unsupported_rule_blocks": 25
+          },
+          "modes": {
+            "join_before": {
+              "bits_per_original_eva_character": {
+                "cuva_plus_dictionary": 3.349659029471269,
+                "cuva_plus_rule_sequence": 2.4070916798398936,
+                "cuva_without_correction": 2.358518586610041,
+                "eva_basic": 2.3972996543942147,
+                "reversible_input_atoms": 2.4094150433528543
+              },
+              "dictionary_escape_share": 0.2539756782039289,
+              "mean_correction_bits_per_word": {
+                "dictionary": 5.131863752326375,
+                "rule_sequence": 0.2514986632621454
+              },
+              "mean_units_per_word": {
+                "cuva": 4.28999064546305,
+                "eva_basic": 4.609915809167446,
+                "reversible_input_atoms": 4.208606173994387
+              },
+              "original_eva_characters": 11070,
+              "paired_cluster_95_pct_ci_vs_eva_basic": {
+                "cuva_plus_dictionary": [
+                  0.7874687543529975,
+                  1.1995840260696875
+                ],
+                "cuva_plus_rule_sequence": [
+                  -0.003881848611710481,
+                  0.021904801677633756
+                ],
+                "cuva_without_correction": [
+                  -0.053491949325558785,
+                  -0.02713349985518443
+                ],
+                "reversible_input_atoms": [
+                  0.00849631717187771,
+                  0.01665477935057158
+                ]
+              },
+              "words": 2138
+            },
+            "split": {
+              "bits_per_original_eva_character": {
+                "cuva_plus_dictionary": 3.2433747504009007,
+                "cuva_plus_rule_sequence": 2.428432631078756,
+                "cuva_without_correction": 2.3801053561358168,
+                "eva_basic": 2.419928374238111,
+                "reversible_input_atoms": 2.4313280447516536
+              },
+              "dictionary_escape_share": 0.20882481432940148,
+              "mean_correction_bits_per_word": {
+                "dictionary": 4.174920137402569,
+                "rule_sequence": 0.23371906230595665
+              },
+              "mean_units_per_word": {
+                "cuva": 4.006989951944081,
+                "eva_basic": 4.3058103975535165,
+                "reversible_input_atoms": 3.930974224552206
+              },
+              "original_eva_characters": 11070,
+              "paired_cluster_95_pct_ci_vs_eva_basic": {
+                "cuva_plus_dictionary": [
+                  0.6783548390407077,
+                  1.048993032321894
+                ],
+                "cuva_plus_rule_sequence": [
+                  -0.00664145154224105,
+                  0.022909166647469004
+                ],
+                "cuva_without_correction": [
+                  -0.05614889384542732,
+                  -0.027306113711787372
+                ],
+                "reversible_input_atoms": [
+                  0.007174889214220492,
+                  0.01615468947391019
+                ]
+              },
+              "words": 2289
+            }
+          },
+          "training_support": {
+            "all_blocks": 13542,
+            "comma_blocks_admitted": 900,
+            "eligible_blocks": 13319,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 106,
+            "unsupported_rule_blocks": 117
+          }
+        }
+      }
+    },
+    "output_sha256": "4c309d8b8faec73d6849f2267890a461638b001300041befb78a0f346ad20aec"
+  }
+}
