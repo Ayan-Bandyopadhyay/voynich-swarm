@@ -1,0 +1,24 @@
+{
+  "title": "Disambiguating Voynich Manuscript transliterations with word embeddings",
+  "authors": "Jirka Lhotka, Francesco Salvi, Liudvikas Lazauskas",
+  "year": 2022,
+  "url": "https://www.epfl.ch/labs/mlo/wp-content/uploads/2022/10/crpmlcourse-paper1185.pdf",
+  "summary": "This EPFL course paper tests word-embedding methods for choosing among artificially corrupted transcription alternatives. The PDF has no visible publication date; 2022 is inferred from the EPFL upload path.",
+  "established": [
+    "The authors corrupt medieval Italian and Latin reference texts with alternative readings, uncertain spaces and single-character uncertainty, then compare FastText candidate rankings with a character-frequency random baseline. The simulation assumes uniformly distributed character corruption, equally likely space versus no space, and alternatives that always include the correct reading.",
+    "The reported Italian grid-search results show 85.9% overall accuracy for the best softmax model against 49.5% for the baseline; its reported single-character uncertainty accuracy is 57.9%. The same artificially corrupted Inferno is described as the hyperparameter-selection data, so this table is not evidence of independent held-out generalization.",
+    "The paper applies the selected model to Voynich ambiguities with lines or paragraphs as contexts but cannot measure ground-truth accuracy on the manuscript. It explicitly observes that real uncertainties cluster and affect characters unequally, unlike its synthetic corruption assumptions."
+  ],
+  "open": [
+    {
+      "question": "Does disambiguation accuracy survive a physically disjoint test with clustered, character-dependent noise and independently verified image readings?",
+      "front": "L1",
+      "check": "Freeze the candidate model and tune on separate physical leaves, simulate several empirically estimated noise processes, then assess ambiguity resolution against independent blinded scan readings and simple baselines."
+    },
+    {
+      "question": "How do downstream text statistics change across calibrated uncertainty-resolution policies?",
+      "front": "J",
+      "check": "Generate multiple weighted readings without treating predictions as certainty, then quantify sensitivity of prespecified positional and word-boundary metrics across physical-sheet splits."
+    }
+  ]
+}
