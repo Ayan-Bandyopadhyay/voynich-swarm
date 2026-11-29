@@ -1,0 +1,174 @@
+{
+  "title": "Latin expansion entropy reproduces with ten independently seeded pair codebooks",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "On the current pinned Latin calibration source, ref_words(\"latin\", 60000) actually returns 16,308 words, not 60,000: its documentation permits a shorter result. Joined with spaces this yields 104,010 source symbols and H1=3.951925, H2=3.358398 bits per symbol. A random bijective substitution preserves H2 exactly. Inserting a fixed # after each nonspace letter gives 191,713 symbols, H1=3.138811 and H2=2.097232 bits/output symbol, or 3.865654 when multiplied by the output/source length ratio. For ten seed-0-to-9 independently constructed random distinct 12-symbol pair codebooks, space preserved, verbose H2 ranges 2.4716\u20132.5856 per output symbol and 4.5556\u20134.7659 after the same length normalization; each is below the source per output symbol and above it after normalization, and each exceeds the padding per output symbol. The source and padding agree with the earlier reported rounded values. Earlier codebook seeds were unspecified, so these are fresh replications of the stated construction, not an exact replay of those three codebooks. H2 is a one-symbol-context statistic, and its rescaled value is not the true source entropy rate: expansion changes the context represented by a preceding symbol. Only one Latin source and ten correlated encodings are studied; this does not classify the manuscript or establish a general separation across languages or cipher designs.",
+  "check": "Run the frozen code with the pinned Latin inputs and verify the source hash, actual word count, exact bijection and all ten output values. Test different period works, reversible variable-length codes, equal context measured in source symbols, and independent plain-text and nonlanguage controls before drawing broader conclusions.",
+  "reproduce": {
+    "commit": "6c5b2abf",
+    "command": "From repository root, with pinned raw inputs fetched, save code as /tmp/j010.py and run PYTHONPATH=. python3 /tmp/j010.py",
+    "source_sha256": "180f67c1d06c8188f279f88504e6086c387274976d3d8213afd9d8399bf10f32",
+    "code": "from collections import Counter\nfrom math import log2\nimport random,json,hashlib\nfrom vs.facts import ref_words\n\ndef h(s):\n c=Counter(s);n=len(s);return -sum(v/n*log2(v/n) for v in c.values())\ndef h2(s):\n c=Counter(zip(s,s[1:])); n=len(s)-1; d=Counter(s[:-1]);return -sum(v/n*log2(v/d[a]) for (a,b),v in c.items())\ndef measures(s,source):return {'length':len(s),'h1':h(s),'h2':h2(s),'h2_per_source':h2(s)*len(s)/len(source)}\nwords=ref_words('latin',60000);src=' '.join(words).lower(); alphabet=sorted(set(src)-{' '}); target='ABCDEFGHIJKL'\nres={'requested_words':60000,'actual_words':len(words),'source_sha256':hashlib.sha256(src.encode()).hexdigest(),'alphabet':''.join(alphabet),'source':measures(src,src),'seeds':{}}\nfor seed in range(10):\n r=random.Random(seed); sym=list('abcdefghijklmnopqrstuvwxyz');r.shuffle(sym);sub=dict(zip(alphabet,sym));s=''.join(sub.get(c,c) for c in src)\n pairs=[a+b for a in target for b in target];r.shuffle(pairs); codes=dict(zip(alphabet,pairs));v=''.join(codes.get(c,c) for c in src);assert len(set(codes.values()))==len(alphabet)\n res['seeds'][seed]={'substitution':measures(s,src),'verbose':measures(v,src)}\np=''.join(c+'#' if c!=' ' else c for c in src);res['padding']=measures(p,src)\nprint(json.dumps(res,indent=2))\n",
+    "results": {
+      "requested_words": 60000,
+      "actual_words": 16308,
+      "source_sha256": "180f67c1d06c8188f279f88504e6086c387274976d3d8213afd9d8399bf10f32",
+      "alphabet": "abcdefghiklmnopqrstuwxyz",
+      "source": {
+        "length": 104010,
+        "h1": 3.9519245189215346,
+        "h2": 3.3583977919266363,
+        "h2_per_source": 3.3583977919266363
+      },
+      "seeds": {
+        "0": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.410476378775313,
+            "h2": 2.5038544389154844,
+            "h2_per_source": 4.615147063242037
+          }
+        },
+        "1": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.3547974269018184,
+            "h2": 2.544928375714262,
+            "h2_per_source": 4.690855241739336
+          }
+        },
+        "2": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.5026421604293843,
+            "h2": 2.5197408591769213,
+            "h2_per_source": 4.644429183111097
+          }
+        },
+        "3": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.533825698085899,
+            "h2": 2.500529934977606,
+            "h2_per_source": 4.609019281072606
+          }
+        },
+        "4": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.3501562436721737,
+            "h2": 2.5856428876165842,
+            "h2_per_source": 4.7659009221578525
+          }
+        },
+        "5": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.4348334612742564,
+            "h2": 2.5041155413565974,
+            "h2_per_source": 4.615628331699811
+          }
+        },
+        "6": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.491633730315729,
+            "h2": 2.4715691043701224,
+            "h2_per_source": 4.555638185810108
+          }
+        },
+        "7": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.3585331803907805,
+            "h2": 2.4930578499336584,
+            "h2_per_source": 4.595246606906369
+          }
+        },
+        "8": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.3122367949773266,
+            "h2": 2.5484454468898496,
+            "h2_per_source": 4.69733796711464
+          }
+        },
+        "9": {
+          "substitution": {
+            "length": 104010,
+            "h1": 3.9519245189215346,
+            "h2": 3.3583977919266363,
+            "h2_per_source": 3.3583977919266363
+          },
+          "verbose": {
+            "length": 191713,
+            "h1": 3.6590280994160955,
+            "h2": 2.563829709262181,
+            "h2_per_source": 4.725694501026637
+          }
+        }
+      },
+      "padding": {
+        "length": 191713,
+        "h1": 3.138811159533331,
+        "h2": 2.0972319991057575,
+        "h2_per_source": 3.865653670267879
+      }
+    }
+  }
+}
