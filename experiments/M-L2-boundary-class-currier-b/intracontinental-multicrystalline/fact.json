@@ -1,0 +1,27 @@
+{
+  "title": "Boundary-class ordering within Currier B",
+  "statement": "For certain paragraph words in Currier B, neighboring pairs join the training-fitted end-preferring and start-preferring classes more frequently than within-line shuffled pairs, at one-sided p at most 0.01 with 199 shuffles. The class rule is fixed and uses only training pages.",
+  "source": "F-034 reports this class-ordering signal pooled across dialects. This scoped test asks whether it transfers to Currier B with classes refitted only on the same dialect’s training pages. The paired Currier A submission is PR #1073. Different class assignments may be learned in different scopes; this test does not compare their effects directly. On practice evaluation ZL returns p=0.025 (fails the 0.01 criterion), while IT and RF each return p=0.005 with 199 shuffles. Differences in the scope-specific fitted classes and transcription may affect this exploratory result. It is association under this null, not evidence of language.",
+  "spec": {
+    "scope": {
+      "language": "B"
+    },
+    "select": {
+      "unit": [
+        "P"
+      ],
+      "certain": true
+    },
+    "statistic": {
+      "boundary_class_rate": true
+    },
+    "compare": [
+      {
+        "null": "shuffle_within_line",
+        "perms": 199,
+        "p": 0.01,
+        "direction": "greater"
+      }
+    ]
+  }
+}
