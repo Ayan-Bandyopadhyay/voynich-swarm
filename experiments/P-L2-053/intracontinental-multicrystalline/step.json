@@ -1,0 +1,222 @@
+{
+  "title": "Physical-group folds and regularization for cho/che prediction",
+  "program": "L2",
+  "hard": false,
+  "on_path": false,
+  "statement": "This partial follow-up reuses the P-L2-053 public pages rather than claiming an independent sample. Apply its hand-1, H/P, at-least-five-token and strict cho/sho-majority rules, but keep all pages with the same Q/B metadata group in one of five seed-847111 cross-validation folds. Both witnesses give the same 111 page labels across 27 groups: H 87 positive and 8 other, P 4 positive and 12 other; no group contains both sections. Refit the same illustrative logistic predictors with fixed L2 penalties 0.001, 0.01, and 0.1, using the same 2,000 gradient steps. Out-of-fold mean losses for section/order/combined predictors are 0.3642/0.2750/0.3174 at 0.001, 0.3754/0.2836/0.2980 at 0.01, and 0.4538/0.3778/0.3650 at 0.1. Order-only is better than combined by point estimate at the first two penalties and worse at the third; fixed-prediction physical-group bootstrap intervals for order-minus-combined loss are [-0.1356,0.0129], [-0.0833,0.0322], and [-0.0133,0.0366], respectively. These are sensitivity checks, not independent replications or adjusted model-selection tests. They resample fixed predictions and do not refit; convergence was not established, the witnesses share pages, and Q/B grouping is metadata rather than a collation audit. The complete results, 4,999-draw bootstrap, fold assignment and code are supplied. As section, hand and folio number remain confounded and no group spans both sections, no causal attribution follows.",
+  "check": "Obtain genuinely independent physical-group data with overlap, verify the physical grouping, test convergence and regularization without selecting on the evaluation sample, refit within uncertainty resamples, and compare partially pooled count-based models and eligibility sensitivity.",
+  "reproduce": {
+    "runtime_commit": "c93d891709c9fc7934bebcc7a7b5c4d2d91add0b",
+    "setup": "Fetch pinned inputs at this runtime commit, save code as run.py and run PYTHONPATH=. python3 run.py. All pages analyzed are public; no hidden split is used.",
+    "code": "import re,random,math,json,collections,statistics\nfrom vs import corpus,ivtff\nSEED=847111\n\ndef collect(t):\n out=[]\n for p in corpus.pages(t):\n  if str(p.hand)!='1' or p.section not in ('H','P') or not p.meta.get('Q') or not p.meta.get('B'):continue\n  a=b=0\n  for w in p.words():\n   if ivtff.uncertain(w):continue\n   x=('cho' in w or 'sho' in w);y=('che' in w or 'she' in w)\n   if x!=y:a+=x;b+=y\n  if a+b>=5:out.append({'page':p.id,'group':p.meta['Q']+':'+p.meta['B'],'num':int(re.match(r'f(\\d+)',p.id).group(1)),'section':p.section,'label':int(a>b),'count':a+b})\n return out\n\ndef features(r,mode):\n x=(r['num']-55)/55;s=int(r['section']=='P')\n return [1.,s] if mode=='section' else [1.,x] if mode=='order' else [1.,s,x]\ndef fit(rows,mode,lam):\n w=[0.]*len(features(rows[0],mode))\n for _ in range(2000):\n  g=[0.]*len(w)\n  for row in rows:\n   x=features(row,mode);p=1/(1+math.exp(-max(-25,min(25,sum(a*b for a,b in zip(w,x))))))\n   for j in range(len(w)):g[j]+=(p-row['label'])*x[j]/len(rows)\n  for j in range(len(w)):w[j]-=.2*(g[j]+(lam*w[j] if j else 0))\n return w\ndef evaluate(rows,fold,mode,lam):\n out=[]\n for f in range(5):\n  train=[x for x in rows if fold[x['group']]!=f];test=[x for x in rows if fold[x['group']]==f];w=fit(train,mode,lam)\n  for row in test:\n   v=sum(a*b for a,b in zip(w,features(row,mode)));p=1/(1+math.exp(-max(-25,min(25,v))));loss=-(row['label']*math.log(p)+(1-row['label'])*math.log1p(-p));out.append((row['group'],row['page'],loss,int((p>.5)==bool(row['label']))))\n return out\nzl=collect('zl');ids=sorted({r['group'] for r in zl});random.Random(SEED).shuffle(ids);fold={v:i%5 for i,v in enumerate(ids)}\nout={'seed':SEED,'folds':fold,'regularization':[.001,.01,.1],'witnesses':{}}\nfor t in ('zl','it'):\n rows=[r for r in collect(t) if r['group'] in fold]; sec=collections.defaultdict(set)\n for x in rows:sec[x['group']].add(x['section'])\n result={'pages':len(rows),'physical_groups':len(sec),'groups_with_both_sections':[k for k,v in sec.items() if len(v)>1],'cells':{str(k):v for k,v in collections.Counter((r['section'],r['label']) for r in rows).items()},'models':{}}\n for lam in (.001,.01,.1):\n  preds={m:evaluate(rows,fold,m,lam) for m in ('section','order','both')};entry={}\n  for m,a in preds.items():entry[m]={'mean_loss':statistics.mean(x[2] for x in a),'accuracy':statistics.mean(x[3] for x in a)}\n  for m in ('section','order'):\n   a=preds[m];b=preds['both'];assert [(x[0],x[1]) for x in a]==[(x[0],x[1]) for x in b]\n   groups=collections.defaultdict(list)\n   for x,y in zip(a,b):groups[x[0]].append(x[2]-y[2])\n   vals=list(groups.values());r=random.Random(SEED+1);boots=[]\n   for _ in range(4999):boots.append(statistics.mean(z for _ in vals for z in r.choice(vals)))\n   boots.sort();entry[m]['minus_both']=statistics.mean(x[2]-y[2] for x,y in zip(a,b));entry[m]['fixed_prediction_group_bootstrap_95']=[boots[124],boots[4874]]\n  result['models'][str(lam)]=entry\n out['witnesses'][t]=result\nprint(json.dumps(out,indent=2))\n",
+    "output": {
+      "seed": 847111,
+      "folds": {
+        "B:1": 0,
+        "S:2": 1,
+        "O:1": 2,
+        "F:4": 3,
+        "A:4": 4,
+        "D:4": 0,
+        "O:2": 1,
+        "B:3": 2,
+        "D:1": 3,
+        "B:2": 4,
+        "S:1": 0,
+        "A:2": 1,
+        "A:3": 2,
+        "Q:1": 3,
+        "A:1": 4,
+        "F:2": 0,
+        "B:4": 1,
+        "G:1": 2,
+        "E:4": 3,
+        "C:1": 4,
+        "E:3": 0,
+        "G:4": 1,
+        "C:2": 2,
+        "D:3": 3,
+        "G:3": 4,
+        "C:3": 0,
+        "C:4": 1
+      },
+      "regularization": [
+        0.001,
+        0.01,
+        0.1
+      ],
+      "witnesses": {
+        "zl": {
+          "pages": 111,
+          "physical_groups": 27,
+          "groups_with_both_sections": [],
+          "cells": {
+            "('H', 1)": 87,
+            "('H', 0)": 8,
+            "('P', 0)": 12,
+            "('P', 1)": 4
+          },
+          "models": {
+            "0.001": {
+              "section": {
+                "mean_loss": 0.36418415072409077,
+                "accuracy": 0.8918918918918919,
+                "minus_both": 0.04677440672373775,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.047726424104194885,
+                  0.1810625400940681
+                ]
+              },
+              "order": {
+                "mean_loss": 0.27496771722435054,
+                "accuracy": 0.8378378378378378,
+                "minus_both": -0.04244202677600244,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.13559750919256824,
+                  0.012914898970365947
+                ]
+              },
+              "both": {
+                "mean_loss": 0.317409744000353,
+                "accuracy": 0.8558558558558559
+              }
+            },
+            "0.01": {
+              "section": {
+                "mean_loss": 0.3753687543711407,
+                "accuracy": 0.8378378378378378,
+                "minus_both": 0.07736215836457243,
+                "fixed_prediction_group_bootstrap_95": [
+                  0.012164741628885771,
+                  0.1752840913305492
+                ]
+              },
+              "order": {
+                "mean_loss": 0.2835952206702239,
+                "accuracy": 0.8198198198198198,
+                "minus_both": -0.01441137533634436,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.08334637774879614,
+                  0.032229598798073626
+                ]
+              },
+              "both": {
+                "mean_loss": 0.29800659600656826,
+                "accuracy": 0.8198198198198198
+              }
+            },
+            "0.1": {
+              "section": {
+                "mean_loss": 0.45379009256861264,
+                "accuracy": 0.8198198198198198,
+                "minus_both": 0.08882762554643982,
+                "fixed_prediction_group_bootstrap_95": [
+                  0.03975625749066629,
+                  0.14452404459167217
+                ]
+              },
+              "order": {
+                "mean_loss": 0.37782050741398576,
+                "accuracy": 0.8198198198198198,
+                "minus_both": 0.012858040391812948,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.013343498950272665,
+                  0.036614302750474795
+                ]
+              },
+              "both": {
+                "mean_loss": 0.36496246702217283,
+                "accuracy": 0.8198198198198198
+              }
+            }
+          }
+        },
+        "it": {
+          "pages": 111,
+          "physical_groups": 27,
+          "groups_with_both_sections": [],
+          "cells": {
+            "('H', 1)": 87,
+            "('H', 0)": 8,
+            "('P', 0)": 12,
+            "('P', 1)": 4
+          },
+          "models": {
+            "0.001": {
+              "section": {
+                "mean_loss": 0.36418415072409077,
+                "accuracy": 0.8918918918918919,
+                "minus_both": 0.04677440672373775,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.047726424104194885,
+                  0.1810625400940681
+                ]
+              },
+              "order": {
+                "mean_loss": 0.27496771722435054,
+                "accuracy": 0.8378378378378378,
+                "minus_both": -0.04244202677600244,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.13559750919256824,
+                  0.012914898970365947
+                ]
+              },
+              "both": {
+                "mean_loss": 0.317409744000353,
+                "accuracy": 0.8558558558558559
+              }
+            },
+            "0.01": {
+              "section": {
+                "mean_loss": 0.3753687543711407,
+                "accuracy": 0.8378378378378378,
+                "minus_both": 0.07736215836457243,
+                "fixed_prediction_group_bootstrap_95": [
+                  0.012164741628885771,
+                  0.1752840913305492
+                ]
+              },
+              "order": {
+                "mean_loss": 0.2835952206702239,
+                "accuracy": 0.8198198198198198,
+                "minus_both": -0.01441137533634436,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.08334637774879614,
+                  0.032229598798073626
+                ]
+              },
+              "both": {
+                "mean_loss": 0.29800659600656826,
+                "accuracy": 0.8198198198198198
+              }
+            },
+            "0.1": {
+              "section": {
+                "mean_loss": 0.45379009256861264,
+                "accuracy": 0.8198198198198198,
+                "minus_both": 0.08882762554643982,
+                "fixed_prediction_group_bootstrap_95": [
+                  0.03975625749066629,
+                  0.14452404459167217
+                ]
+              },
+              "order": {
+                "mean_loss": 0.37782050741398576,
+                "accuracy": 0.8198198198198198,
+                "minus_both": 0.012858040391812948,
+                "fixed_prediction_group_bootstrap_95": [
+                  -0.013343498950272665,
+                  0.036614302750474795
+                ]
+              },
+              "both": {
+                "mean_loss": 0.36496246702217283,
+                "accuracy": 0.8198198198198198
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
