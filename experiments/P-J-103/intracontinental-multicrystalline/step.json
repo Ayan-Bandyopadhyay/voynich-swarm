@@ -1,0 +1,261 @@
+{
+  "title": "Measure real annotation missingness and calibrate nonexchangeable endpoint tests",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "Partial P-J-103 follow-up exactly reproduces the preceding published simulation and tests 1,000 independently seeded confirmation books per condition. A null has page-specific Beta(1,19) rates, with either exchangeable interiors or first-/second-half interior odds multipliers 0.4/1.6 and terminal multiplier 1. After ten randomly selected pages, a synthetic observation mechanism keeps an endpoint-positive line with probability 0.9 versus 0.5 otherwise. At nominal alpha 0.01 the ordinary k/n conditional tail rejects 48/1,000 exchangeable and 67/1,000 heterogeneous null books; a selection-aware oracle using the known rates and known observation probabilities rejects 6 and 3 respectively. With endpoint-independent observation, the ordinary test rejects 4 and 5. Terminal odds doubled is a positive-control alternative, not a null; all power counts and Wilson intervals are included. This is a constructed failure mode, not evidence that real annotation follows that mechanism. The oracle uses unobserved page rates and exact selection probabilities; empirical blinded missingness and a fitted, usable selection-aware method remain open.",
+  "check": "Reproduce the pinned preceding study and this independent simulation; estimate annotation visibility using a blinded preselected image sample. Fit a practical selection-aware model on independent training data and validate it on separate synthetic and image-based confirmation samples, including nonexchangeable and correlated line structures.",
+  "method": {
+    "prior": "Extract reproduction_python from experiments/P-J-091/intracontinental-multicrystalline/step.json; its SHA-256 is 826a525c69d5a0ee6081903cd5ac0920bf2af3b1498fbd1066db7642ab530138 and the parsed output equals the published results exactly.",
+    "generator": "Use the earlier public Currier B practice-training page line-length layouts; sample 20 pages with replacement and eight line lengths per page, draw one Beta(1,19) rate per page, generate independent interior positions with fixed heterogeneous odds when selected and terminal odds 1 or 2. Randomly keep ten pages, then keep lines with probability 0.5 for terminal negative and either 0.5 or 0.9 for positive. This deliberately posits endpoint-dependent observation; it is not estimated from actual images.",
+    "tests": "Compare naive conditional k/n, the same probability adjusted for known observation odds, and an oracle using exact Poisson-binomial interior probabilities and known page rate plus selection odds. All use the inclusive conditional upper tail and fixed 1% threshold. Simple exchangeable fixtures verify the oracle conditional formula. The odds-2 results represent power under an alternative; no significance claim is made about real text.",
+    "uncertainty": "1,000 books independently generated per cell with seed family 7100000; Wilson intervals cover Monte Carlo uncertainty only. Books share publicly sampled source layouts but use independent simulated rates and outcomes. The prior results used another seed family.",
+    "reproduce": "Save script as study.py and run PYTHONPATH=. python3 study.py from a project checkout with pinned ZL3b input.",
+    "script": "import collections,hashlib,json,math,random\nfrom pathlib import Path\nfrom vs import corpus\nassert hashlib.sha256(Path('data/raw/ZL3b-n.txt').read_bytes()).hexdigest()=='bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc'\ntr,_=corpus.split_pages('practice','zl');pages=[[len(l.words) for l in p.lines if l.unit=='P' and len(l.words)>=3] for p in tr if p.language=='B'];pages=[p for p in pages if len(p)>=8]\ndef odd(p,w):return w*p/(1-p+w*p)\ndef pb(probs):\n d=[1.]\n for p in probs:\n  d.append(0.)\n  for i in range(len(d)-1,0,-1):d[i]=d[i]*(1-p)+d[i-1]*p\n  d[0]*=1-p\n return d\ndef cutoff_tail(ps,y):return sum(pb(ps)[sum(y):])\ndef oracle(interior,p,k,s0,s1):\n d=pb(interior);a=p*(d[k-1] if 0<=k-1<len(d) else 0);b=(1-p)*(d[k] if k<len(d) else 0);den=a*s1+b*s0\n return a*s1/den if den else 0\nfor k in range(4):\n assert abs(oracle([.1,.1],.1,k,1.,1.)-k/3)<1e-12\n assert abs(oracle([.1,.1],.1,k,.5,.9)-((k/3)*.9/((k/3)*.9+(1-k/3)*.5)))<1e-12\ndef wilson(k,n):\n z=1.95996398454;v=k/n;d=1+z*z/n;c=(v+z*z/(2*n))/d;h=z*math.sqrt(v*(1-v)/n+z*z/(4*n*n))/d;return [c-h,c+h]\nout={'design':{'null':'Beta(1,19) page rates; first half of interior slots have odds multiplier 0.4, second half 1.6, terminal odds 1; exchangeable comparison uses 1 throughout. No empirical manuscript annotation mask is claimed.','mask':'10 of 20 pages kept uniformly; each line then included with probability s1 if terminal positive, s0 otherwise. Independent comparison uses s0=s1=.5; endpoint-selected condition uses s0=.5,s1=.9. Synthetic, not fitted missingness.','oracle':'Conditions on line total using known page rate, position-specific interior probabilities, and known selection odds. It is an idealized oracle, not an implementable empirical estimator.','test':'1,000 new independent synthetic books per condition, 20 pages, 8 lines/page; inclusive Poisson-binomial upper tail at alpha .01; seed starts 7100000. Positive control doubles terminal odds.','eligible_source_pages':len(pages)},'results':{}}\nfor hetero in (False,True):\n for select in (False,True):\n  for effect in (1,2):\n   rej=collections.Counter(); observed=[]\n   for rep in range(1000):\n    rng=random.Random(7100000+hetero*100000+select*200000+effect*10000+rep);book=[]\n    for pg in rng.choices(pages,k=20):\n     p=rng.betavariate(1,19); rows=[]\n     for length in rng.sample(pg,8):\n      n=length-1; interior=[odd(p,(.4 if 2*i<n-1 else 1.6) if hetero else 1.) for i in range(n-1)];term=rng.random()<odd(p,effect);k=sum(rng.random()<x for x in interior)+term;rows.append((n,k,int(term),p,interior))\n     book.append(rows)\n    selected=rng.sample(range(20),10); rows=[];s0=.5;s1=.9 if select else .5\n    for i in selected:\n     for n,k,y,p,interior in book[i]:\n      if rng.random()<(s1 if y else s0):rows.append((n,k,y,p,interior))\n    observed.append(len(rows));y=[x[2] for x in rows];naive=[k/n for n,k,z,p,inside in rows];adjust=[(q*s1)/(q*s1+(1-q)*s0) for q in naive];known=[oracle(inside,p,k,s0,s1) for n,k,z,p,inside in rows]\n    for name,ps in [('naive',naive),('selection_only',adjust),('oracle',known)]:rej[name]+=cutoff_tail(ps,y)<=.01\n   k=f'hetero_{hetero}_selected_{select}_effect_{effect}';out['results'][k]={'mean_observed_lines':sum(observed)/len(observed),'methods':{name:{'rejections':rej[name],'n':1000,'wilson95':wilson(rej[name],1000)} for name in ('naive','selection_only','oracle')}}\nprint(json.dumps(out,indent=2,sort_keys=True))\n",
+    "output_sha256": "60eb731a1578d62ce27857a8c17152f548b1b80b7264cc8a35da425c3a81929a",
+    "prior_output_sha256": "7475b1f0cf0509b99372a2f68006761fccd360f7c7989fa8e9de5921c9b1d78f"
+  },
+  "results": {
+    "design": {
+      "eligible_source_pages": 68,
+      "mask": "10 of 20 pages kept uniformly; each line then included with probability s1 if terminal positive, s0 otherwise. Independent comparison uses s0=s1=.5; endpoint-selected condition uses s0=.5,s1=.9. Synthetic, not fitted missingness.",
+      "null": "Beta(1,19) page rates; first half of interior slots have odds multiplier 0.4, second half 1.6, terminal odds 1; exchangeable comparison uses 1 throughout. No empirical manuscript annotation mask is claimed.",
+      "oracle": "Conditions on line total using known page rate, position-specific interior probabilities, and known selection odds. It is an idealized oracle, not an implementable empirical estimator.",
+      "test": "1,000 new independent synthetic books per condition, 20 pages, 8 lines/page; inclusive Poisson-binomial upper tail at alpha .01; seed starts 7100000. Positive control doubles terminal odds."
+    },
+    "results": {
+      "hetero_False_selected_False_effect_1": {
+        "mean_observed_lines": 40.001,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 4,
+            "wilson95": [
+              0.0015565881404084698,
+              0.010239556277262005
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 4,
+            "wilson95": [
+              0.0015565881404084698,
+              0.010239556277262005
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 4,
+            "wilson95": [
+              0.0015565881404084698,
+              0.010239556277262005
+            ]
+          }
+        }
+      },
+      "hetero_False_selected_False_effect_2": {
+        "mean_observed_lines": 40.192,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 64,
+            "wilson95": [
+              0.050436200898229866,
+              0.08090073250117402
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 64,
+            "wilson95": [
+              0.050436200898229866,
+              0.08090073250117402
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 64,
+            "wilson95": [
+              0.050436200898229866,
+              0.08090073250117402
+            ]
+          }
+        }
+      },
+      "hetero_False_selected_True_effect_1": {
+        "mean_observed_lines": 41.6,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 48,
+            "wilson95": [
+              0.03639330102080819,
+              0.06306608865013345
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 6,
+            "wilson95": [
+              0.002752669141876431,
+              0.013028168241851826
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 6,
+            "wilson95": [
+              0.002752669141876431,
+              0.013028168241851826
+            ]
+          }
+        }
+      },
+      "hetero_False_selected_True_effect_2": {
+        "mean_observed_lines": 42.908,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 381,
+            "wilson95": [
+              0.3514103136274986,
+              0.4115004548920635
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 95,
+            "wilson95": [
+              0.07834523457904785,
+              0.11475443979425165
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 95,
+            "wilson95": [
+              0.07834523457904785,
+              0.11475443979425165
+            ]
+          }
+        }
+      },
+      "hetero_True_selected_False_effect_1": {
+        "mean_observed_lines": 40.143,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 5,
+            "wilson95": [
+              0.0021375355273245064,
+              0.011650955373374858
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 3,
+            "wilson95": [
+              0.0010207838811386468,
+              0.008783014053502937
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 5,
+            "wilson95": [
+              0.0021375355273245064,
+              0.011650955373374858
+            ]
+          }
+        }
+      },
+      "hetero_True_selected_False_effect_2": {
+        "mean_observed_lines": 39.903,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 94,
+            "wilson95": [
+              0.07743417357376414,
+              0.11367315431650646
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 76,
+            "wilson95": [
+              0.06114944807170272,
+              0.09409564312404786
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 94,
+            "wilson95": [
+              0.07743417357376414,
+              0.11367315431650646
+            ]
+          }
+        }
+      },
+      "hetero_True_selected_True_effect_1": {
+        "mean_observed_lines": 41.643,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 67,
+            "wilson95": [
+              0.053101919606624214,
+              0.08421205324186637
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 3,
+            "wilson95": [
+              0.0010207838811386468,
+              0.008783014053502937
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 4,
+            "wilson95": [
+              0.0015565881404084698,
+              0.010239556277262005
+            ]
+          }
+        }
+      },
+      "hetero_True_selected_True_effect_2": {
+        "mean_observed_lines": 43.003,
+        "methods": {
+          "naive": {
+            "n": 1000,
+            "rejections": 407,
+            "wilson95": [
+              0.3769631485524514,
+              0.4377486285258617
+            ]
+          },
+          "oracle": {
+            "n": 1000,
+            "rejections": 93,
+            "wilson95": [
+              0.07652372564174574,
+              0.11259125576549599
+            ]
+          },
+          "selection_only": {
+            "n": 1000,
+            "rejections": 122,
+            "wilson95": [
+              0.10314874471333033,
+              0.14374428470174921
+            ]
+          }
+        }
+      }
+    }
+  }
+}
