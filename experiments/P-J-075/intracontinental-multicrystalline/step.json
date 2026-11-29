@@ -1,0 +1,267 @@
+{
+  "title": "Exact weighted sampling for a small two-section block mass null",
+  "program": "J",
+  "hard": true,
+  "on_path": true,
+  "statement": "This is a small synthetic proof-of-concept for P-J-075, not a sampler for the manuscript null. Generate three independently seeded layouts each with 8 or 10 distinct four-page source blocks; each page has an integer mass drawn uniformly from 10 to 100, while each destination slot has an independently drawn binary section label. Permute whole source blocks and retain assignments whose section-0 mass differs from the identity assignment by at most 1% or 5% of total mass; since there are two sections, the other section’s mass changes oppositely. A memoized dynamic program counts completions indexed by destination index, used-block bitset and accumulated section-0 mass. At each step select a remaining source with probability equal to its valid-completion count divided by the current count, using integer randrange; induction makes each valid distinct block permutation equiprobable under this model. For all six 8-block cases, exact counts agree with explicit enumeration of all 8! permutations. At 1% tolerance their support ranges 5,418–6,514; at 5%, 26,040–28,544. The 10-block supports are 234,648–504,208 and 1,612,872–2,288,408 respectively, with 91,927–120,536 memoized states across the six cases. All 5,000 samples per case satisfy the constraint; a checked first-destination marginal differs from its exact count by at most 0.0075 across these cases. This marginal check is illustrative, not a general distributional test. The identity guarantees nonempty support, blocks with equal weights remain distinct, and the bounds round to the nearest admissible integer via ceiling and floor. This does not reproduce the P-J-075 pilot, use its page layouts, establish exchangeability or test null rejection and power. It uses two sections and tolerance relative to total rather than each section’s own mass; the bitset state grows exponentially, so there is no evidence this scales to 31 blocks or a multi-section manuscript null. Runtime timings are illustrative and machine-dependent.",
+  "check": "Verify the code and uniformity recurrence, exhaustively enumerate further small cases, derive correct per-section bins for the real null, develop scalable exact counting or certified sampling with state/memory bounds, and independently calibrate type-I error, power and exchangeability on the project layouts before applying it.",
+  "reproduce": {
+    "runtime_commit": "b6b613614b3e40bb1444851067bca46718057a77",
+    "setup": "Save code as /tmp/nov29-j75/run.py and run python3 /tmp/nov29-j75/run.py. It uses generated data only; elapsed timings are not expected to match.",
+    "code": "import random,json,functools,itertools,time,math\n\ndef make(n,seed):\n r=random.Random(seed);sections=[[r.randrange(2) for _ in range(4)] for _ in range(n)];weights=[[r.randrange(10,101) for _ in range(4)] for _ in range(n)]\n return sections,weights\n\ndef solve(n,seed,tolerance,draws=5000):\n sections,weights=make(n,seed);mat=[[sum(weights[s][k] for k in range(4) if sections[d][k]==0) for s in range(n)] for d in range(n)]\n target=sum(mat[i][i] for i in range(n));total=sum(map(sum,weights));lo=max(0,math.ceil(target-tolerance*total));hi=min(total,math.floor(target+tolerance*total))\n @functools.lru_cache(None)\n def count(mask,mass):\n  if mass>hi:return 0\n  d=mask.bit_count()\n  if d==n:return int(lo<=mass<=hi)\n  return sum(count(mask|1<<s,mass+mat[d][s]) for s in range(n) if not (mask>>s)&1)\n started=time.monotonic();support=count(0,0);states=count.cache_info().currsize;seconds=time.monotonic()-started\n brute=None\n if n==8:\n  brute=sum(lo<=sum(mat[d][s] for d,s in enumerate(p))<=hi for p in itertools.permutations(range(n)))\n  assert brute==support\n rng=random.Random(seed+50000);hit=0;uniq=set();valid=0\n for _ in range(draws):\n  mask=mass=0;row=[]\n  for d in range(n):\n   options=[(s,count(mask|1<<s,mass+mat[d][s])) for s in range(n) if not(mask>>s)&1];tot=sum(v for _,v in options);u=rng.randrange(tot)\n   for s,v in options:\n    if u<v:break\n    u-=v\n   row.append(s);mask|=1<<s;mass+=mat[d][s]\n  assert lo<=mass<=hi;valid+=1;hit+=row[0]==0;uniq.add(tuple(row))\n exact_first=count(1,mat[0][0])/support\n return {'blocks':n,'seed':seed,'tolerance_fraction_of_total':tolerance,'target_mass':target,'total_mass':total,'interval':[lo,hi],'exact_support':support,'brute_force_support':brute,'memoized_states':states,'count_seconds':round(seconds,4),'draws':draws,'valid_draws':valid,'unique_draws':len(uniq),'first_block_source_0_exact':exact_first,'first_block_source_0_observed':hit/draws}\nout={'design':{'pages_per_block':4,'section_classes':2,'weights':'independent synthetic integer masses uniform 10..100','labels':'independent synthetic binary labels for each destination slot','tolerance':'absolute section-0 mass change <= stated fraction of the global token mass; section-1 mass then moves equally and oppositely','randomness':'three independently generated synthetic layouts per block count; one set of 5000 exact-count-weighted draws for each layout and tolerance','assignment':'uniform over distinct block permutations meeting the mass interval; blocks remain distinct even when their weights coincide','note':'this two-section toy does not certify a practical sampler for the 124-page multi-section null'},'cases':[]}\nfor n in (8,10):\n for seed in (7801,7802,7803):\n  for tolerance in (.01,.05):\n   q=solve(n,seed,tolerance);out['cases'].append(q);print(json.dumps(q),flush=True)\nopen('/tmp/nov29-j75/out.json','w').write(json.dumps(out,indent=2)+'\\n')\n",
+    "output": {
+      "design": {
+        "pages_per_block": 4,
+        "section_classes": 2,
+        "weights": "independent synthetic integer masses uniform 10..100",
+        "labels": "independent synthetic binary labels for each destination slot",
+        "tolerance": "absolute section-0 mass change <= stated fraction of the global token mass; section-1 mass then moves equally and oppositely",
+        "randomness": "three independently generated synthetic layouts per block count; one set of 5000 exact-count-weighted draws for each layout and tolerance",
+        "assignment": "uniform over distinct block permutations meeting the mass interval; blocks remain distinct even when their weights coincide",
+        "note": "this two-section toy does not certify a practical sampler for the 124-page multi-section null"
+      },
+      "cases": [
+        {
+          "blocks": 8,
+          "seed": 7801,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 878,
+          "total_mass": 1652,
+          "interval": [
+            862,
+            894
+          ],
+          "exact_support": 6500,
+          "brute_force_support": 6500,
+          "memoized_states": 11171,
+          "count_seconds": 0.0114,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 3462,
+          "first_block_source_0_exact": 0.1196923076923077,
+          "first_block_source_0_observed": 0.1122
+        },
+        {
+          "blocks": 8,
+          "seed": 7801,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 878,
+          "total_mass": 1652,
+          "interval": [
+            796,
+            960
+          ],
+          "exact_support": 28544,
+          "brute_force_support": 28544,
+          "memoized_states": 11231,
+          "count_seconds": 0.0086,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4578,
+          "first_block_source_0_exact": 0.1210762331838565,
+          "first_block_source_0_observed": 0.12
+        },
+        {
+          "blocks": 8,
+          "seed": 7802,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 799,
+          "total_mass": 1802,
+          "interval": [
+            781,
+            817
+          ],
+          "exact_support": 6514,
+          "brute_force_support": 6514,
+          "memoized_states": 14698,
+          "count_seconds": 0.0111,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 3526,
+          "first_block_source_0_exact": 0.12680380718452564,
+          "first_block_source_0_observed": 0.128
+        },
+        {
+          "blocks": 8,
+          "seed": 7802,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 799,
+          "total_mass": 1802,
+          "interval": [
+            709,
+            889
+          ],
+          "exact_support": 28038,
+          "brute_force_support": 28038,
+          "memoized_states": 14889,
+          "count_seconds": 0.0111,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4576,
+          "first_block_source_0_exact": 0.1266138811612811,
+          "first_block_source_0_observed": 0.1262
+        },
+        {
+          "blocks": 8,
+          "seed": 7803,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 937,
+          "total_mass": 1638,
+          "interval": [
+            921,
+            953
+          ],
+          "exact_support": 5418,
+          "brute_force_support": 5418,
+          "memoized_states": 11438,
+          "count_seconds": 0.0086,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 3264,
+          "first_block_source_0_exact": 0.08637873754152824,
+          "first_block_source_0_observed": 0.083
+        },
+        {
+          "blocks": 8,
+          "seed": 7803,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 937,
+          "total_mass": 1638,
+          "interval": [
+            856,
+            1018
+          ],
+          "exact_support": 26040,
+          "brute_force_support": 26040,
+          "memoized_states": 11439,
+          "count_seconds": 0.0084,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4533,
+          "first_block_source_0_exact": 0.11405529953917051,
+          "first_block_source_0_observed": 0.1138
+        },
+        {
+          "blocks": 10,
+          "seed": 7801,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 871,
+          "total_mass": 1960,
+          "interval": [
+            852,
+            890
+          ],
+          "exact_support": 504208,
+          "brute_force_support": null,
+          "memoized_states": 98122,
+          "count_seconds": 0.0988,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4973,
+          "first_block_source_0_exact": 0.10645606575064259,
+          "first_block_source_0_observed": 0.1036
+        },
+        {
+          "blocks": 10,
+          "seed": 7801,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 871,
+          "total_mass": 1960,
+          "interval": [
+            773,
+            969
+          ],
+          "exact_support": 2288408,
+          "brute_force_support": null,
+          "memoized_states": 100293,
+          "count_seconds": 0.1184,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4992,
+          "first_block_source_0_exact": 0.1029606608611751,
+          "first_block_source_0_observed": 0.0992
+        },
+        {
+          "blocks": 10,
+          "seed": 7802,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 810,
+          "total_mass": 1965,
+          "interval": [
+            791,
+            829
+          ],
+          "exact_support": 445664,
+          "brute_force_support": null,
+          "memoized_states": 119569,
+          "count_seconds": 0.1342,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4977,
+          "first_block_source_0_exact": 0.1020387556544841,
+          "first_block_source_0_observed": 0.1068
+        },
+        {
+          "blocks": 10,
+          "seed": 7802,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 810,
+          "total_mass": 1965,
+          "interval": [
+            712,
+            908
+          ],
+          "exact_support": 2174892,
+          "brute_force_support": null,
+          "memoized_states": 120536,
+          "count_seconds": 0.1414,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4995,
+          "first_block_source_0_exact": 0.10180275618283574,
+          "first_block_source_0_observed": 0.1052
+        },
+        {
+          "blocks": 10,
+          "seed": 7803,
+          "tolerance_fraction_of_total": 0.01,
+          "target_mass": 1348,
+          "total_mass": 2113,
+          "interval": [
+            1327,
+            1369
+          ],
+          "exact_support": 234648,
+          "brute_force_support": null,
+          "memoized_states": 91927,
+          "count_seconds": 0.109,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4953,
+          "first_block_source_0_exact": 0.16894241587398998,
+          "first_block_source_0_observed": 0.1672
+        },
+        {
+          "blocks": 10,
+          "seed": 7803,
+          "tolerance_fraction_of_total": 0.05,
+          "target_mass": 1348,
+          "total_mass": 2113,
+          "interval": [
+            1243,
+            1453
+          ],
+          "exact_support": 1612872,
+          "brute_force_support": null,
+          "memoized_states": 91929,
+          "count_seconds": 0.1027,
+          "draws": 5000,
+          "valid_draws": 5000,
+          "unique_draws": 4989,
+          "first_block_source_0_exact": 0.13564126601491006,
+          "first_block_source_0_observed": 0.13
+        }
+      ]
+    }
+  }
+}
