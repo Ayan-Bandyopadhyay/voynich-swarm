@@ -1,0 +1,115 @@
+{
+  "title": "Compare adjacent-line vocabulary overlap against historical controls",
+  "program": "L2",
+  "hard": false,
+  "on_path": false,
+  "statement": "This public pilot considers 615 certain paragraph-line loci jointly available in ZL and IT on 31 practice-evaluation pages. Within each physical page, retain pairs of consecutive IVTFF line records only when both lines pass the shared eligibility rule; the code checks consecutive line numbers, giving 537 pairs. For each pair count distinct word types appearing in both lines. ZL has 282 shared-type occurrences in total, mean 0.52514 per pair; IT has 270, mean 0.50279. A within-page null permutes the eligible lines among their original eligible slots while preserving all excluded slots, page membership and complete lines. Across 999 draws, mean null overlap is 0.43259 ZL and 0.41573 IT; add-one upper-tail p is 0.001 for each, unadjusted and at the simulation floor. As bounded references, fill those same eligible line lengths in reading order with the first normalized words of each of three individual historical works. Their mean overlap per pair is 1.42831, 0.95903 and 0.68715 for Wycliffe, Llull and Hus on the ZL layout, and 1.43017, 0.93669 and 0.64618 on the IT layout. All three also exceed their own within-page line-order-shuffle means on both layouts; the complete null ranges and tails are included. These are descriptive controls, not a replication of the original paper’s exact statistic: historical line and page boundaries are imposed, each work contributes one opening window, and word-frequency and preprocessing differ. The two witnesses share folios, pages can share leaves, eligibility selects unusually certain lines, and no hidden-page result is claimed. Randomizing intact lines tests local sequence relative to within-page composition; it does not remove topic, morphology, line-length or frequency differences across texts. The pilot neither shows all natural text has more cross-line overlap nor identifies the manuscript’s production mechanism.",
+  "check": "Verify the source, code and reference hashes recorded in sources; download the three pinned reference files to /tmp/voy-r12 under their listed names. Save pilot_script verbatim to /tmp/crossline_pilot.py and run PYTHONPATH=. python3 /tmp/crossline_pilot.py; compare all counts, null means and tails. Extend with independent physical-leaf-held-out samples, natural lineated period manuscripts and multiple works, frequency- and length-conditioned controls, and the source paper’s exact repetition statistic before making a general comparison.",
+  "sources": {
+    "reference_commit": "9a54220cc39a532ea878cbb7b1dd6301d026a342",
+    "corpus_py_sha256": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "ivtff_py_sha256": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "refcorpus_py_sha256": "58b4924281fdd8772e03e6ae1ec15e05d5c00d9181ce579d3457adc0b058392a",
+    "zl_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "it_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "prior": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/374",
+    "natural": {
+      "wycliffe.txt": {
+        "url": "https://raw.githubusercontent.com/scrollmapper/bible_databases/59b18c5af5845728c275d5b7178ad0d024172b1f/formats/txt/Wycliffe.txt",
+        "sha256": "95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069"
+      },
+      "llull.txt": {
+        "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1b18408523f96c1772ed06d38899d0496b1e33d1/libre-de-blanquerna.txt",
+        "sha256": "54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753"
+      },
+      "hus.txt": {
+        "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1c32945509236b66132c9cc2c92b2fa347288ac3/corpora/hus-postilla-erben-1866/hus-postilla-erben-1866.txt",
+        "sha256": "01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe"
+      }
+    }
+  },
+  "pilot_script": "import collections,hashlib,json,random,statistics\nfrom pathlib import Path\nfrom vs import corpus,ivtff,refcorpus\nA=set('acdefghiklmnopqrsty')\ndef ok(l):return l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\nby={};source={}\nfor t in ('zl','it'):\n ps=corpus.split_pages('practice',t)[1];source[t]=ps;by[t]={l.id:l.words for p in ps for l in p.lines if ok(l)}\nids=set(by['zl'])&set(by['it']);assert len(ids)==615\nfor t in source:\n for p in source[t]:\n  for a,b in zip(p.lines,p.lines[1:]):\n   if a.id in ids and b.id in ids: assert int(b.id.rsplit('.',1)[-1])-int(a.id.rsplit('.',1)[-1])==1\npages={t:[[by[t][l.id] if l.id in ids else None for l in p.lines] for p in source[t] if any(l.id in ids for l in p.lines)] for t in by}\ndef stat(pages):\n pair=[(a,b) for pg in pages for a,b in zip(pg,pg[1:]) if a is not None and b is not None]\n shared=[len(set(a)&set(b)) for a,b in pair]\n return {'eligible_pairs':len(pair),'shared_types_total':sum(shared),'pairs_any':sum(x>0 for x in shared),'mean_shared_types':sum(shared)/len(pair)}\ndef shuffle(pages,rng):\n out=[]\n for pg in pages:\n  vals=[x for x in pg if x is not None];rng.shuffle(vals);it=iter(vals);out.append([next(it) if x is not None else None for x in pg])\n return out\ndef layout(pages,seq):\n i=0;out=[]\n for pg in pages:\n  new=[]\n  for line in pg:\n   if line is None:new.append(None)\n   else:new.append(seq[i:i+len(line)]);i+=len(line)\n  out.append(new)\n assert all(x is None or len(x)>0 for pg in out for x in pg)\n return out\ndef measure(pages):\n r=stat(pages);rng=random.Random(500502);null=[stat(shuffle(pages,rng))['mean_shared_types'] for _ in range(999)]\n r.update(null_mean=statistics.mean(null),null_min=min(null),null_max=max(null),p_upper=(1+sum(x>=r['mean_shared_types'] for x in null))/1000)\n return r\nsources={'wycliffe':('/tmp/voy-r12/wycliffe.txt','95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069','middle_english'),'llull':('/tmp/voy-r12/llull.txt','54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753','old_catalan'),'hus':('/tmp/voy-r12/hus.txt','01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe','medieval_czech')}\nrefs={}\nfor name,(path,h,lang) in sources.items():\n raw=Path(path).read_bytes();assert hashlib.sha256(raw).hexdigest()==h\n refs[name]=refcorpus.normalize(refcorpus.strip_gutenberg(raw.decode()),lang).split()\nout={}\nfor t,pg in pages.items():\n out[t+'_manuscript']=measure(pg)\n for name,seq in refs.items():out[t+'_'+name]=measure(layout(pg,seq))\nprint(json.dumps(out,indent=2))\n",
+  "pilot_sha256": "a36303161e3b24761310641b9112f6a8ec83a73f61483f1795e868f170d5c9a7",
+  "results": {
+    "zl_manuscript": {
+      "eligible_pairs": 537,
+      "shared_types_total": 282,
+      "pairs_any": 218,
+      "mean_shared_types": 0.5251396648044693,
+      "null_mean": 0.4325946057789633,
+      "null_min": 0.3687150837988827,
+      "null_max": 0.5065176908752328,
+      "p_upper": 0.001
+    },
+    "zl_wycliffe": {
+      "eligible_pairs": 537,
+      "shared_types_total": 767,
+      "pairs_any": 391,
+      "mean_shared_types": 1.4283054003724396,
+      "null_mean": 1.2987829542764366,
+      "null_min": 1.1992551210428306,
+      "null_max": 1.4394785847299814,
+      "p_upper": 0.002
+    },
+    "zl_llull": {
+      "eligible_pairs": 537,
+      "shared_types_total": 515,
+      "pairs_any": 318,
+      "mean_shared_types": 0.9590316573556797,
+      "null_mean": 0.8712735081450165,
+      "null_min": 0.7821229050279329,
+      "null_max": 0.9720670391061452,
+      "p_upper": 0.006
+    },
+    "zl_hus": {
+      "eligible_pairs": 537,
+      "shared_types_total": 369,
+      "pairs_any": 263,
+      "mean_shared_types": 0.6871508379888268,
+      "null_mean": 0.4548104901922407,
+      "null_min": 0.3687150837988827,
+      "null_max": 0.5418994413407822,
+      "p_upper": 0.001
+    },
+    "it_manuscript": {
+      "eligible_pairs": 537,
+      "shared_types_total": 270,
+      "pairs_any": 212,
+      "mean_shared_types": 0.5027932960893855,
+      "null_mean": 0.41572671367829656,
+      "null_min": 0.34823091247672255,
+      "null_max": 0.49906890130353815,
+      "p_upper": 0.001
+    },
+    "it_wycliffe": {
+      "eligible_pairs": 537,
+      "shared_types_total": 768,
+      "pairs_any": 391,
+      "mean_shared_types": 1.4301675977653632,
+      "null_mean": 1.2518328384250172,
+      "null_min": 1.1527001862197392,
+      "null_max": 1.3743016759776536,
+      "p_upper": 0.001
+    },
+    "it_llull": {
+      "eligible_pairs": 537,
+      "shared_types_total": 503,
+      "pairs_any": 330,
+      "mean_shared_types": 0.9366852886405959,
+      "null_mean": 0.8481833789096359,
+      "null_min": 0.7560521415270018,
+      "null_max": 0.957169459962756,
+      "p_upper": 0.004
+    },
+    "it_hus": {
+      "eligible_pairs": 537,
+      "shared_types_total": 347,
+      "pairs_any": 246,
+      "mean_shared_types": 0.6461824953445066,
+      "null_mean": 0.4375791061079702,
+      "null_min": 0.3649906890130354,
+      "null_max": 0.5139664804469274,
+      "p_upper": 0.001
+    }
+  }
+}
