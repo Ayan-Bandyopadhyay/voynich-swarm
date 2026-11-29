@@ -1,0 +1,289 @@
+{
+  "title": "Test more efficient invertible Cuva spelling on independent groups",
+  "program": "L2",
+  "on_path": true,
+  "hard": false,
+  "statement": "P-L2-089 replaces the prior five-bit literal escape with a global character Huffman escape including a prefix-coded end marker, while retaining per-Cuva-class word Huffman codes. On eight public evaluation groups excluded from all three prior evaluation sets, the new correction round-trips every eligible word. On the same new split and unit model, ZL split correction decreases from 9.380 to 7.590 bits per word and IT from 9.565 to 7.736. Cuva plus correction still exceeds EVA-basic by 1.466 and 1.472 bits per original character respectively; ZL join-before excess is 1.726, IT 1.472. These are public exploratory estimates, not a lower bound on invertible Cuva coding. Codebook and unit-model transmission costs are excluded, and the unit model costs are predictive estimates, not a concrete encoded bitstream.",
+  "check": "Reproduce the two scripts and round trips from pinned sources. Compare further invertible rule-aware and context-aware escape codes on separately reserved leaves; account for codebook and model transmission and implement the unit stream as a complete decodable code before any compression claim.",
+  "method": {
+    "split": "Exclude original public practice evaluation groups, P-L2-083 evaluation groups and P-L2-084 evaluation groups. Fix hash P-L2-089-character-code-v1:<sheet> modulo 3 equals 0 as evaluation, remainder training; yields eight evaluation and nine training groups. Uses prior source sheet mapping; bifolio disjointness is asserted but physical collation should be independently checked.",
+    "encoding": "Retain per-Cuva-word training-form Huffman dictionary with one escape. For escaped source words, encode each lowercase EVA character with one global Huffman code trained on training token frequencies with one pseudocount per letter; end-of-word is an additional symbol with training token count weight. Every character and termination bit is encoded. All training and evaluation words round-trip, and prefix-freeness of the 27-symbol character code is asserted. An unseen Cuva class uses an empty class escape prefix and the same terminated literal.",
+    "comparison": "An adapted previous fixed five-bit literal code is rerun with exactly the new training and evaluation split, matching support, witnesses and unit model. Resample whole evaluation groups 2,000 times with the fixed seed for descriptive intervals; eight groups remain limited. Multiple prior public analyses reused these data for training; the test set is disjoint from prior named evaluation sets, not hidden.",
+    "instructions": "Extract reproduce.parent_code as reproduce.py and reproduce.cuva_core_code as cuva_core.py from experiments/P-L2-084/intracontinental-multicrystalline/step.json. Save both attached scripts alongside them. Download https://www.voynich.nu/software/bitrans/Eva-Cuva.bit; both scripts validate its hash. With pinned ZL and IT raw files run PYTHONPATH=<script-dir>:. python3 study.py <rule-path> and similarly fixed.py.",
+    "study_script": "\"\"\"P-L2-084: held-out conditional Huffman spelling correction for Cuva.\"\"\"\nfrom collections import Counter,defaultdict\nfrom hashlib import sha256\nfrom heapq import heappush,heappop\nfrom math import log2\nfrom pathlib import Path\nimport json,random,statistics,string,sys\nfrom vs import corpus\nimport cuva_core as core\nimport reproduce as prev\nESC='\\x00'; SEED=840201\n\ndef chosen(name):\n return int.from_bytes(sha256(('P-L2-089-character-code-v1:'+name).encode('ascii')).digest()[:8],'big')%3==0\n\ndef prefix_codes(counts,esc_weight=1):\n heap=[]\n for s,n in sorted({**counts,ESC:esc_weight}.items()): heappush(heap,(n,s,s))\n while len(heap)>1:\n  a,ka,na=heappop(heap);b,kb,nb=heappop(heap);heappush(heap,(a+b,min(ka,kb),(na,nb)))\n root=heap[0][2];out={}\n def visit(n,bits):\n  if isinstance(n,str):out[n]=bits\n  else:visit(n[0],bits+'0');visit(n[1],bits+'1')\n visit(root,'');return out\n\ndef train_correction(rows):\n groups=defaultdict(Counter)\n for word,e in rows:groups[''.join(e['cuva'])][word]+=1\n codes={k:prefix_codes(v) for k,v in groups.items()};decoders={k:{v:s for s,v in cs.items()} for k,cs in codes.items()};return codes,decoders\n\ndef encode(word,cuva,codes):\n code=codes.get(cuva,{ESC:''});escaped=word not in code\n if not escaped:return code[word],False\n assert all('a'<=x<='z' for x in word)\n return code[ESC]+''.join(CHARCODE[x] for x in word)+CHARCODE[ESC],True\n\ndef decode(bits,cuva,decoders):\n inverse=decoders.get(cuva,{'':ESC});i=0\n while bits[:i] not in inverse:\n  i+=1\n  if i>len(bits):raise ValueError('incomplete class prefix')\n sym=inverse[bits[:i]]\n if sym!=ESC:\n  assert i==len(bits);return sym\n buf=''; out=[]\n for pos in range(i,len(bits)):\n  buf+=bits[pos]\n  if buf in CHARINV:\n   ch=CHARINV[buf];buf=''\n   if ch==ESC:\n    assert pos+1==len(bits);return ''.join(out)\n   out.append(ch)\n raise ValueError('missing literal terminator')\n\ndef evaluate(train,groups,rules):\n basic_vocab=set(string.ascii_lowercase)|{'cth','ckh','cph','cfh','ch','sh',prev.END}\n cuva_vocab=set(''.join(v for _,v in rules))|{prev.END}\n basic=prev.train_unit_code((e['eva_basic'] for _,e in train),basic_vocab)\n reduced=prev.train_unit_code((e['cuva'] for _,e in train),cuva_vocab)\n codes,decode_map=train_correction(train)\n char_counts=Counter({ch:1 for ch in string.ascii_lowercase})\n for word,_ in train: char_counts.update(word)\n global CHARCODE,CHARINV\n CHARCODE=prefix_codes(char_counts,len(train));CHARINV={v:k for k,v in CHARCODE.items()}\n assert len(CHARINV)==27 and all(not y.startswith(x) for x in CHARINV for y in CHARINV if x!=y)\n trace=prev.make_tracer(rules,core.converters(rules)[0]);dictionary,inverse=prev.correction_codes(train,rules,trace,basic)\n # Roundtrip all tokens, not merely distinct known words.\n trchecks=0\n for word,e in train:\n  cv=''.join(e['cuva']);bits,_=encode(word,cv,codes);assert decode(bits,cv,decode_map)==word;trchecks+=1\n rows={}\n for group,pairs in sorted(groups.items()):\n  n=chars=esc=bits_corr=0;bits_basic=bits_cuva=bits_dict=bits_inverse=0.\n  for word,e in pairs:\n   cv=''.join(e['cuva']);bits,escape=encode(word,cv,codes);assert decode(bits,cv,decode_map)==word\n   dict_bits,_=dictionary(word,cv,e['eva_basic']);inv_bits=inverse(word,cv)\n   n+=1;chars+=len(word);esc+=escape;bits_corr+=len(bits);bits_basic+=basic(e['eva_basic']);bits_cuva+=reduced(e['cuva']);bits_dict+=dict_bits;bits_inverse+=inv_bits\n  rows[group]=(n,chars,esc,bits_corr,bits_basic,bits_cuva,bits_dict,bits_inverse)\n def summary(group_names):\n  n,ch,esc,corr,base,cuva,dictcost,invcost=map(sum,zip(*(rows[x] for x in group_names)))\n  return {'words':n,'eva_characters':ch,'escape_share':esc/n,'mean_correction_bits_per_word':corr/n,'eva_basic_bits_per_character':base/ch,'cuva_lossy_bits_per_character':cuva/ch,'cuva_with_actual_prefix_code_bits_per_character':(cuva+corr)/ch,'difference_vs_eva_basic':(cuva+corr-base)/ch,'prior_dictionary_difference_vs_eva_basic':(cuva+dictcost-base)/ch,'prior_rule_sequence_difference_vs_eva_basic':(cuva+invcost-base)/ch}\n names=sorted(rows);out=summary(names);rng=random.Random(SEED);delta=[summary(rng.choices(names,k=len(names)))['difference_vs_eva_basic'] for _ in range(2000)];qs=statistics.quantiles(delta,n=40,method='inclusive');out['cluster_95_pct_interval']=[qs[0],qs[-1]];out['training_roundtrips']=trchecks;out['evaluation_roundtrips']=out['words'];out['evaluation_groups']=len(names);return out\n\ndef main(path):\n rules=core.rules(path);official,greedy=core.converters(rules)\n original_train,original_eval=corpus.split_pages('practice');excluded={core.sheet(p) for p in original_eval}\n previous={core.sheet(p) for p in original_train if core.sheet(p) not in excluded and prev.split_group(core.sheet(p))}\n older084={core.sheet(p) for p in original_train if core.sheet(p) not in excluded|previous and int.from_bytes(sha256(('P-L2-084-huffman-v1:'+core.sheet(p)).encode('ascii')).digest()[:8],'big')%4==0}\n eligible=[p for p in original_train if core.sheet(p) not in excluded|previous|older084]\n train=[p for p in eligible if not chosen(core.sheet(p))];test=[p for p in eligible if chosen(core.sheet(p))]\n assert {core.sheet(p) for p in train}.isdisjoint({core.sheet(p) for p in test}|excluded|previous)\n assert {core.sheet(p) for p in test}.isdisjoint(excluded|previous|older084)\n assert {core.sheet(p) for p in train}.isdisjoint(older084)\n out={'design':{'training_panels':len(train),'evaluation_panels':len(test),'training_groups':len({core.sheet(p) for p in train}),'evaluation_groups':len({core.sheet(p) for p in test}),'prior_eval_groups_excluded':len(excluded),'p_l2_083_eval_groups_excluded':len(previous),'p_l2_084_eval_groups_excluded':len(older084)},'witnesses':{}}\n partitions={}\n for name,pages in [('train',train),('eval',test)]:\n  clusters={p.id:core.sheet(p) for p in pages};raw={w:core.lines(w,clusters) for w in core.RAW};common=raw['zl'].keys()&raw['it'].keys();partitions[name]={w:core.encoded_rows(data,common,clusters,official,greedy) for w,data in raw.items()};out['design'][name+'_common_loci']=len(common)\n for witness in core.RAW:\n  training,ts=partitions['train'][witness];evaluation,es=partitions['eval'][witness];out['witnesses'][witness]={'train_support':ts,'evaluation_support':es,'modes':{policy:evaluate([row for group in training[policy].values() for row in group],evaluation[policy],rules) for policy in ('split','join_before')}}\n print(json.dumps(out,indent=2,sort_keys=True))\nif __name__=='__main__':main(Path(sys.argv[1]))\n",
+    "fixed_script": "\"\"\"P-L2-084: held-out conditional Huffman spelling correction for Cuva.\"\"\"\nfrom collections import Counter,defaultdict\nfrom hashlib import sha256\nfrom heapq import heappush,heappop\nfrom math import log2\nfrom pathlib import Path\nimport json,random,statistics,string,sys\nfrom vs import corpus\nimport cuva_core as core\nimport reproduce as prev\nESC='\\x00'; SEED=840201\n\ndef chosen(name):\n return int.from_bytes(sha256(('P-L2-089-character-code-v1:'+name).encode('ascii')).digest()[:8],'big')%3==0\n\ndef prefix_codes(counts):\n heap=[]\n for s,n in sorted({**counts,ESC:1}.items()): heappush(heap,(n,s,s))\n while len(heap)>1:\n  a,ka,na=heappop(heap);b,kb,nb=heappop(heap);heappush(heap,(a+b,min(ka,kb),(na,nb)))\n root=heap[0][2];out={}\n def visit(n,bits):\n  if isinstance(n,str):out[n]=bits\n  else:visit(n[0],bits+'0');visit(n[1],bits+'1')\n visit(root,'');return out\n\ndef train_correction(rows):\n groups=defaultdict(Counter)\n for word,e in rows:groups[''.join(e['cuva'])][word]+=1\n codes={k:prefix_codes(v) for k,v in groups.items()};decoders={k:{v:s for s,v in cs.items()} for k,cs in codes.items()};return codes,decoders\n\ndef encode(word,cuva,codes):\n code=codes.get(cuva,{ESC:''});escaped=word not in code\n if not escaped:return code[word],False\n assert all('a'<=x<='z' for x in word)\n return code[ESC]+''.join(f'{ord(x)-96:05b}' for x in word)+'00000',True\n\ndef decode(bits,cuva,decoders):\n inverse=decoders.get(cuva,{'':ESC});i=0\n while bits[:i] not in inverse:\n  i+=1\n  if i>len(bits):raise ValueError('incomplete prefix')\n sym=inverse[bits[:i]]\n if sym!=ESC:\n  assert i==len(bits);return sym\n chunks=bits[i:];assert len(chunks)%5==0\n out=[]\n for j in range(0,len(chunks),5):\n  x=int(chunks[j:j+5],2)\n  if x==0:assert j+5==len(chunks);return ''.join(out)\n  assert 1<=x<=26;out.append(chr(96+x))\n raise ValueError('missing literal terminator')\n\ndef evaluate(train,groups,rules):\n basic_vocab=set(string.ascii_lowercase)|{'cth','ckh','cph','cfh','ch','sh',prev.END}\n cuva_vocab=set(''.join(v for _,v in rules))|{prev.END}\n basic=prev.train_unit_code((e['eva_basic'] for _,e in train),basic_vocab)\n reduced=prev.train_unit_code((e['cuva'] for _,e in train),cuva_vocab)\n codes,decode_map=train_correction(train)\n trace=prev.make_tracer(rules,core.converters(rules)[0]);dictionary,inverse=prev.correction_codes(train,rules,trace,basic)\n # Roundtrip all tokens, not merely distinct known words.\n trchecks=0\n for word,e in train:\n  cv=''.join(e['cuva']);bits,_=encode(word,cv,codes);assert decode(bits,cv,decode_map)==word;trchecks+=1\n rows={}\n for group,pairs in sorted(groups.items()):\n  n=chars=esc=bits_corr=0;bits_basic=bits_cuva=bits_dict=bits_inverse=0.\n  for word,e in pairs:\n   cv=''.join(e['cuva']);bits,escape=encode(word,cv,codes);assert decode(bits,cv,decode_map)==word\n   dict_bits,_=dictionary(word,cv,e['eva_basic']);inv_bits=inverse(word,cv)\n   n+=1;chars+=len(word);esc+=escape;bits_corr+=len(bits);bits_basic+=basic(e['eva_basic']);bits_cuva+=reduced(e['cuva']);bits_dict+=dict_bits;bits_inverse+=inv_bits\n  rows[group]=(n,chars,esc,bits_corr,bits_basic,bits_cuva,bits_dict,bits_inverse)\n def summary(group_names):\n  n,ch,esc,corr,base,cuva,dictcost,invcost=map(sum,zip(*(rows[x] for x in group_names)))\n  return {'words':n,'eva_characters':ch,'escape_share':esc/n,'mean_correction_bits_per_word':corr/n,'eva_basic_bits_per_character':base/ch,'cuva_lossy_bits_per_character':cuva/ch,'cuva_with_actual_prefix_code_bits_per_character':(cuva+corr)/ch,'difference_vs_eva_basic':(cuva+corr-base)/ch,'prior_dictionary_difference_vs_eva_basic':(cuva+dictcost-base)/ch,'prior_rule_sequence_difference_vs_eva_basic':(cuva+invcost-base)/ch}\n names=sorted(rows);out=summary(names);rng=random.Random(SEED);delta=[summary(rng.choices(names,k=len(names)))['difference_vs_eva_basic'] for _ in range(2000)];qs=statistics.quantiles(delta,n=40,method='inclusive');out['cluster_95_pct_interval']=[qs[0],qs[-1]];out['training_roundtrips']=trchecks;out['evaluation_roundtrips']=out['words'];out['evaluation_groups']=len(names);return out\n\ndef main(path):\n rules=core.rules(path);official,greedy=core.converters(rules)\n original_train,original_eval=corpus.split_pages('practice');excluded={core.sheet(p) for p in original_eval}\n previous={core.sheet(p) for p in original_train if core.sheet(p) not in excluded and prev.split_group(core.sheet(p))}\n older084={core.sheet(p) for p in original_train if core.sheet(p) not in excluded|previous and int.from_bytes(sha256(('P-L2-084-huffman-v1:'+core.sheet(p)).encode('ascii')).digest()[:8],'big')%4==0}\n eligible=[p for p in original_train if core.sheet(p) not in excluded|previous|older084]\n train=[p for p in eligible if not chosen(core.sheet(p))];test=[p for p in eligible if chosen(core.sheet(p))]\n assert {core.sheet(p) for p in train}.isdisjoint({core.sheet(p) for p in test}|excluded|previous)\n assert {core.sheet(p) for p in test}.isdisjoint(excluded|previous)\n out={'design':{'training_panels':len(train),'evaluation_panels':len(test),'training_groups':len({core.sheet(p) for p in train}),'evaluation_groups':len({core.sheet(p) for p in test}),'prior_eval_groups_excluded':len(excluded),'p_l2_083_eval_groups_excluded':len(previous),'p_l2_084_eval_groups_excluded':len(older084)},'witnesses':{}}\n partitions={}\n for name,pages in [('train',train),('eval',test)]:\n  clusters={p.id:core.sheet(p) for p in pages};raw={w:core.lines(w,clusters) for w in core.RAW};common=raw['zl'].keys()&raw['it'].keys();partitions[name]={w:core.encoded_rows(data,common,clusters,official,greedy) for w,data in raw.items()};out['design'][name+'_common_loci']=len(common)\n for witness in core.RAW:\n  training,ts=partitions['train'][witness];evaluation,es=partitions['eval'][witness];out['witnesses'][witness]={'train_support':ts,'evaluation_support':es,'modes':{policy:evaluate([row for group in training[policy].values() for row in group],evaluation[policy],rules) for policy in ('split','join_before')}}\n print(json.dumps(out,indent=2,sort_keys=True))\nif __name__=='__main__':main(Path(sys.argv[1]))\n",
+    "new_output_sha256": "49218f6f7dba39de50ce35c9eeb50c42d67bf0632c241c3b7621955151e18184",
+    "fixed_output_sha256": "f5446f6f38f2d1de7f546a19c994e78e88ab59a5a289dbe54084c81c3276dbe9",
+    "adaptation": "Exploratory adaptation: an initial EOF weight of one performed worse than fixed-width literals on this same evaluation set; EOF weight was then changed to the number of training words. Therefore this evaluation was consulted during code selection and is not an untouched confirmation."
+  },
+  "result_character_escape": {
+    "design": {
+      "eval_common_loci": 693,
+      "evaluation_groups": 8,
+      "evaluation_panels": 32,
+      "p_l2_083_eval_groups_excluded": 6,
+      "p_l2_084_eval_groups_excluded": 2,
+      "prior_eval_groups_excluded": 27,
+      "train_common_loci": 921,
+      "training_groups": 9,
+      "training_panels": 38
+    },
+    "witnesses": {
+      "it": {
+        "evaluation_support": {
+          "all_blocks": 5585,
+          "comma_blocks_admitted": 0,
+          "eligible_blocks": 5526,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 9,
+          "unsupported_rule_blocks": 50
+        },
+        "modes": {
+          "join_before": {
+            "cluster_95_pct_interval": [
+              1.1834915996310207,
+              1.715533902839215
+            ],
+            "cuva_lossy_bits_per_character": 2.2734801652001284,
+            "cuva_with_actual_prefix_code_bits_per_character": 3.786183632999138,
+            "difference_vs_eva_basic": 1.4723317074816786,
+            "escape_share": 0.23724212812160694,
+            "eva_basic_bits_per_character": 2.313851925517459,
+            "eva_characters": 28260,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5526,
+            "mean_correction_bits_per_word": 7.735975389069852,
+            "prior_dictionary_difference_vs_eva_basic": 0.8570230544947908,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.0068725424530619705,
+            "training_roundtrips": 7672,
+            "words": 5526
+          },
+          "split": {
+            "cluster_95_pct_interval": [
+              1.1834915996310207,
+              1.715533902839215
+            ],
+            "cuva_lossy_bits_per_character": 2.2734801652001284,
+            "cuva_with_actual_prefix_code_bits_per_character": 3.786183632999138,
+            "difference_vs_eva_basic": 1.4723317074816786,
+            "escape_share": 0.23724212812160694,
+            "eva_basic_bits_per_character": 2.313851925517459,
+            "eva_characters": 28260,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5526,
+            "mean_correction_bits_per_word": 7.735975389069852,
+            "prior_dictionary_difference_vs_eva_basic": 0.8570230544947908,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.0068725424530619705,
+            "training_roundtrips": 7672,
+            "words": 5526
+          }
+        },
+        "train_support": {
+          "all_blocks": 7737,
+          "comma_blocks_admitted": 0,
+          "eligible_blocks": 7672,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 1,
+          "unreadable_blocks": 9,
+          "unsupported_rule_blocks": 56
+        }
+      },
+      "zl": {
+        "evaluation_support": {
+          "all_blocks": 5287,
+          "comma_blocks_admitted": 352,
+          "eligible_blocks": 5204,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 32,
+          "unsupported_rule_blocks": 51
+        },
+        "modes": {
+          "join_before": {
+            "cluster_95_pct_interval": [
+              1.5150937240970306,
+              1.9228581436177972
+            ],
+            "cuva_lossy_bits_per_character": 2.2726359757536256,
+            "cuva_with_actual_prefix_code_bits_per_character": 4.039274231311549,
+            "difference_vs_eva_basic": 1.7256716943411663,
+            "escape_share": 0.28554957724827057,
+            "eva_basic_bits_per_character": 2.3136025369703828,
+            "eva_characters": 28158,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5204,
+            "mean_correction_bits_per_word": 9.558993082244427,
+            "prior_dictionary_difference_vs_eva_basic": 0.9994323001571825,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.006783203058119303,
+            "training_roundtrips": 7235,
+            "words": 5204
+          },
+          "split": {
+            "cluster_95_pct_interval": [
+              1.2324058581840718,
+              1.6840574921094316
+            ],
+            "cuva_lossy_bits_per_character": 2.283083370293615,
+            "cuva_with_actual_prefix_code_bits_per_character": 3.7903992307950714,
+            "difference_vs_eva_basic": 1.4655861937484382,
+            "escape_share": 0.23354792560801144,
+            "eva_basic_bits_per_character": 2.324813037046633,
+            "eva_characters": 28158,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5592,
+            "mean_correction_bits_per_word": 7.589949928469242,
+            "prior_dictionary_difference_vs_eva_basic": 0.849421356533698,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.005568360910560429,
+            "training_roundtrips": 7799,
+            "words": 5592
+          }
+        },
+        "train_support": {
+          "all_blocks": 7334,
+          "comma_blocks_admitted": 504,
+          "eligible_blocks": 7235,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 52,
+          "unsupported_rule_blocks": 47
+        }
+      }
+    }
+  },
+  "result_fixed_escape": {
+    "design": {
+      "eval_common_loci": 693,
+      "evaluation_groups": 8,
+      "evaluation_panels": 32,
+      "p_l2_083_eval_groups_excluded": 6,
+      "p_l2_084_eval_groups_excluded": 2,
+      "prior_eval_groups_excluded": 27,
+      "train_common_loci": 921,
+      "training_groups": 9,
+      "training_panels": 38
+    },
+    "witnesses": {
+      "it": {
+        "evaluation_support": {
+          "all_blocks": 5585,
+          "comma_blocks_admitted": 0,
+          "eligible_blocks": 5526,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 9,
+          "unsupported_rule_blocks": 50
+        },
+        "modes": {
+          "join_before": {
+            "cluster_95_pct_interval": [
+              1.4595737951820964,
+              2.1446752457600153
+            ],
+            "cuva_lossy_bits_per_character": 2.2734801652001284,
+            "cuva_with_actual_prefix_code_bits_per_character": 4.143791559396873,
+            "difference_vs_eva_basic": 1.8299396338794138,
+            "escape_share": 0.23724212812160694,
+            "eva_basic_bits_per_character": 2.313851925517459,
+            "eva_characters": 28260,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5526,
+            "mean_correction_bits_per_word": 9.564784654361201,
+            "prior_dictionary_difference_vs_eva_basic": 0.8570230544947908,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.0068725424530619705,
+            "training_roundtrips": 7672,
+            "words": 5526
+          },
+          "split": {
+            "cluster_95_pct_interval": [
+              1.4595737951820964,
+              2.1446752457600153
+            ],
+            "cuva_lossy_bits_per_character": 2.2734801652001284,
+            "cuva_with_actual_prefix_code_bits_per_character": 4.143791559396873,
+            "difference_vs_eva_basic": 1.8299396338794138,
+            "escape_share": 0.23724212812160694,
+            "eva_basic_bits_per_character": 2.313851925517459,
+            "eva_characters": 28260,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5526,
+            "mean_correction_bits_per_word": 9.564784654361201,
+            "prior_dictionary_difference_vs_eva_basic": 0.8570230544947908,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.0068725424530619705,
+            "training_roundtrips": 7672,
+            "words": 5526
+          }
+        },
+        "train_support": {
+          "all_blocks": 7737,
+          "comma_blocks_admitted": 0,
+          "eligible_blocks": 7672,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 1,
+          "unreadable_blocks": 9,
+          "unsupported_rule_blocks": 56
+        }
+      },
+      "zl": {
+        "evaluation_support": {
+          "all_blocks": 5287,
+          "comma_blocks_admitted": 352,
+          "eligible_blocks": 5204,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 32,
+          "unsupported_rule_blocks": 51
+        },
+        "modes": {
+          "join_before": {
+            "cluster_95_pct_interval": [
+              1.8764562865723324,
+              2.4108273314331257
+            ],
+            "cuva_lossy_bits_per_character": 2.2726359757536256,
+            "cuva_with_actual_prefix_code_bits_per_character": 4.464624043087953,
+            "difference_vs_eva_basic": 2.1510215061175706,
+            "escape_share": 0.28554957724827057,
+            "eva_basic_bits_per_character": 2.3136025369703828,
+            "eva_characters": 28158,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5204,
+            "mean_correction_bits_per_word": 11.860491929285166,
+            "prior_dictionary_difference_vs_eva_basic": 0.9994323001571825,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.006783203058119303,
+            "training_roundtrips": 7235,
+            "words": 5204
+          },
+          "split": {
+            "cluster_95_pct_interval": [
+              1.5153061567602464,
+              2.104438761565775
+            ],
+            "cuva_lossy_bits_per_character": 2.283083370293615,
+            "cuva_with_actual_prefix_code_bits_per_character": 4.145928742834279,
+            "difference_vs_eva_basic": 1.8211157057876455,
+            "escape_share": 0.23354792560801144,
+            "eva_basic_bits_per_character": 2.324813037046633,
+            "eva_characters": 28158,
+            "evaluation_groups": 8,
+            "evaluation_roundtrips": 5592,
+            "mean_correction_bits_per_word": 9.380185979971388,
+            "prior_dictionary_difference_vs_eva_basic": 0.849421356533698,
+            "prior_rule_sequence_difference_vs_eva_basic": 0.005568360910560429,
+            "training_roundtrips": 7799,
+            "words": 5592
+          }
+        },
+        "train_support": {
+          "all_blocks": 7334,
+          "comma_blocks_admitted": 504,
+          "eligible_blocks": 7235,
+          "join_stage_changes_cuva": 0,
+          "split_words_with_alternate_priority": 0,
+          "unreadable_blocks": 52,
+          "unsupported_rule_blocks": 47
+        }
+      }
+    }
+  }
+}
