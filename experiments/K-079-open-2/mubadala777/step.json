@@ -1,0 +1,944 @@
+{
+  "title": "Audit terminal-n gap disagreements on matched ZL and GC loci",
+  "program": "L1",
+  "on_path": true,
+  "hard": true,
+  "statement": "K-079-open-2 public practice result on 652 matched paragraph loci, 31 page panels, and 29 physical folios. Within each witness, split and join produced identical i-run histograms and i-count-before-n histograms. With commas split, ZL had 947/5461 tokens ending in n (17.34%) and GC had 957/5706 (16.77%), a GC−ZL difference of −0.57 percentage points (95% conditional within-folio interval −0.74 to −0.39). Joining commas raised those token rates by 1.10 points in ZL (0.93 to 1.27) and 0.92 in GC (0.77 to 1.07). It reduced the share of all n glyph marks that were word-final by 1.35 and 0.83 points respectively. The split iin share of all n was 60.08% ZL and 59.92% GC (difference −0.17 points, interval −0.99 to 0.70). Repeated i accounted for 56.47% and 57.86% of i-runs (difference 1.39 points, interval 0.46 to 2.33). Despite aggregate agreement, the split i-run count profiles differed on 45/652 loci and the before-n profiles on 21/652. The split n-ending token count differed on 14/652 loci. In 365 loci whose converted unspaced glyph streams matched exactly, the n-boundary classification differed at 3/505 offsets with commas split (one ZL-only final and two GC-only final) and 8/505 with commas joined (three and five respectively). Omitting any uncertain-spacing block altered both witness-specific denominators and increased i-run profile disagreements to 161/652. In the 627 loci clean in both witnesses, the split iin delta changed sign to +0.15 points. These public estimates condition on the observed folios and the published character conversion. The exact-stream subset may undersample ambiguous glyphs.",
+  "check": "Reproduce the recorded counts, bootstrap intervals, and the exact-stream audit from the embedded runner. Then locate the discordant offsets on Yale IIIF scans and freeze the crops before drawing one certain-boundary and one uncertain-boundary matched control by folio or adjacent folio and nearby i-run length. Have two independent annotators mark the end of the n and the onset of the next mark in image coordinates with their gap assessments blind to witness and control class. Include split and join discordances, and report both signed gap contrast and inter-annotator agreement with exact counts. Keep indeterminate marks in a separate tally.",
+  "sources": [
+    "https://www.voynich.nu/extra/sp_analysis.html",
+    "https://www.voynich.nu/extra/sta.html",
+    "https://www.voynich.nu/software/ivtt/IVTFF_format.pdf",
+    "https://www.voynich.nu/software/bitrans/STA-v101_def.bit",
+    "https://www.voynich.nu/software/bitrans/STA-Eva_Bint.bit"
+  ],
+  "reproduce": {
+    "runtime_commit": "d75ab808feac91898a04e976ac41157efa7dbdf1",
+    "setup": "From the repository root with pinned ZL3b-n.txt and GC2a-n.txt in data/raw, extract reproduce.code as reproduce.py and download the two .bit files listed in sources into a RULE_DIR. Run PYTHONPATH=. python3 /path/to/reproduce.py RULE_DIR > result.json. The script checks both manuscript input hashes against pins and both mapping hashes against frozen literals. The scorer treats this embedded runner as data.",
+    "plan_fixed_utc": "2026-11-29T11:09:37Z",
+    "plan_sha256": "d61fd66e557731079b1f7177ccec78159d07f187693f8a0d8dc785fbe37cfbad",
+    "plan": "K-079-open-2 standard-library protocol, fixed on 2026-11-29 before feature measurements.\n\nUse just the project's public evaluation folios selected by the public seed `practice` on ZL. Match paragraph loci by exact foldout-aware page ID and integer locus number in pinned ZL3b and GC2a. Report each witness's coverage, locator differences and matched side/physical-leaf counts. Retain only paragraph loci in both. Parse IVTFF preferred readings before accepting separator/glyph tags. Recognize that dots are certain, commas are uncertain, and drawing interruptions are always boundaries. Strip format-only markers and whitespace, preserve GC case, lowercase EVA per project convention. Stop on unsupported annotations rather than reinterpret them.\n\nConvert GC from v101 through Zandbergen's versioned STA1 tables to nearest basic EVA before manipulating boundaries. Pin SHA-256 of both tables. Reverse the v101 table and apply its longest explicit match, including multi-symbol cases, independently on each raw word segment. Consume STA in two-character codes. Unknown/unreadable glyphs mask the containing token. ZL extended escapes without a basic identity are also masked. Run an alternate comparison on loci with neither witness containing a masked glyph, with the same mapping. Reread K-079 Table 4 and cross-check representative conversion cases against it before measurement.\n\nPrespecified separator policies: split = retain each comma as a boundary; join = erase just the commas after mapping; omit = exclude whole certain-boundary spans containing a comma from the denominator. Drop masked tokens and report dropped counts. No features span selected boundaries. Collect all maximal ASCII Eva i-runs by length (1, 2, 3, 4+), all n marks by immediately preceding contiguous i-count (0, 1, 2, 3, 4+), and n-ending token counts. State numerators/denominators. Main rates are n-ending tokens/all tokens, n-ending tokens with >=2 i among n-ending tokens, n-ending marks/all n marks, >=2 i runs/all i runs, and exactly ii before n/all n marks. Record matching versus disagreeing locus counts for the corresponding positive and count/length vectors, mean absolute locus-level rate difference, and GC minus ZL pooled rates.\n\nThe 95% conditional within-folio intervals resample paired loci with replacement within each observed physical leaf (numeric f number), holding leaf coverage fixed. Use 2,000 replicates, seed 7902, percentiles 2.5 and 97.5, rerunning all policy numerators and denominators jointly for GC−ZL and within-witness join−split and omit−split. Fixed sampling within observed folios describes locus variation; it does not generalize to unseen folios. The paired aggregate disagreement is not error against the manuscript. Inspect a separator-free sensitivity on exactly matching normalized glyph streams, preserving each witness's observed boundaries: count same-position token-end decisions at shared n byte offsets and their discordance under split and join. State exact-one-stream support and report the two discordant directions, without treating these specially matching loci as representative.\n",
+    "code": "\"\"\"Reproduce the K-079-open-2 public-practice comparison from the repository root.\"\"\"\nfrom collections import Counter, defaultdict\nimport hashlib\nimport json\nfrom pathlib import Path\nimport random\nimport re\nimport statistics\nimport sys\n\nfrom vs import corpus, ivtff\nfrom vs.fetch import entries\n\nRULE_FILES = {\n    \"STA-v101_def.bit\": \"ee6eed1a526b84a755cfcf4fa90fb2e7e004af7ed6c2eb46a3ab677ae1f6f322\",\n    \"STA-Eva_Bint.bit\": \"3c39164a76781ab781b5fbce2bcf75cee3183013a8d994d0463b2aa8f113a289\",\n}\nMODES = (\"split\", \"join\", \"omit\")\nMETRICS = (\n    \"n_end_per_token\", \"repeated_i_n_per_n_end\", \"n_end_per_n\",\n    \"repeated_i_runs_per_i_run\", \"exact_iin_per_n\",\n)\nRARE = re.compile(r\"@\\d+;\")\nI_RUN = re.compile(r\"i+\")\nBEFORE_N = re.compile(r\"i*n\")\nSUFFIX = re.compile(r\"i{2,}n$\")\n\n\ndef sha(file):\n    return hashlib.sha256(file.read_bytes()).hexdigest()\n\n\ndef rules(file, expected):\n    assert sha(file) == expected, file\n    rows = [line.split() for line in file.read_text().splitlines()[4:] if line.strip()]\n    assert all(len(row) == 2 for row in rows)\n    result = dict(rows)\n    assert len(result) == len(rows)\n    return result\n\n\ndef build_converter(directory):\n    gc, eva = (rules(directory / filename, digest) for filename, digest in RULE_FILES.items())\n    by_code = {}\n    for sta, v101 in gc.items():\n        assert len(sta) % 2 == 0 and v101 not in by_code\n        by_code[v101] = \"\".join(eva[sta[i:i + 2]] for i in range(0, len(sta), 2))\n    by_start = defaultdict(list)\n    for code in sorted(by_code, key=lambda word: (-len(word), word)):\n        by_start[code[0]].append(code)\n\n    def convert(raw):\n        output = []\n        cursor = 0\n        while cursor < len(raw):\n            for code in by_start[raw[cursor]]:\n                if raw.startswith(code, cursor):\n                    output.append(by_code[code])\n                    cursor += len(code)\n                    break\n            else:\n                unknown = RARE.match(raw, cursor)\n                cursor = unknown.end() if unknown else cursor + 1\n                output.append(\"?\")\n        return \"\".join(output)\n\n    return convert\n\n\ndef parse(filename, pages):\n    pin = next(entry for entry in entries() if entry[\"file\"] == str(filename))\n    assert sha(filename) == pin[\"sha256\"]\n    records = {}\n    for line in filename.read_text().splitlines():\n        prefix = re.match(r\"^<(f\\d+[rv]\\d*)\\.\", line)\n        if not prefix or prefix[1] not in pages:\n            continue\n        match = ivtff.LINE_RE.fullmatch(line)\n        assert match, prefix[1]\n        page, number, loc, unit, subtype, body = match.groups()\n        key = (page, int(number))\n        assert key not in records\n        records[key] = (loc, unit, subtype, body)\n    return records\n\n\ndef blocks(body, convert):\n    body = re.sub(r\"<![^>]*>|<@[^>]*>|<[%$]>\", \"\", body)\n    body = re.sub(r\"<[-~]>\", \".\", body)\n    body = re.sub(r\"\\[([^:\\]]*)(?::[^\\]]*)?\\]\", r\"\\1\", body)\n    body = re.sub(r\"[{}'\\s]\", \"\", body)\n    assert not any(marker in body for marker in \"<>[]:/\"), repr(body[:50])\n    return tuple(tuple(convert(fragment) for fragment in block.split(\",\"))\n                 for block in body.split(\".\") if block)\n\n\ndef tokens(blocks, mode):\n    extracted = []\n    omitted = 0\n    for block in blocks:\n        if mode == \"split\":\n            extracted.extend(block)\n        elif mode == \"omit\" and len(block) > 1:\n            omitted += 1\n        else:\n            extracted.append(\"\".join(block))\n    extracted = [token for token in extracted if token]\n    eligible = [token for token in extracted if token.isascii() and token.islower() and token.isalpha()]\n    return eligible, len(extracted) - len(eligible), omitted\n\n\ndef counts(words):\n    run_lengths = [0] * 4\n    n_lengths = [0] * 5\n    n_end = n_end_repeated = 0\n    for word in words:\n        n_end += word.endswith(\"n\")\n        n_end_repeated += bool(SUFFIX.search(word))\n        for run in I_RUN.finditer(word):\n            run_lengths[min(len(run[0]), 4) - 1] += 1\n        for run in BEFORE_N.finditer(word):\n            n_lengths[min(len(run[0]) - 1, 4)] += 1\n    return (len(words), n_end, n_end_repeated, *run_lengths, *n_lengths)\n\n\ndef measures(vector):\n    words, n_end, n_end_repeated = vector[:3]\n    runs, capped_n = vector[3:7], vector[7:]\n    n_total = sum(capped_n)\n    return (\n        (n_end, words), (n_end_repeated, n_end), (n_end, n_total),\n        (sum(runs[1:]), sum(runs)), (capped_n[2], n_total),\n    )\n\n\ndef total(vectors):\n    return tuple(map(sum, zip(*vectors)))\n\n\ndef ratio(numer, denom):\n    return 100 * numer / denom if denom else None\n\n\ndef rates(vector):\n    return tuple(ratio(*pair) for pair in measures(vector))\n\n\ndef stream_and_ends(parts, mode):\n    stream = []\n    ends = set()\n    position = 0\n    for block in parts:\n        word_pieces = block if mode == \"split\" else (\"\".join(block),)\n        for word in word_pieces:\n            if not word:\n                continue\n            position += len(word)\n            stream.append(word)\n            if word.endswith(\"n\"):\n                ends.add(position - 1)\n    return \"\".join(stream), ends\n\n\ndef sensitivity(pairs):\n    answer = {}\n    for mode in (\"split\", \"join\"):\n        table = Counter()\n        for zl, gc in pairs:\n            a, ae = stream_and_ends(zl, mode)\n            b, be = stream_and_ends(gc, mode)\n            if not a or a != b or \"?\" in a:\n                continue\n            table[\"identical_clean_loci\"] += 1\n            n_positions = {i for i, letter in enumerate(a) if letter == \"n\"}\n            table[\"n_positions\"] += len(n_positions)\n            table[\"both_terminal\"] += len(ae & be)\n            table[\"zl_only_terminal\"] += len(ae - be)\n            table[\"gc_only_terminal\"] += len(be - ae)\n            table[\"neither_terminal\"] += len(n_positions - ae - be)\n        answer[mode] = dict(table)\n    return answer\n\n\ndef corpus_report(loci, column):\n    zl, gc = (list(locus[column + offset] for locus in loci) for offset in (0, 3))\n    totals = [total(witness) for witness in (zl, gc)]\n    rows = {}\n    for witness, vec in zip((\"ZL\", \"GC\"), totals):\n        rows[witness] = {\n            \"tokens\": vec[0], \"n_ending\": vec[1], \"n_ending_with_2plus_i\": vec[2],\n            \"i_run_counts_1_2_3_4plus\": vec[3:7],\n            \"n_counts_with_0_1_2_3_4plus_i\": vec[7:],\n            \"rates_pct\": dict(zip(METRICS, (round(value, 6) for value in rates(vec)))),\n        }\n    table = {}\n    for index, metric in enumerate(METRICS):\n        comparisons = [(measures(a)[index], measures(b)[index]) for a, b in zip(zl, gc)]\n        both = [(ratio(*a), ratio(*b)) for a, b in comparisons if a[1] and b[1]]\n        table[metric] = {\n            \"loci_numerator_disagrees\": sum(a[0] != b[0] for a, b in comparisons),\n            \"loci_positive_only_zl\": sum(bool(a[0]) and not b[0] for a, b in comparisons),\n            \"loci_positive_only_gc\": sum(bool(b[0]) and not a[0] for a, b in comparisons),\n            \"loci_denominator_positive_in_both\": len(both),\n            \"mean_absolute_locus_difference_pp\": round(statistics.mean(abs(a - b) for a, b in both), 6),\n        }\n    return {\n        \"witnesses\": rows,\n        \"delta_gc_minus_zl_pp\": dict(zip(METRICS, (round(b - a, 6) for a, b in zip(*(rates(t) for t in totals))))),\n        \"loci_i_run_profile_disagrees\": sum(a[3:7] != b[3:7] for a, b in zip(zl, gc)),\n        \"loci_before_n_profile_disagrees\": sum(a[7:] != b[7:] for a, b in zip(zl, gc)),\n        \"locus_disagreement\": table,\n    }\n\n\ndef bootstrap(matrix, leaf_groups):\n    rng = random.Random(7902)\n    samples = defaultdict(list)\n    comparisons = (\n        (\"split_gc_minus_zl\", 3, 0), (\"join_gc_minus_zl\", 4, 1), (\"omit_gc_minus_zl\", 5, 2),\n        (\"zl_join_minus_split\", 1, 0), (\"gc_join_minus_split\", 4, 3),\n        (\"zl_omit_minus_split\", 2, 0), (\"gc_omit_minus_split\", 5, 3),\n    )\n    # Flatten twelve counters for each of six policy/witness combinations.\n    flat = [tuple(value for column in row for value in column) for row in matrix]\n    for _ in range(2000):\n        sampled = [flat[group[rng.randrange(len(group))]]\n                   for group in leaf_groups for _ in group]\n        sums = total(sampled)\n        columns = [rates(sums[offset:offset + 12]) for offset in range(0, len(sums), 12)]\n        for name, first, second in comparisons:\n            for metric, a, b in zip(METRICS, columns[first], columns[second]):\n                samples[(name, metric)].append(a - b)\n    result = defaultdict(dict)\n    totals = tuple(total(row[ix] for row in matrix) for ix in range(6))\n    for name, first, second in comparisons:\n        for metric, a, b in zip(METRICS, rates(totals[first]), rates(totals[second])):\n            low, *_, high = statistics.quantiles(samples[(name, metric)], n=40, method=\"inclusive\")\n            result[name][metric] = {\n                \"difference_pp\": round(a - b, 6),\n                \"conditional_95_pct_interval_pp\": [round(low, 6), round(high, 6)],\n            }\n    return result\n\n\ndef main():\n    to_eva = build_converter(Path(sys.argv[1]))\n    assert [to_eva(x) for x in (\"N\", \"n\", \"m\", \"M\", \"iN\", \"In\", \"Im\", \"Iz\", \"@183;\")] == [\n        \"n\", \"in\", \"iin\", \"iiin\", \"in\", \"iiin\", \"iiiin\", \"iiir\", \"aiin\",\n    ]\n    assert to_eva(\"81am\") == \"dchaiin\" and to_eva(\"8an8\") == \"daind\"\n    assert [tokens(blocks(\"dain,d\", str.lower), m)[0] for m in MODES] == [[\"dain\", \"d\"], [\"daind\"], []]\n    pages = {page.id for page in corpus.split_pages(\"practice\")[1]}\n    zl, gc = (parse(Path(f\"data/raw/{name}.txt\"), pages) for name in (\"ZL3b-n\", \"GC2a-n\"))\n    p_keys = [{key for key, item in rows.items() if item[1] == \"P\"} for rows in (zl, gc)]\n    shared = sorted(p_keys[0] & p_keys[1])\n    groups = defaultdict(list)\n    quality = defaultdict(Counter)\n    matrix, clean_matrix, pairs = [], [], []\n    for key in shared:\n        parts = [\n            blocks(zl[key][3], lambda text: RARE.sub(\"?\", text).lower().replace(\"*\", \"?\")),\n            blocks(gc[key][3], to_eva),\n        ]\n        pairs.append(parts)\n        folio = int(re.match(r\"f(\\d+)\", key[0])[1])\n        groups[folio].append(len(matrix))\n        row = []\n        has_mask = False\n        for witness, sequence in zip((\"ZL\", \"GC\"), parts):\n            quality[witness][\"uncertain_space_marks\"] += sum(len(block) - 1 for block in sequence)\n            for mode in MODES:\n                words, masked, omitted = tokens(sequence, mode)\n                row.append(counts(words))\n                quality[witness][f\"{mode}_masked_tokens\"] += masked\n                quality[witness][f\"{mode}_omitted_blocks\"] += omitted\n                has_mask |= bool(masked)\n        matrix.append(row)\n        if not has_mask:\n            clean_matrix.append(row)\n    report = {\n        \"public_seed\": \"practice\",\n        \"coverage\": {\n            \"practice_pages\": len(pages), \"physical_folios\": len(groups),\n            \"matched_paragraph_pages\": len({p for p, _ in shared}),\n            \"matched_paragraph_loci\": len(shared),\n            \"matched_all_unit_loci\": len(zl.keys() & gc.keys()),\n            \"zl_only_all_unit_loci\": len(zl.keys() - gc.keys()),\n            \"gc_only_all_unit_loci\": len(gc.keys() - zl.keys()),\n            \"zl_only_paragraph_loci\": len(p_keys[0] - p_keys[1]),\n            \"gc_only_paragraph_loci\": len(p_keys[1] - p_keys[0]),\n            \"locator_or_subtype_disagrees\": sum(zl[k][:3] != gc[k][:3] for k in shared),\n            \"both_witnesses_clean_loci\": len(clean_matrix),\n        },\n        \"quality\": quality,\n        \"policies\": {mode: corpus_report(matrix, index) for index, mode in enumerate(MODES)},\n        \"clean_loci_only\": {mode: corpus_report(clean_matrix, index) for index, mode in enumerate(MODES)},\n        \"same_stream_boundary_audit\": sensitivity(pairs),\n        \"within_folio_bootstrap\": bootstrap(matrix, [groups[key] for key in sorted(groups)]),\n    }\n    print(json.dumps(report, indent=2, sort_keys=True))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "code_sha256": "ffbb869fd37c2d8bbea39c024d6501b6896bb0d6a567a6a2996d881309d46ddc",
+    "output": {
+      "clean_loci_only": {
+        "join": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": 0.151891,
+            "n_end_per_n": 1.088963,
+            "n_end_per_token": -0.749876,
+            "repeated_i_n_per_n_end": 0.020811,
+            "repeated_i_runs_per_i_run": 1.678324
+          },
+          "loci_before_n_profile_disagrees": 16,
+          "loci_i_run_profile_disagrees": 39,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 460,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 7,
+              "mean_absolute_locus_difference_pp": 1.503623
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 460,
+              "loci_numerator_disagrees": 17,
+              "loci_positive_only_gc": 4,
+              "loci_positive_only_zl": 1,
+              "mean_absolute_locus_difference_pp": 1.728261
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 627,
+              "loci_numerator_disagrees": 17,
+              "loci_positive_only_gc": 4,
+              "loci_positive_only_zl": 1,
+              "mean_absolute_locus_difference_pp": 1.19859
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 453,
+              "loci_numerator_disagrees": 20,
+              "loci_positive_only_gc": 6,
+              "loci_positive_only_zl": 6,
+              "mean_absolute_locus_difference_pp": 1.648271
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 5,
+              "mean_absolute_locus_difference_pp": 1.775794
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                431,
+                581,
+                19,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                17,
+                330,
+                555,
+                19,
+                0
+              ],
+              "n_ending": 904,
+              "n_ending_with_2plus_i": 560,
+              "rates_pct": {
+                "exact_iin_per_n": 60.260586,
+                "n_end_per_n": 98.15418,
+                "n_end_per_token": 17.556807,
+                "repeated_i_n_per_n_end": 61.946903,
+                "repeated_i_runs_per_i_run": 58.195926
+              },
+              "tokens": 5149
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                457,
+                576,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                18,
+                332,
+                553,
+                17,
+                0
+              ],
+              "n_ending": 893,
+              "n_ending_with_2plus_i": 553,
+              "rates_pct": {
+                "exact_iin_per_n": 60.108696,
+                "n_end_per_n": 97.065217,
+                "n_end_per_token": 18.306683,
+                "repeated_i_n_per_n_end": 61.926092,
+                "repeated_i_runs_per_i_run": 56.517602
+              },
+              "tokens": 4878
+            }
+          }
+        },
+        "omit": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": 0.023147,
+            "n_end_per_n": 0.477317,
+            "n_end_per_token": -1.172766,
+            "repeated_i_n_per_n_end": 0.57748,
+            "repeated_i_runs_per_i_run": 1.650793
+          },
+          "loci_before_n_profile_disagrees": 120,
+          "loci_i_run_profile_disagrees": 154,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 432,
+              "loci_numerator_disagrees": 85,
+              "loci_positive_only_gc": 18,
+              "loci_positive_only_zl": 26,
+              "mean_absolute_locus_difference_pp": 5.219907
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 432,
+              "loci_numerator_disagrees": 106,
+              "loci_positive_only_gc": 12,
+              "loci_positive_only_zl": 14,
+              "mean_absolute_locus_difference_pp": 0.540123
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 627,
+              "loci_numerator_disagrees": 106,
+              "loci_positive_only_gc": 12,
+              "loci_positive_only_zl": 14,
+              "mean_absolute_locus_difference_pp": 3.065396
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 429,
+              "loci_numerator_disagrees": 83,
+              "loci_positive_only_gc": 17,
+              "loci_positive_only_zl": 24,
+              "mean_absolute_locus_difference_pp": 4.93007
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 457,
+              "loci_numerator_disagrees": 95,
+              "loci_positive_only_gc": 18,
+              "loci_positive_only_zl": 23,
+              "mean_absolute_locus_difference_pp": 6.325414
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                395,
+                520,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                17,
+                301,
+                497,
+                18,
+                0
+              ],
+              "n_ending": 827,
+              "n_ending_with_2plus_i": 511,
+              "rates_pct": {
+                "exact_iin_per_n": 59.663866,
+                "n_end_per_n": 99.279712,
+                "n_end_per_token": 16.971065,
+                "repeated_i_n_per_n_end": 61.789601,
+                "repeated_i_runs_per_i_run": 57.663451
+              },
+              "tokens": 4873
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                417,
+                516,
+                15,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                15,
+                308,
+                498,
+                14,
+                0
+              ],
+              "n_ending": 825,
+              "n_ending_with_2plus_i": 505,
+              "rates_pct": {
+                "exact_iin_per_n": 59.640719,
+                "n_end_per_n": 98.802395,
+                "n_end_per_token": 18.143831,
+                "repeated_i_n_per_n_end": 61.212121,
+                "repeated_i_runs_per_i_run": 56.012658
+              },
+              "tokens": 4547
+            }
+          }
+        },
+        "split": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": 0.151891,
+            "n_end_per_n": 0.653236,
+            "n_end_per_token": -0.564394,
+            "repeated_i_n_per_n_end": 0.403097,
+            "repeated_i_runs_per_i_run": 1.678324
+          },
+          "loci_before_n_profile_disagrees": 16,
+          "loci_i_run_profile_disagrees": 39,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 460,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 7,
+              "mean_absolute_locus_difference_pp": 1.503623
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 460,
+              "loci_numerator_disagrees": 9,
+              "loci_positive_only_gc": 1,
+              "loci_positive_only_zl": 0,
+              "mean_absolute_locus_difference_pp": 0.688406
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 627,
+              "loci_numerator_disagrees": 9,
+              "loci_positive_only_gc": 1,
+              "loci_positive_only_zl": 0,
+              "mean_absolute_locus_difference_pp": 1.312123
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 457,
+              "loci_numerator_disagrees": 19,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 6,
+              "mean_absolute_locus_difference_pp": 1.331145
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 5,
+              "mean_absolute_locus_difference_pp": 1.775794
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                431,
+                581,
+                19,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                17,
+                330,
+                555,
+                19,
+                0
+              ],
+              "n_ending": 912,
+              "n_ending_with_2plus_i": 567,
+              "rates_pct": {
+                "exact_iin_per_n": 60.260586,
+                "n_end_per_n": 99.022801,
+                "n_end_per_token": 16.660577,
+                "repeated_i_n_per_n_end": 62.171053,
+                "repeated_i_runs_per_i_run": 58.195926
+              },
+              "tokens": 5474
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                457,
+                576,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                18,
+                332,
+                553,
+                17,
+                0
+              ],
+              "n_ending": 905,
+              "n_ending_with_2plus_i": 559,
+              "rates_pct": {
+                "exact_iin_per_n": 60.108696,
+                "n_end_per_n": 98.369565,
+                "n_end_per_token": 17.224971,
+                "repeated_i_n_per_n_end": 61.767956,
+                "repeated_i_runs_per_i_run": 56.517602
+              },
+              "tokens": 5254
+            }
+          }
+        }
+      },
+      "coverage": {
+        "both_witnesses_clean_loci": 627,
+        "gc_only_all_unit_loci": 0,
+        "gc_only_paragraph_loci": 0,
+        "locator_or_subtype_disagrees": 0,
+        "matched_all_unit_loci": 819,
+        "matched_paragraph_loci": 652,
+        "matched_paragraph_pages": 31,
+        "physical_folios": 29,
+        "practice_pages": 34,
+        "zl_only_all_unit_loci": 2,
+        "zl_only_paragraph_loci": 0
+      },
+      "policies": {
+        "join": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": -0.165805,
+            "n_end_per_n": 0.947793,
+            "n_end_per_token": -0.748256,
+            "repeated_i_n_per_n_end": -0.240533,
+            "repeated_i_runs_per_i_run": 1.38952
+          },
+          "loci_before_n_profile_disagrees": 21,
+          "loci_i_run_profile_disagrees": 45,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 7,
+              "mean_absolute_locus_difference_pp": 1.586806
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 21,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 1,
+              "mean_absolute_locus_difference_pp": 1.725694
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 652,
+              "loci_numerator_disagrees": 21,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 1,
+              "mean_absolute_locus_difference_pp": 1.344393
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 473,
+              "loci_numerator_disagrees": 20,
+              "loci_positive_only_gc": 6,
+              "loci_positive_only_zl": 6,
+              "mean_absolute_locus_difference_pp": 1.691332
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 500,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 5,
+              "mean_absolute_locus_difference_pp": 1.821429
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                456,
+                607,
+                19,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                21,
+                348,
+                580,
+                19,
+                0
+              ],
+              "n_ending": 949,
+              "n_ending_with_2plus_i": 585,
+              "rates_pct": {
+                "exact_iin_per_n": 59.917355,
+                "n_end_per_n": 98.03719,
+                "n_end_per_token": 17.692021,
+                "repeated_i_n_per_n_end": 61.643836,
+                "repeated_i_runs_per_i_run": 57.855823
+              },
+              "tokens": 5364
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                478,
+                602,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                22,
+                345,
+                578,
+                17,
+                0
+              ],
+              "n_ending": 934,
+              "n_ending_with_2plus_i": 578,
+              "rates_pct": {
+                "exact_iin_per_n": 60.08316,
+                "n_end_per_n": 97.089397,
+                "n_end_per_token": 18.440276,
+                "repeated_i_n_per_n_end": 61.884368,
+                "repeated_i_runs_per_i_run": 56.466302
+              },
+              "tokens": 5065
+            }
+          }
+        },
+        "omit": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": -0.478123,
+            "n_end_per_n": 0.230656,
+            "n_end_per_token": -1.188606,
+            "repeated_i_n_per_n_end": 0.178798,
+            "repeated_i_runs_per_i_run": 1.138157
+          },
+          "loci_before_n_profile_disagrees": 128,
+          "loci_i_run_profile_disagrees": 161,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 451,
+              "loci_numerator_disagrees": 87,
+              "loci_positive_only_gc": 18,
+              "loci_positive_only_zl": 28,
+              "mean_absolute_locus_difference_pp": 5.266075
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 451,
+              "loci_numerator_disagrees": 112,
+              "loci_positive_only_gc": 13,
+              "loci_positive_only_zl": 15,
+              "mean_absolute_locus_difference_pp": 0.628234
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 652,
+              "loci_numerator_disagrees": 112,
+              "loci_positive_only_gc": 13,
+              "loci_positive_only_zl": 15,
+              "mean_absolute_locus_difference_pp": 3.235869
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 448,
+              "loci_numerator_disagrees": 85,
+              "loci_positive_only_gc": 17,
+              "loci_positive_only_zl": 26,
+              "mean_absolute_locus_difference_pp": 4.951637
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 477,
+              "loci_numerator_disagrees": 97,
+              "loci_positive_only_gc": 18,
+              "loci_positive_only_zl": 25,
+              "mean_absolute_locus_difference_pp": 6.357193
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                420,
+                543,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                21,
+                319,
+                519,
+                18,
+                0
+              ],
+              "n_ending": 869,
+              "n_ending_with_2plus_i": 533,
+              "rates_pct": {
+                "exact_iin_per_n": 59.179019,
+                "n_end_per_n": 99.087799,
+                "n_end_per_token": 17.129903,
+                "repeated_i_n_per_n_end": 61.334868,
+                "repeated_i_runs_per_i_run": 57.186544
+              },
+              "tokens": 5073
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                436,
+                541,
+                15,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                19,
+                320,
+                522,
+                14,
+                0
+              ],
+              "n_ending": 865,
+              "n_ending_with_2plus_i": 529,
+              "rates_pct": {
+                "exact_iin_per_n": 59.657143,
+                "n_end_per_n": 98.857143,
+                "n_end_per_token": 18.318509,
+                "repeated_i_n_per_n_end": 61.156069,
+                "repeated_i_runs_per_i_run": 56.048387
+              },
+              "tokens": 4722
+            }
+          }
+        },
+        "split": {
+          "delta_gc_minus_zl_pp": {
+            "exact_iin_per_n": -0.165805,
+            "n_end_per_n": 0.422888,
+            "n_end_per_token": -0.569327,
+            "repeated_i_n_per_n_end": 0.191552,
+            "repeated_i_runs_per_i_run": 1.38952
+          },
+          "loci_before_n_profile_disagrees": 21,
+          "loci_i_run_profile_disagrees": 45,
+          "locus_disagreement": {
+            "exact_iin_per_n": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 7,
+              "mean_absolute_locus_difference_pp": 1.586806
+            },
+            "n_end_per_n": {
+              "loci_denominator_positive_in_both": 480,
+              "loci_numerator_disagrees": 14,
+              "loci_positive_only_gc": 2,
+              "loci_positive_only_zl": 0,
+              "mean_absolute_locus_difference_pp": 0.763889
+            },
+            "n_end_per_token": {
+              "loci_denominator_positive_in_both": 652,
+              "loci_numerator_disagrees": 14,
+              "loci_positive_only_gc": 2,
+              "loci_positive_only_zl": 0,
+              "mean_absolute_locus_difference_pp": 1.439471
+            },
+            "repeated_i_n_per_n_end": {
+              "loci_denominator_positive_in_both": 477,
+              "loci_numerator_disagrees": 19,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 6,
+              "mean_absolute_locus_difference_pp": 1.387142
+            },
+            "repeated_i_runs_per_i_run": {
+              "loci_denominator_positive_in_both": 500,
+              "loci_numerator_disagrees": 15,
+              "loci_positive_only_gc": 5,
+              "loci_positive_only_zl": 5,
+              "mean_absolute_locus_difference_pp": 1.821429
+            }
+          },
+          "witnesses": {
+            "GC": {
+              "i_run_counts_1_2_3_4plus": [
+                456,
+                607,
+                19,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                21,
+                348,
+                580,
+                19,
+                0
+              ],
+              "n_ending": 957,
+              "n_ending_with_2plus_i": 592,
+              "rates_pct": {
+                "exact_iin_per_n": 59.917355,
+                "n_end_per_n": 98.863636,
+                "n_end_per_token": 16.771819,
+                "repeated_i_n_per_n_end": 61.859979,
+                "repeated_i_runs_per_i_run": 57.855823
+              },
+              "tokens": 5706
+            },
+            "ZL": {
+              "i_run_counts_1_2_3_4plus": [
+                478,
+                602,
+                18,
+                0
+              ],
+              "n_counts_with_0_1_2_3_4plus_i": [
+                22,
+                345,
+                578,
+                17,
+                0
+              ],
+              "n_ending": 947,
+              "n_ending_with_2plus_i": 584,
+              "rates_pct": {
+                "exact_iin_per_n": 60.08316,
+                "n_end_per_n": 98.440748,
+                "n_end_per_token": 17.341146,
+                "repeated_i_n_per_n_end": 61.668427,
+                "repeated_i_runs_per_i_run": 56.466302
+              },
+              "tokens": 5461
+            }
+          }
+        }
+      },
+      "public_seed": "practice",
+      "quality": {
+        "GC": {
+          "join_masked_tokens": 4,
+          "join_omitted_blocks": 0,
+          "omit_masked_tokens": 4,
+          "omit_omitted_blocks": 291,
+          "split_masked_tokens": 4,
+          "split_omitted_blocks": 0,
+          "uncertain_space_marks": 342
+        },
+        "ZL": {
+          "join_masked_tokens": 23,
+          "join_omitted_blocks": 0,
+          "omit_masked_tokens": 19,
+          "omit_omitted_blocks": 347,
+          "split_masked_tokens": 23,
+          "split_omitted_blocks": 0,
+          "uncertain_space_marks": 396
+        }
+      },
+      "same_stream_boundary_audit": {
+        "join": {
+          "both_terminal": 491,
+          "gc_only_terminal": 5,
+          "identical_clean_loci": 365,
+          "n_positions": 505,
+          "neither_terminal": 6,
+          "zl_only_terminal": 3
+        },
+        "split": {
+          "both_terminal": 499,
+          "gc_only_terminal": 2,
+          "identical_clean_loci": 365,
+          "n_positions": 505,
+          "neither_terminal": 3,
+          "zl_only_terminal": 1
+        }
+      },
+      "within_folio_bootstrap": {
+        "gc_join_minus_split": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              0.0,
+              0.0
+            ],
+            "difference_pp": 0.0
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -1.407071,
+              -0.31348
+            ],
+            "difference_pp": -0.826446
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              0.773317,
+              1.070795
+            ],
+            "difference_pp": 0.920202
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -0.454993,
+              0.015219
+            ],
+            "difference_pp": -0.216143
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              0.0,
+              0.0
+            ],
+            "difference_pp": 0.0
+          }
+        },
+        "gc_omit_minus_split": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -1.625463,
+              0.182262
+            ],
+            "difference_pp": -0.738336
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -0.06982,
+              0.635971
+            ],
+            "difference_pp": 0.224163
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              0.059739,
+              0.64299
+            ],
+            "difference_pp": 0.358084
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -1.415291,
+              0.375018
+            ],
+            "difference_pp": -0.525111
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              -1.562841,
+              0.230926
+            ],
+            "difference_pp": -0.669278
+          }
+        },
+        "join_gc_minus_zl": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -0.986572,
+              0.698762
+            ],
+            "difference_pp": -0.165805
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              0.122035,
+              1.855307
+            ],
+            "difference_pp": 0.947793
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              -0.943313,
+              -0.560343
+            ],
+            "difference_pp": -0.748256
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -1.149669,
+              0.677376
+            ],
+            "difference_pp": -0.240533
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              0.459877,
+              2.330391
+            ],
+            "difference_pp": 1.38952
+          }
+        },
+        "omit_gc_minus_zl": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -2.078788,
+              1.074114
+            ],
+            "difference_pp": -0.478123
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -0.34918,
+              0.856734
+            ],
+            "difference_pp": 0.230656
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              -1.610224,
+              -0.778549
+            ],
+            "difference_pp": -1.188606
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -1.365631,
+              1.631771
+            ],
+            "difference_pp": 0.178798
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              -0.415641,
+              2.714302
+            ],
+            "difference_pp": 1.138157
+          }
+        },
+        "split_gc_minus_zl": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -0.986572,
+              0.698762
+            ],
+            "difference_pp": -0.165805
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -0.197578,
+              1.054839
+            ],
+            "difference_pp": 0.422888
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              -0.74345,
+              -0.391558
+            ],
+            "difference_pp": -0.569327
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -0.661903,
+              1.048689
+            ],
+            "difference_pp": 0.191552
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              0.459877,
+              2.330391
+            ],
+            "difference_pp": 1.38952
+          }
+        },
+        "zl_join_minus_split": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              0.0,
+              0.0
+            ],
+            "difference_pp": 0.0
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -2.09792,
+              -0.717912
+            ],
+            "difference_pp": -1.351351
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              0.927555,
+              1.266539
+            ],
+            "difference_pp": 1.09913
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -0.153911,
+              0.61803
+            ],
+            "difference_pp": 0.215942
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              0.0,
+              0.0
+            ],
+            "difference_pp": 0.0
+          }
+        },
+        "zl_omit_minus_split": {
+          "exact_iin_per_n": {
+            "conditional_95_pct_interval_pp": [
+              -1.443152,
+              0.60676
+            ],
+            "difference_pp": -0.426017
+          },
+          "n_end_per_n": {
+            "conditional_95_pct_interval_pp": [
+              0.031829,
+              0.904398
+            ],
+            "difference_pp": 0.416394
+          },
+          "n_end_per_token": {
+            "conditional_95_pct_interval_pp": [
+              0.635528,
+              1.315462
+            ],
+            "difference_pp": 0.977363
+          },
+          "repeated_i_n_per_n_end": {
+            "conditional_95_pct_interval_pp": [
+              -1.411474,
+              0.506119
+            ],
+            "difference_pp": -0.512357
+          },
+          "repeated_i_runs_per_i_run": {
+            "conditional_95_pct_interval_pp": [
+              -1.360881,
+              0.54405
+            ],
+            "difference_pp": -0.417915
+          }
+        }
+      }
+    },
+    "output_sha256": "f95b0279a1651da681b79488c557b92f9bdf160b0ca7d5aa620a707634086920"
+  }
+}
