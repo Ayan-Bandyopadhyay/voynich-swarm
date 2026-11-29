@@ -1,0 +1,943 @@
+{
+  "title": "Adjudicate page-state boundary cases on scans with independent readers",
+  "program": "L1",
+  "on_path": true,
+  "hard": false,
+  "statement": "Partial P-L1-041 public analysis: after excluding any manifest bifolio group containing the f-number groups used by P-L1-033, a fixed hash selects six groups, of which five contain eligible pages. On the 19 eligible paragraph-text pages per witness, the raw and strict EVA-iin operational definitions make no page-state flips. Paragraph-block resampling still indicates sensitive cases: f58v has raw cho fractions 0.075 ZL and 0.078 IT versus strict 0.263 and 0.268 among eligible resamples; f55r differs between witnesses at the raw threshold. The page-weighted raw cho fraction has very wide five-sheet bootstrap intervals (ZL 0.053\u20130.895, IT 0.150\u20130.895). Scan inspection and independent annotation were not performed, so the requested visual adjudication and its inter-reader agreement remain open.",
+  "check": "Freeze and inspect changed or near-boundary pages on Yale scans with two independent readers who are blind to preferred classifications. Record uncertainty, glyph and space adjudications and reader agreement. Repeat the paragraph- and sheet-clustered analysis on further independently selected physical bifolia, and compare the proxy with fitted mixture posteriors.",
+  "method": {
+    "selection": "Using the pinned bifolio manifest, remove every group containing any f-number previously selected by seed 48110 in P-L1-033, then choose remaining representative sheet IDs by SHA-256 of P-L1-041-bifolio-v1:<id> modulo four equals zero. Six selected groups, five with eligible paragraph pages; no hidden season split.",
+    "measurement": "P paragraphs only. Count certain words containing cho/sho vs che/she, excluding both-or-neither; require five informative words and call cho only on strict majority. Compare with the documented EVA-iin rule requiring the next segmented glyph to be single e or o. Segment paragraphs using marked starts and ends; bootstrap entire paragraphs 1,000 times per page and entire manifest sheets 2,000 times for the aggregate proportion of eligible pages assigned cho. One-paragraph pages have no within-page bootstrap. These are descriptive resampling summaries, not posterior probabilities or causal claims; only five eligible sheets.",
+    "reproduction": "Save script as study.py. Use current project with pinned ZL3b and IT2a; download the hashed manifest from K-052-open-2 (https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1233). Run PYTHONPATH=. python3 study.py bifolio_manifest.json; all three input hashes are checked.",
+    "script": "import random,re,json,hashlib,collections,sys\nfrom pathlib import Path\nfrom vs import corpus,ivtff,path\nfor name,digest in [(\"ZL3b-n.txt\",\"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"),(\"IT2a-n.txt\",\"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\")]:\n assert hashlib.sha256(Path(path(\"data\",\"raw\",name)).read_bytes()).hexdigest()==digest\nm=Path(sys.argv[1]);assert hashlib.sha256(m.read_bytes()).hexdigest()=='998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72'\nmanifest=json.loads(m.read_text()); grouping={r['page_name']:str(r['representative_numeric_folio']) for r in manifest['page_records']}\nleaf=lambda p:re.match(r'f\\d+',p.id).group();ids=sorted({leaf(p) for p in corpus.pages()});random.Random(48110).shuffle(ids);prior=set(ids[:len(ids)//5]);excluded={grouping[p.id] for p in corpus.pages() if leaf(p) in prior and p.id in grouping}\ndef chosen(s):return int.from_bytes(hashlib.sha256(('P-L1-041-bifolio-v1:'+s).encode()).digest()[:8],'big')%4==0\neligible={grouping[p.id] for p in corpus.pages() if p.id in grouping}-excluded\nselected={s for s in eligible if chosen(s)}\ndef count(lines,mode):\n a=b=0\n for l in lines:\n  for w in l.words:\n   if ivtff.uncertain(w):continue\n   if mode=='raw':x=('cho' in w or 'sho' in w);y=('che' in w or 'she' in w)\n   else:\n    v=ivtff.segment(w,'eva-iin');x=any(u in ('ch','sh') and z=='o' for u,z in zip(v,v[1:]));y=any(u in ('ch','sh') and z=='e' for u,z in zip(v,v[1:]))\n   if x!=y:a+=x;b+=y\n return a,b\ndef status(v):return None if sum(v)<5 else int(v[0]>v[1])\ndef paragraph_blocks(page):\n blocks=[];current=[]\n for line in page.lines:\n  if line.unit!='P':continue\n  if line.para_start and current:blocks.append(current);current=[]\n  current.append(line)\n  if line.para_end:blocks.append(current);current=[]\n if current:blocks.append(current)\n return blocks\ndef boot(blocks,mode,seed):\n if len(blocks)<2:return None\n rng=random.Random(seed);valid=cho=0\n for _ in range(1000):\n  sample=rng.choices(blocks,k=len(blocks));st=status(count([l for block in sample for l in block],mode))\n  if st is not None:valid+=1;cho+=st\n return {'eligible_draws':valid,'cho_fraction_given_eligible':round(cho/valid,5) if valid else None}\nout={'protocol':{'candidate_sheets':len(eligible),'excluded_prior_sheets':len(excluded),'selected_sheets':len(selected),'selection':'sha256 P-L1-041-bifolio-v1:<sheet> modulo 4 = 0, after excluding all sheets containing f-number groups used in P-L1-033','resampling':'1000 paragraph-block draws within each page; descriptive class stability conditional on at least five classified words, not a posterior probability','scan_adjudication':'not performed; independent readers remain required'},'witnesses':{}}\nfor w in ('zl','it'):\n pages=[p for p in corpus.pages(w) if p.id in grouping and grouping[p.id] in selected];results=[]\n for p in pages:\n  blocks=paragraph_blocks(p);lines=[l for b in blocks for l in b];raw=count(lines,'raw');glyph=count(lines,'glyph');sr=status(raw);sg=status(glyph)\n  if sr is None and sg is None:continue\n  results.append({'id':p.id,'sheet':grouping[p.id],'section':p.section,'paragraphs':len(blocks),'lines':len(lines),'raw':raw,'glyph':glyph,'raw_state':sr,'glyph_state':sg,'raw_bootstrap':boot(blocks,'raw',41001),'glyph_bootstrap':boot(blocks,'glyph',41001)})\n sheet_groups=collections.defaultdict(list)\n for r in results:\n  if r['raw_state'] is not None:sheet_groups[r['sheet']].append(r['raw_state'])\n rng=random.Random(41002); keys=sorted(sheet_groups); bootstraps=[]\n for _ in range(2000):\n  sampled=[sheet_groups[rng.choice(keys)] for _ in keys]; flat=[x for group in sampled for x in group]; bootstraps.append(sum(flat)/len(flat))\n bootstraps.sort();interval=[round(bootstraps[49],5),round(bootstraps[1949],5)] if bootstraps else None\n out['witnesses'][w]={'sheet_bootstrap_raw_cho_share_95':interval,'pages':len(pages),'evaluated_pages':len(results),'sheets_with_eligible_page':len({r['sheet'] for r in results}),'changed':[r['id'] for r in results if r['raw_state'] is not None and r['glyph_state'] is not None and r['raw_state']!=r['glyph_state']],'eligibility_changes':[r['id'] for r in results if (r['raw_state'] is None)!=(r['glyph_state'] is None)],'rows':results}\nprint(json.dumps(out,indent=2,sort_keys=True))\n",
+    "output_sha256": "4bb433ce63026aafb16c1e692967a93b42c59433d13f04ab65c8f2d7ed5b8cfc"
+  },
+  "results": {
+    "protocol": {
+      "candidate_sheets": 33,
+      "excluded_prior_sheets": 19,
+      "resampling": "1000 paragraph-block draws within each page; descriptive class stability conditional on at least five classified words, not a posterior probability",
+      "scan_adjudication": "not performed; independent readers remain required",
+      "selected_sheets": 6,
+      "selection": "sha256 P-L1-041-bifolio-v1:<sheet> modulo 4 = 0, after excluding all sheets containing f-number groups used in P-L1-033"
+    },
+    "witnesses": {
+      "it": {
+        "changed": [],
+        "eligibility_changes": [],
+        "evaluated_pages": 19,
+        "pages": 28,
+        "rows": [
+          {
+            "glyph": [
+              19,
+              5
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f44r",
+            "lines": 11,
+            "paragraphs": 3,
+            "raw": [
+              19,
+              8
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              22,
+              6
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f44v",
+            "lines": 13,
+            "paragraphs": 3,
+            "raw": [
+              22,
+              6
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              11,
+              3
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f45r",
+            "lines": 11,
+            "paragraphs": 3,
+            "raw": [
+              11,
+              3
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              21,
+              4
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f45v",
+            "lines": 11,
+            "paragraphs": 3,
+            "raw": [
+              21,
+              4
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              3,
+              11
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 0,
+            "id": "f50r",
+            "lines": 10,
+            "paragraphs": 1,
+            "raw": [
+              3,
+              14
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              6,
+              12
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 0,
+            "id": "f50v",
+            "lines": 11,
+            "paragraphs": 1,
+            "raw": [
+              6,
+              13
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              13,
+              2
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f52r",
+            "lines": 8,
+            "paragraphs": 1,
+            "raw": [
+              13,
+              4
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              13,
+              7
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f52v",
+            "lines": 14,
+            "paragraphs": 2,
+            "raw": [
+              13,
+              8
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              12,
+              1
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f53r",
+            "lines": 9,
+            "paragraphs": 1,
+            "raw": [
+              12,
+              2
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              15,
+              9
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f53v",
+            "lines": 13,
+            "paragraphs": 1,
+            "raw": [
+              15,
+              14
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              8,
+              7
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.746,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f55r",
+            "lines": 13,
+            "paragraphs": 2,
+            "raw": [
+              8,
+              7
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.746,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              1,
+              9
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f55v",
+            "lines": 12,
+            "paragraphs": 2,
+            "raw": [
+              1,
+              11
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              57,
+              35
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f58r",
+            "lines": 41,
+            "paragraphs": 3,
+            "raw": [
+              57,
+              40
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "S",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              31,
+              35
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.268,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f58v",
+            "lines": 39,
+            "paragraphs": 6,
+            "raw": [
+              31,
+              42
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.078,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              2,
+              12
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f65v",
+            "lines": 6,
+            "paragraphs": 2,
+            "raw": [
+              2,
+              13
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              8,
+              54
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f105r",
+            "lines": 37,
+            "paragraphs": 12,
+            "raw": [
+              8,
+              72
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              9,
+              51
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f105v",
+            "lines": 38,
+            "paragraphs": 10,
+            "raw": [
+              9,
+              73
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              24,
+              92
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f114r",
+            "lines": 45,
+            "paragraphs": 12,
+            "raw": [
+              24,
+              107
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              22,
+              96
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f114v",
+            "lines": 41,
+            "paragraphs": 11,
+            "raw": [
+              22,
+              114
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          }
+        ],
+        "sheet_bootstrap_raw_cho_share_95": [
+          0.15,
+          0.89474
+        ],
+        "sheets_with_eligible_page": 5
+      },
+      "zl": {
+        "changed": [],
+        "eligibility_changes": [],
+        "evaluated_pages": 19,
+        "pages": 28,
+        "rows": [
+          {
+            "glyph": [
+              18,
+              5
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f44r",
+            "lines": 11,
+            "paragraphs": 3,
+            "raw": [
+              18,
+              7
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              22,
+              6
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f44v",
+            "lines": 13,
+            "paragraphs": 3,
+            "raw": [
+              22,
+              6
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              12,
+              3
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f45r",
+            "lines": 11,
+            "paragraphs": 3,
+            "raw": [
+              12,
+              3
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              21,
+              4
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f45v",
+            "lines": 11,
+            "paragraphs": 2,
+            "raw": [
+              21,
+              4
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "44"
+          },
+          {
+            "glyph": [
+              3,
+              12
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 0,
+            "id": "f50r",
+            "lines": 10,
+            "paragraphs": 1,
+            "raw": [
+              3,
+              15
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              6,
+              12
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 0,
+            "id": "f50v",
+            "lines": 11,
+            "paragraphs": 1,
+            "raw": [
+              6,
+              13
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              12,
+              2
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f52r",
+            "lines": 8,
+            "paragraphs": 1,
+            "raw": [
+              12,
+              4
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              13,
+              7
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f52v",
+            "lines": 14,
+            "paragraphs": 2,
+            "raw": [
+              13,
+              8
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              13,
+              2
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f53r",
+            "lines": 9,
+            "paragraphs": 1,
+            "raw": [
+              13,
+              3
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              16,
+              9
+            ],
+            "glyph_bootstrap": null,
+            "glyph_state": 1,
+            "id": "f53v",
+            "lines": 13,
+            "paragraphs": 1,
+            "raw": [
+              16,
+              14
+            ],
+            "raw_bootstrap": null,
+            "raw_state": 1,
+            "section": "H",
+            "sheet": "52"
+          },
+          {
+            "glyph": [
+              7,
+              7
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.25,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f55r",
+            "lines": 13,
+            "paragraphs": 2,
+            "raw": [
+              7,
+              7
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.25,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              0,
+              10
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f55v",
+            "lines": 12,
+            "paragraphs": 2,
+            "raw": [
+              0,
+              12
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "50"
+          },
+          {
+            "glyph": [
+              57,
+              36
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 1,
+            "id": "f58r",
+            "lines": 41,
+            "paragraphs": 3,
+            "raw": [
+              57,
+              43
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 1.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 1,
+            "section": "S",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              29,
+              34
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.263,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f58v",
+            "lines": 39,
+            "paragraphs": 4,
+            "raw": [
+              29,
+              41
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.075,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              2,
+              13
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f65v",
+            "lines": 6,
+            "paragraphs": 2,
+            "raw": [
+              2,
+              14
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "H",
+            "sheet": "58"
+          },
+          {
+            "glyph": [
+              8,
+              54
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f105r",
+            "lines": 37,
+            "paragraphs": 10,
+            "raw": [
+              8,
+              72
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              9,
+              51
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f105v",
+            "lines": 38,
+            "paragraphs": 10,
+            "raw": [
+              9,
+              73
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              23,
+              90
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f114r",
+            "lines": 45,
+            "paragraphs": 13,
+            "raw": [
+              23,
+              107
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          },
+          {
+            "glyph": [
+              22,
+              93
+            ],
+            "glyph_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "glyph_state": 0,
+            "id": "f114v",
+            "lines": 41,
+            "paragraphs": 12,
+            "raw": [
+              22,
+              112
+            ],
+            "raw_bootstrap": {
+              "cho_fraction_given_eligible": 0.0,
+              "eligible_draws": 1000
+            },
+            "raw_state": 0,
+            "section": "S",
+            "sheet": "105"
+          }
+        ],
+        "sheet_bootstrap_raw_cho_share_95": [
+          0.05263,
+          0.89474
+        ],
+        "sheets_with_eligible_page": 5
+      }
+    }
+  }
+}
