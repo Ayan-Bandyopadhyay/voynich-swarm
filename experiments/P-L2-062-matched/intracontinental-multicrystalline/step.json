@@ -1,0 +1,164 @@
+{
+  "title": "Length-standardized adjacent-line overlap after common-type removal",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "Extend PRs #1152, #1157 and #1161 by standardizing post-exclusion adjacent-line overlap over a common distribution of retained line lengths. Remove each sample's 25 most frequent types, retaining the same barrier treatment; keep adjacent pairs whose two resulting lines each have one to ten tokens. Bin each line as 1–5 or 6–10 tokens, giving four ordered pair bins; use their empirical weights in the ZL practice sample (0.2294, 0.1227, 0.1590, 0.4889 for short-short, short-medium, medium-short, medium-medium). The weighted average shared-type counts are ZL 0.160966, IT 0.150746, A1 0.312906, Gr1 0.239599, Er1 0.195392 and B1 0.195603. Each sample contains all four bins; cell counts and means are included. Conditional page-resampling 95% intervals from 1,999 draws are ZL [0.1187,0.1986], IT [0.1082,0.1950], A1 [0.2342,0.4145], Gr1 [0.1812,0.3000], Er1 [0.1285,0.2601], B1 [0.1578,0.2348]. They hold excluded word rankings and ZL weights fixed, resample pages rather than physical leaves, and are not formal differences or simultaneous intervals. Different manuscripts may share textual ancestors, and ZL/IT are correlated witnesses; the eight-page Er1 interval is especially conditional. Bins and support restrictions were chosen after inspecting available counts. This is an exploratory standardization of retained-token exposure, not exact length matching, frequency matching, topic matching or proof of a genre distinction. It excludes pairs with either line longer than ten retained tokens and does not measure hidden pages.",
+  "check": "Download the four CoReMA TEI_SOURCE files listed in sources and verify SHA-256; save analysis_code as /tmp/voy_corema_matched_lengths.py and run PYTHONPATH=. python3 /tmp/voy_corema_matched_lengths.py. Inspect counts by bin, vocabulary exclusion, and bootstrap conditioning. Repeat using independently selected physical bifolia, a held-out common weighting distribution, finer bins with adequate support, independently selected witnesses, and uncertainty for estimated weights and type ranks.",
+  "sources": {
+    "editorial_declaration": "https://gams.uni-graz.at/o:corema.editorialdec",
+    "A1": {
+      "url": "https://gams.uni-graz.at/o:corema.a1/TEI_SOURCE",
+      "sha256": "25e99ea57a8704bc6a8d7f25f92ef91ebe00c74c55279febc648728c4ad8226a"
+    },
+    "Gr1": {
+      "url": "https://gams.uni-graz.at/o:corema.gr1/TEI_SOURCE",
+      "sha256": "166f3e8ac537bdee833ca82b04fc005e0a3654c0ee7d54f5fb7bc2055aae96f9"
+    },
+    "Er1": {
+      "url": "https://gams.uni-graz.at/o:corema.er1/TEI_SOURCE",
+      "sha256": "ca3a865332d40b7138adb1705b785cfbd345db23886e1370073a3729bbdb0cff"
+    },
+    "B1": {
+      "url": "https://gams.uni-graz.at/o:corema.b1/TEI_SOURCE",
+      "sha256": "f0ff2299af952cb9ae1f71fb81cf2adb6dc6434a28f2276c5492b7391c8ca4393"
+    },
+    "prior": [
+      "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1152",
+      "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1157",
+      "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1161"
+    ],
+    "script_sha256": "265cb11ee47ab5344320b330f34c77bcbc0a94d87441b0555de57eb1900cb2a7"
+  },
+  "analysis_code": "import collections,hashlib,json,random,re,statistics,unicodedata,xml.etree.ElementTree as ET\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\n\ndef normalize(s):\n s=unicodedata.normalize('NFKD',s.lower())\n return re.findall(r'[a-z]+',''.join(c for c in s if not unicodedata.combining(c)))\n\ndef tei_pages(path):\n root=ET.parse(path).getroot().find('.//{*}text/{*}body'); pages=[];page=[];buffer=[]\n def flush():\n  if buffer:\n   words=normalize(''.join(buffer));page.append(words if words else None);buffer.clear()\n def walk(e):\n  nonlocal page\n  t=e.tag.rsplit('}',1)[-1]\n  if t=='pb':\n   flush()\n   if page:pages.append(page)\n   page=[]\n  elif t=='cb':flush();page.append(None)\n  elif t=='lb':flush()\n  elif t in {'note','am','del','metamark','ptr','listTranspose','transpose'}:return\n  else:\n   if e.text:buffer.append(e.text)\n   for c in e:\n    walk(c)\n    if c.tail:buffer.append(c.tail)\n walk(root);flush()\n if page:pages.append(page)\n return pages\n\ndef vms_pages():\n by={};source={}\n for t in ('zl','it'):\n  ps=corpus.split_pages('practice',t)[1];source[t]=ps\n  by[t]={l.id:l.words for p in ps for l in p.lines if l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)}\n ids=set(by['zl'])&set(by['it'])\n return {t:[[(by[t].get(l.id) if l.id in ids else None) for l in p.lines] for p in source[t] if any(l.id in ids for l in p.lines)] for t in by}\n\ndef stat(pages):\n pairs=[(a,b) for pg in pages for a,b in zip(pg,pg[1:]) if a and b]\n vals=[len(set(a)&set(b)) for a,b in pairs]\n lines=[l for pg in pages for l in pg if l]\n return {'pages':sum(any(l for l in p) for p in pages),'lines':len(lines),'tokens':sum(len(l) for l in lines),'mean_line_tokens':sum(len(l) for l in lines)/len(lines),'pairs':len(pairs),'mean_shared_types':statistics.mean(vals),'pairs_any':sum(v>0 for v in vals)}\n\ndef shuffle(pages,rng,stratified):\n out=[]\n for page in pages:\n  vals=collections.defaultdict(list)\n  for line in page:\n   if line: vals[(min((len(line)-1)//5,4) if stratified else 0)].append(line)\n  for v in vals.values():rng.shuffle(v)\n  pos=collections.Counter();new=[]\n  for line in page:\n   if not line:new.append(None);continue\n   k=min((len(line)-1)//5,4) if stratified else 0\n   new.append(vals[k][pos[k]]);pos[k]+=1\n  out.append(new)\n return out\n\ndef measure(pages):\n obs=stat(pages); out={'observed':obs}\n for strat in (False,True):\n  rng=random.Random(2911062); sims=[stat(shuffle(pages,rng,strat))['mean_shared_types'] for _ in range(999)]\n  out['length_bin_null' if strat else 'page_line_null']={'mean':statistics.mean(sims),'min':min(sims),'max':max(sims),'p_upper':(1+sum(x>=obs['mean_shared_types'] for x in sims))/1000}\n return out\n\n\ndef omit_common(pages,k):\n counts=collections.Counter(w for pg in pages for line in pg if line for w in line)\n excluded=sorted(counts,key=lambda w:(-counts[w],w))[:k]\n reject=set(excluded)\n out=[[(list(w for w in line if w not in reject) or None) if line else None for line in pg] for pg in pages]\n return out,excluded\n\n\nv=vms_pages();v.update({name:tei_pages('/tmp/corema_'+name+'.xml') for name in ('a1','gr1','er1','b1')})\nv={name:omit_common(pages,25)[0] for name,pages in v.items()}\ndef grouped(page):\n out=collections.defaultdict(list)\n for a,b in zip(page,page[1:]):\n  if not a or not b or len(a)>10 or len(b)>10:continue\n  key=('s' if len(a)<=5 else 'm')+('s' if len(b)<=5 else 'm')\n  out[key].append(len(set(a)&set(b)))\n return out\n\ndef merge(gs):\n out=collections.defaultdict(list)\n for g in gs:\n  for k,v in g.items():out[k].extend(v)\n return out\nbase=merge([grouped(p) for p in v['zl']]);n=sum(map(len,base.values()));weights={k:len(z)/n for k,z in base.items()}\ndef value(g):\n if any(not g.get(k) for k in weights):return None\n return sum(weights[k]*statistics.mean(g[k]) for k in weights)\nout={}\nfor name,pages in v.items():\n groups=[grouped(p) for p in pages];pooled=merge(groups);rng=random.Random(2911161);boots=[]\n for _ in range(1999):\n  t=value(merge([rng.choice(groups) for _ in groups]))\n  if t is not None:boots.append(t)\n boots.sort()\n out[name]={'pairs_by_bin':{k:len(v) for k,v in pooled.items()},'mean_by_bin':{k:statistics.mean(v) for k,v in pooled.items()},'matched_mean':value(pooled),'valid_bootstraps':len(boots),'page_bootstrap_95':[boots[int(.025*len(boots))],boots[int(.975*len(boots))]] if boots else None}\nprint(json.dumps({'weights':weights,'results':out},indent=2))\n",
+  "analysis_output": {
+    "weights": {
+      "mm": 0.48893360160965793,
+      "ms": 0.158953722334004,
+      "ss": 0.22937625754527163,
+      "sm": 0.1227364185110664
+    },
+    "results": {
+      "zl": {
+        "pairs_by_bin": {
+          "mm": 243,
+          "ms": 79,
+          "ss": 114,
+          "sm": 61
+        },
+        "mean_by_bin": {
+          "mm": 0.23045267489711935,
+          "ms": 0.11392405063291139,
+          "ss": 0.07017543859649122,
+          "sm": 0.11475409836065574
+        },
+        "matched_mean": 0.16096579476861167,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.11867704689614177,
+          0.19860034162319495
+        ]
+      },
+      "it": {
+        "pairs_by_bin": {
+          "mm": 255,
+          "ms": 77,
+          "ss": 110,
+          "sm": 59
+        },
+        "mean_by_bin": {
+          "mm": 0.2235294117647059,
+          "ms": 0.14285714285714285,
+          "ss": 0.045454545454545456,
+          "sm": 0.06779661016949153
+        },
+        "matched_mean": 0.15074602162312872,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.10823127716939097,
+          0.19499676338486763
+        ]
+      },
+      "a1": {
+        "pairs_by_bin": {
+          "mm": 431,
+          "ms": 107,
+          "sm": 110,
+          "ss": 24
+        },
+        "mean_by_bin": {
+          "mm": 0.42923433874709976,
+          "ms": 0.22429906542056074,
+          "sm": 0.08181818181818182,
+          "ss": 0.25
+        },
+        "matched_mean": 0.3129063975345647,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.23421581867860805,
+          0.41450604217301484
+        ]
+      },
+      "gr1": {
+        "pairs_by_bin": {
+          "ss": 2597,
+          "sm": 448,
+          "mm": 172,
+          "ms": 445
+        },
+        "mean_by_bin": {
+          "ss": 0.09587986137851368,
+          "sm": 0.21428571428571427,
+          "mm": 0.3372093023255814,
+          "ms": 0.1662921348314607
+        },
+        "matched_mean": 0.23959893739513238,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.1811976730828277,
+          0.29995127860589443
+        ]
+      },
+      "er1": {
+        "pairs_by_bin": {
+          "mm": 73,
+          "ms": 64,
+          "ss": 55,
+          "sm": 59
+        },
+        "mean_by_bin": {
+          "mm": 0.2465753424657534,
+          "ms": 0.15625,
+          "ss": 0.12727272727272726,
+          "sm": 0.1694915254237288
+        },
+        "matched_mean": 0.1953916140424878,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.1285261719699331,
+          0.26009036268734476
+        ]
+      },
+      "b1": {
+        "pairs_by_bin": {
+          "sm": 74,
+          "mm": 176,
+          "ms": 73,
+          "ss": 33
+        },
+        "mean_by_bin": {
+          "sm": 0.10810810810810811,
+          "mm": 0.23863636363636365,
+          "ms": 0.1506849315068493,
+          "ss": 0.18181818181818182
+        },
+        "matched_mean": 0.19560284361075408,
+        "valid_bootstraps": 1999,
+        "page_bootstrap_95": [
+          0.1577998189546439,
+          0.23479279522959656
+        ]
+      }
+    }
+  }
+}
