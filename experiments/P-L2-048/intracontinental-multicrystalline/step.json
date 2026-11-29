@@ -1,0 +1,77 @@
+{
+  "title": "Count-state calibration with regenerated geometry and matched-witness lag-20 replication",
+  "program": "L2",
+  "on_path": true,
+  "hard": false,
+  "statement": "A synthetic count-only alternative exposes what exact slot-count conditioning removes. For each independent book, generate 50 paragraphs with 2–6 independently drawn lines, each with 6–12 words of 3–8 characters, including regenerated endpoint slots. The baseline draws each character as o with probability 0.2. The alternative switches a latent binary state with probability 0.1 per word and draws each character with probability 0.05 or 0.35 according to state; positions are otherwise independent. Predeclared one-sided tests use mean correlations for lags 1–5, lag 20, and the maximum of the six individual lag correlations, recomputing the same statistic for each permutation. Over 100 books per condition and 99 permutations, the baseline rejects in 2, 6, 5 fixed-slot tests and 5, 3, 4 edge-fixed line-inventory tests; the count-state alternative rejects in 3, 5, 4 fixed-slot tests and 11, 2, 51 line-inventory tests respectively. The fixed-slot result is expected: it conditions on the generated counts and tests word arrangements within equal-length, equal-count slots, so it is insensitive to this count-only mechanism under its assumptions. The inventory test moves those counts and tests a different null. Wilson intervals and seeds are printed by the code. A separate repeat of the previously exploratory 12-folio matched-witness lag-20 analysis with a fresh permutation seed and 999 draws yields fixed-slot p values 0.629 for ZL shared, 0.099 IT native, 0.034 IT shared, and 0.027 IT shared after ZL paragraph flags; these correlated-witness values remain exploratory and are not a joint manuscript claim. This synthetic run retains 100 books and 99 permutations rather than increasing both as requested; the witness run improves permutation resolution only. No hidden pages are accessed.",
+  "check": "Independently reproduce the code with the stated runtime, increase books and permutation resolution, use additional geometry and count mechanisms, and assess the joint max statistic and witness lag-20 discrepancy on new data before any preregistered manuscript claim.",
+  "reproduce": {
+    "runtime_commit": "549be4e",
+    "setup": "Use the pinned public inputs and project checkout at runtime_commit; extract scripts to one directory. Set PYTHONPATH to that directory and the checkout root. Run python3 count_cal.py and python3 lag20_rep.py. The latter reads harmonize.py before its output block. The count simulation uses only generated data; the witness run uses practice-training folios only.",
+    "scripts": {
+      "decompose.py": "\"\"\"Public comparison on fixed line eligibility sets and intact-word nulls.\"\"\"\nfrom collections import Counter\nfrom dataclasses import replace\nfrom hashlib import sha256\nimport json\nfrom math import sqrt\nfrom pathlib import Path\nfrom random import Random\nfrom statistics import mean\nimport sys\n\nfrom vs import corpus, dsl, gaps\n\nED = ('zl', 'it', 'rf')\nLAGS = tuple(range(1, 6))\nNU = 400\n\ndef scenario(pages, ids):\n    # Keep a physical placeholder for excluded P lines, so they still\n    # separate paragraph runs in the project statistic.\n    return [replace(p, lines=[ln if ln.id in ids or ln.unit!='P' or not ln.words\n                              else replace(ln, words=['?']*len(ln.words)) for ln in p.lines]) for p in pages]\n\ndef line_sets(pages):\n    groups={}\n    for edit,ps in pages.items():\n        groups[edit]=gaps.eligible_line_ids(ps)\n    return groups\n\ndef v1_correlation(runs):\n    cache={}\n    for run in runs:\n        offset=0\n        h=[]\n        for w in run:\n            positions=cache.get(w)\n            if positions is None:\n                positions=tuple(i for i,c in enumerate(w) if c=='o')\n                cache[w]=positions\n            h.extend(offset+i for i in positions)\n            offset+=len(w)+1\n        if len(h)<4:\n            continue\n        n=len(h)-1\n        total=h[-1]-h[0]\n        yield [n*(b-a)-total for a,b in zip(h,h[1:])],n*n\n\ndef score(words, geometry):\n    corr=[]\n    centered=list(v1_correlation([words[i] for i in indexes] for indexes in geometry))\n    for k in LAGS:\n        xx=yy=xy=count=0\n        for vals,divisor in centered:\n            if len(vals)<=k+1:\n                continue\n            u,v=vals[:-k],vals[k:]\n            count+=len(u)\n            xx+=sum(a*a for a in u)/divisor\n            yy+=sum(b*b for b in v)/divisor\n            xy+=sum(a*b for a,b in zip(u,v))/divisor\n        if count<25 or not(xx and yy):\n            return None\n        corr.append(xy/sqrt(xx*yy))\n    return mean(corr)\n\ndef null_test(words,geometry,groups,n=NU, seed=408):\n    baseline=score(words,geometry)\n    assert baseline is not None\n    rng=Random(seed)\n    extreme=0\n    vals=[]\n    for _ in range(n):\n        perm=words[:]\n        for ii in groups:\n            row=[words[i] for i in ii]\n            rng.shuffle(row)\n            for i,w in zip(ii,row):\n                perm[i]=w\n        value=score(perm,geometry)\n        if value is not None:\n            vals.append(value)\n        extreme+=value is None or value>=baseline-1e-14\n    return dict(p=(1+extreme)/(n+1),mean=mean(vals),excess=baseline-mean(vals),\n                defined=len(vals),seed=seed,permutations=n)\n\ndef evaluate(ps, ids, seeds):\n    toks=dsl.tokens(scenario(ps,ids))\n    words=[x['w'] for x in toks]\n    geometry=dsl._paragraph_gap_groups(toks)\n    within=dsl._paragraph_gap_groups(toks, by_line=True)\n    actual=score(words,geometry)\n    exact, by_lag=dsl._paragraph_gap_value(toks,'o')\n    assert abs(actual-exact)<1e-12\n    assert len(within)==len(ids)\n    legacy=gaps.paragraph_runs(ps,ids)\n    assert legacy==[[words[i] for i in run] for run in geometry]\n    eligible_words=sum(map(len,geometry))\n    result=dict(lines=len(ids),runs=len(geometry),words=eligible_words,\n                coefficient=actual,support=by_lag)\n    for para,group in [('paragraph',geometry),('line',within)]:\n        result[para]={s:null_test(words,geometry,group,seed=s) for s in seeds}\n    return result\n\ndef main():\n    root=Path(sys.argv[1])\n    ps={n:corpus.split_pages('practice',n)[1] for n in ED}\n    ids=line_sets(ps)\n    two=ids['zl']&ids['it']\n    all_three=two&ids['rf']\n    result=dict(input_sha256={n:sha256((root/corpus.TRANSLITERATIONS[n]).read_bytes()).hexdigest() for n in ED},\n                selection={},native={},matched_zl_it={},matched_three={},transfer_masks={})\n    eligible_page_ids={n:{ln.id:p.id for p in pgs for ln in p.lines if ln.id in ids[n]} for n,pgs in ps.items()}\n    result['selection']={n:dict(native_lines=len(ids[n]),by_page=Counter(eligible_page_ids[n].values()),\n                absent_from_zl_it=len(ids[n]-two),absent_from_three=len(ids[n]-all_three)) for n in ED}\n    for n in ED:\n        result['native'][n]=evaluate(ps[n], ids[n], (408,19026011,28027))\n        if n in ('zl','it'):\n            result['matched_zl_it'][n]=evaluate(ps[n], two, (408,19026011,28027))\n        result['matched_three'][n]=evaluate(ps[n], all_three, (408,))\n    for n,target in [('zl','it'),('it','zl')]:\n        # Endpoints of mask-transfer are explicitly reported; same intersection\n        # by definition, and original weights/row boundaries are preserved.\n        before=result['native'][n]\n        after=result['matched_zl_it'][n]\n        dropped=ids[n]-ids[target]\n        lookup=eligible_page_ids[n]\n        result['transfer_masks'][n]=dict(\n            dropped_folios=Counter(lookup[i] for i in dropped),dropped_line_ids=sorted(dropped),\n            coefficient_difference=after['coefficient']-before['coefficient'])\n    print(json.dumps(result,indent=2))\n\nif __name__=='__main__':\n    main()\n",
+      "count_cal.py": "from collections import defaultdict\nfrom random import Random\nfrom statistics import mean\nfrom math import sqrt\nfrom decompose import v1_correlation\nimport json\n\ndef setup(seed,effect):\n r=Random(seed); words=[]; rows=[]; geom=[]\n for _ in range(50):\n  run=[]; state=r.choice((0,1))\n  for line in range(r.randint(2,6)):\n   row=[]\n   for j in range(r.randint(6,12)):\n    if r.random()<.1:state=1-state\n    length=r.randint(3,8)\n    p=.2 if effect==0 else (.05 if state==0 else .35)\n    w=''.join('o' if r.random()<p else 'a' for _ in range(length))\n    row.append(len(words));run.append(len(words));words.append(w)\n   rows.append(row)\n  geom.append(run)\n return words,rows,geom\n\ndef score(words,geom):\n centered=list(v1_correlation([words[i] for i in run] for run in geom)); out=[]\n for lag in (1,2,3,4,5,20):\n  xx=yy=xy=count=0\n  for vals,div in centered:\n   if len(vals)<=lag+1:continue\n   u,v=vals[:-lag],vals[lag:];count+=len(u)\n   xx+=sum(a*a for a in u)/div;yy+=sum(a*a for a in v)/div;xy+=sum(a*b for a,b in zip(u,v))/div\n  out.append(xy/sqrt(xx*yy) if count>=25 and xx and yy else None)\n return [mean(out[:5]),out[5], max(out)] if all(v is not None for v in out) else [None]*3\n\ndef groups(words,rows):\n a=[]\n for row in rows:\n  bins=defaultdict(list)\n  for i in row[1:-1]: bins[(len(words[i]),words[i].count('o'))].append(i)\n  a.extend(v for v in bins.values() if len(v)>1)\n return a\n\ndef test(w,g,geo,seed):\n r=Random(seed);base=score(w,geo); wins=[0]*3\n for _ in range(99):\n  ww=w[:]\n  for group in g:\n   vv=[w[i] for i in group];r.shuffle(vv)\n   for i,x in zip(group,vv):ww[i]=x\n  vals=score(ww,geo)\n  for j in range(3): wins[j]+=vals[j] is None or vals[j]>=base[j]-1e-14\n return [(1+x)/100 for x in wins]\n\ndef wilson(k,n):\n z=1.96;p=k/n;den=1+z*z/n;c=(p+z*z/(2*n))/den;h=z*sqrt((p*(1-p)+z*z/(4*n))/n)/den\n return [round(c-h,4),round(c+h,4)]\nfor effect in (0,1):\n out={'count_state':effect,'results':{'count_conditioned':[0,0,0], 'line_inventory':[0,0,0]}}\n for b in range(100):\n  w,rows,geo=setup(450000+1000*effect+b,effect)\n  for name,gg in [('count_conditioned',groups(w,rows)),('line_inventory',[row[1:-1] for row in rows])]:\n   ps=test(w,gg,geo,650000+1000*effect+b)\n   for j,p in enumerate(ps):out['results'][name][j]+=p<=.05\n out['intervals']={n:[wilson(k,100) for k in v] for n,v in out['results'].items()}\n print(json.dumps(out),flush=True)\n",
+      "harmonize.py": "from dataclasses import replace\nfrom collections import defaultdict\nfrom vs import corpus,dsl,gaps\nfrom decompose import scenario,score,null_test\nimport json\nps={e:corpus.split_pages('practice',e)[0] for e in ('zl','it')}\nfolios=sorted({p.id for p in ps['zl']} & {p.id for p in ps['it']})[:12]\nps={e:[p for p in pp if p.id in folios] for e,pp in ps.items()}\nids={e:gaps.eligible_line_ids(pp) for e,pp in ps.items()}; shared=ids['zl']&ids['it']\nref={l.id:l for p in ps['zl'] for l in p.lines if l.unit=='P'}\nchanges=[]; new=[]\nfor p in ps['it']:\n lines=[]\n for l in p.lines:\n  if l.unit=='P' and l.id in ref:\n   r=ref[l.id]\n   if (r.para_start,r.para_end)!=(l.para_start,l.para_end):changes.append({'line':l.id,'shared':l.id in shared,'zl':[r.para_start,r.para_end],'it':[l.para_start,l.para_end]})\n   l=replace(l,para_start=r.para_start,para_end=r.para_end)\n  lines.append(l)\n new.append(replace(p,lines=lines))\n\ndef calc(pages,retained):\n ts=dsl.tokens(scenario(pages,retained)); w=[x['w'] for x in ts];geom=dsl._paragraph_gap_groups(ts);rows=dsl._paragraph_gap_groups(ts,by_line=True);gg=[]\n for row in rows:\n  bins=defaultdict(list)\n  for i in row[1:-1]: bins[(len(w[i]),w[i].count('o'))].append(i)\n  gg += [v for v in bins.values() if len(v)>1]\n return {'lines':len(retained),'runs':len(geom),'score':score(w,geom),'line_inventory':null_test(w,geom,rows,n=99,seed=260118),'fixed_slot':null_test(w,geom,gg,n=99,seed=260118)}\nout={'folios':folios,'native_eligibility_counts':{e:len(v) for e,v in ids.items()},'shared_lines':len(shared),'flag_changes_total':len(changes),'flag_changes_shared':sum(c['shared'] for c in changes),'flag_changes':changes,'it_native_mask':calc(ps['it'],ids['it']),'it_shared_mask':calc(ps['it'],shared),'it_shared_mask_zl_flags':calc(new,shared)}\nprint(json.dumps(out,indent=2))\n",
+      "lag20_rep.py": "from pathlib import Path\nexec(Path(__file__).with_name('harmonize.py').read_text().split('out={')[0])\nfrom math import sqrt\nfrom random import Random\nfrom decompose import v1_correlation\n\ndef score20(words,geometry):\n xx=yy=xy=count=0\n for vals,divisor in v1_correlation([words[i] for i in run] for run in geometry):\n  if len(vals)<=21:continue\n  u,v=vals[:-20],vals[20:];count+=len(u)\n  xx+=sum(a*a for a in u)/divisor;yy+=sum(b*b for b in v)/divisor;xy+=sum(a*b for a,b in zip(u,v))/divisor\n return (xy/sqrt(xx*yy) if count>=25 and xx and yy else None),count\n\ndef calc20(pages,retained):\n ts=dsl.tokens(scenario(pages,retained));w=[x['w'] for x in ts];geo=dsl._paragraph_gap_groups(ts);rows=dsl._paragraph_gap_groups(ts,by_line=True);gg=[]\n for row in rows:\n  bins=defaultdict(list)\n  for i in row[1:-1]:bins[(len(w[i]),w[i].count('o'))].append(i)\n  gg += [v for v in bins.values() if len(v)>1]\n obs,count=score20(w,geo);out={'observed':obs,'pairs':count}\n for name,group in [('line_inventory',rows),('fixed_slot',gg)]:\n  rng=Random(826118);vals=[]\n  for _ in range(999):\n   ww=w[:]\n   for g in group:\n    vv=[w[i] for i in g];rng.shuffle(vv)\n    for i,v in zip(g,vv):ww[i]=v\n   vals.append(score20(ww,geo)[0])\n  good=[v for v in vals if v is not None]\n  out[name]={'p':(1+sum(v is None or v>=obs-1e-14 for v in vals))/1000,'defined':len(good),'mean':sum(good)/len(good)}\n return out\nprint(json.dumps({'zl_shared':calc20(ps['zl'],shared),'it_native':calc20(ps['it'],ids['it']),'it_shared':calc20(ps['it'],shared),'it_shared_zl_flags':calc20(new,shared)},indent=2))\n"
+    },
+    "output": {
+      "synthetic": {
+        "zero_state": {
+          "fixed_slot": [
+            2,
+            6,
+            5
+          ],
+          "line_inventory": [
+            5,
+            3,
+            4
+          ]
+        },
+        "persistent_count_state": {
+          "fixed_slot": [
+            3,
+            5,
+            4
+          ],
+          "line_inventory": [
+            11,
+            2,
+            51
+          ]
+        },
+        "order": [
+          "mean_lags_1_to_5",
+          "lag_20",
+          "maximum_of_lags_1_to_5_and_20"
+        ],
+        "books_per_condition": 100,
+        "permutations_per_test": 99
+      },
+      "witness": {
+        "ZL_shared": {
+          "coefficient": -0.07279713572154962,
+          "pairs": 463,
+          "fixed_slot_p": 0.629
+        },
+        "IT_native": {
+          "coefficient": -0.03438112346653191,
+          "pairs": 600,
+          "fixed_slot_p": 0.099
+        },
+        "IT_shared": {
+          "coefficient": -0.04081234403010278,
+          "pairs": 450,
+          "fixed_slot_p": 0.034
+        },
+        "IT_shared_ZL_flags": {
+          "coefficient": -0.03594945732352886,
+          "pairs": 474,
+          "fixed_slot_p": 0.027
+        },
+        "permutations": 999,
+        "seed": 826118
+      }
+    }
+  }
+}
