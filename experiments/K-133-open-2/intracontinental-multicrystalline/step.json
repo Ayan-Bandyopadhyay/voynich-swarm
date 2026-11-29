@@ -3,7 +3,7 @@
   "program": "G",
   "on_path": false,
   "hard": false,
-  "statement": "Bosi section 2.5 connects distinct types when they differ by one substitution, or one character is added or removed at either word edge; this is not unrestricted edit distance. On 35 public training bifolia, estimate independent glyph probabilities for each absolute position conditional on word length from unique ZL types. On 17 disjoint test bifolia select the first 1,000 distinct certain paragraph types of 3\u201312 EVA characters in corpus order, and generate 30 vocabularies by length-conditioned independent draws with uniqueness rejection, matching that test sample\u2019s type-length histogram exactly. The ZL graph has 1,659 edges, 776 nonisolated nodes and largest component 636; generated means are 233.3 edges (range 191\u2013284), 235.5 nonisolated nodes (207\u2013260) and largest component 98.5 (47\u2013161). On IT for the same sheets, observed edges/nonisolated/largest are 1,584/751/546 and generated means 205.1/217.0/76.4. Thus this simple position-only nonlanguage generator underproduces the tested network connectivity even after exact sample-size and type-length matching. This is a concrete comparison, not a reproduction of the thesis 8,065-type full-corpus table: page subset, transcription policy, sample size and 3\u201312 length restriction differ. The generated samples condition on the target length histogram, and IT and ZL are two readings of the same sheets; these results do not exclude copying, stem reuse or other structured nonlanguage generators. A subsequent exploratory control samples training vocabulary types of matching length and independently replaces each position with probability 0.3 using the same training position distributions, rejecting duplicates to match the held-out length histogram. Its 30 samples average 341.6 edges (range 287\u2013410) for ZL and 302.3 (253\u2013345) for IT, still below the observed graphs. This fixed 0.3 mutation rate was chosen after the first comparison and is not a search over the family; exact training types may be emitted, while no test types are used to fit the generator.",
+  "statement": "Bosi section 2.5 connects distinct types when they differ by one substitution, or one character is added or removed at either word edge; this is not unrestricted edit distance. On 35 public training bifolia, estimate independent glyph probabilities for each absolute position conditional on word length from unique ZL types. On 17 disjoint test bifolia select the first 1,000 distinct certain paragraph types of 3\u201312 EVA characters in corpus order, and generate 30 vocabularies by length-conditioned independent draws with uniqueness rejection, matching that test sample\u2019s type-length histogram exactly. The ZL graph has 1,659 edges, 776 nonisolated nodes and largest component 636; generated means are 233.3 edges (range 191\u2013284), 235.5 nonisolated nodes (207\u2013260) and largest component 98.5 (47\u2013161). On IT for the same sheets, observed edges/nonisolated/largest are 1,584/751/546 and generated means 205.1/217.0/76.4. Thus this simple position-only nonlanguage generator underproduces the tested network connectivity even after exact sample-size and type-length matching. This is a concrete comparison, not a reproduction of the thesis 8,065-type full-corpus table: page subset, transcription policy, sample size and 3\u201312 length restriction differ. The generated samples condition on the target length histogram, and IT and ZL are two readings of the same sheets; these results do not exclude copying, stem reuse or other structured nonlanguage generators. A subsequent exploratory control samples training vocabulary types of matching length and independently replaces each position with probability 0.3 using the same training position distributions, rejecting duplicates to match the held-out length histogram. Its 30 samples average 341.6 edges (range 287\u2013410) for ZL and 302.3 (253\u2013345) for IT, still below the observed graphs. This fixed 0.3 mutation rate was chosen after the first comparison and is not a search over the family; exact training types may be emitted, while no test types are used to fit the generator. A further exploratory 5% replacement rate increases mean simulated edges to 723.9 (range 661\u2013795) for ZL and 675.0 (625\u2013761) for IT. The marked sensitivity to this rate cautions against extrapolating from either selected parameter setting.",
   "check": "Repeat using predeclared sheet splits and original full-sample preprocessing, with additional nonlanguage models that explicitly reuse and modify stems, plus independently chosen historical texts. Match vocabulary size and length histogram; report component conventions and uncertainty across sheets.",
   "source": "Gianluca Bosi, 2015, section 2.5, https://amslaurea.unibo.it/9022/1/Bosi_Gianluca_tesi.pdf",
   "python": "import collections,itertools,json,random,re,statistics\nfrom vs import corpus,ivtff\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(13302).shuffle(keys);test=set(keys[:len(keys)//3]);train=set(keys[len(keys)//3:]);assert train.isdisjoint(test)\ndef words(p):return [w for l in p.lines if l.unit=='P' for w in l.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w) and 3<=len(w)<=12]\ntraining=sorted({w for p in pages if mp[re.match(r'(f\\d+)',p.id).group(1)] in train for w in words(p)})\nbylen=collections.defaultdict(list)\nfor w in training:bylen[len(w)].append(w)\ndef firsttypes(pages):\n seen=set();result=[]\n for p in pages:\n  for w in words(p):\n   if w not in seen:result.append(w);seen.add(w)\n   if len(result)==1000:return result\n raise RuntimeError('insufficient types')\ndef graph(vocab):\n v=set(vocab);assert len(v)==len(vocab);buckets=collections.defaultdict(list)\n for w in sorted(v):\n  for i in range(len(w)):buckets[w[:i]+'*'+w[i+1:]].append(w)\n edges=set()\n for group in buckets.values():\n  edges.update(itertools.combinations(group,2))\n for w in sorted(v):\n  for u in (w[1:],w[:-1]):\n   if u in v and u!=w:edges.add(tuple(sorted((u,w))))\n parent={w:w for w in v};degree=collections.Counter()\n def root(w):\n  while parent[w]!=w:parent[w]=parent[parent[w]];w=parent[w]\n  return w\n for a,b in edges:\n  degree[a]+=1;degree[b]+=1;aa=root(a);bb=root(b);parent[aa]=bb\n comps=collections.Counter(root(w) for w in v);sizes=sorted(comps.values(),reverse=True);n=len(v)\n return {'edges':len(edges),'density':2*len(edges)/(n*(n-1)),'nonisolated':len(degree),'components_including_isolates':len(sizes),'largest_component':sizes[0],'second_component':sizes[1]}\ndef generate(lengths,rng):\n out=set()\n for L,n in sorted(collections.Counter(lengths).items()):\n  pool=bylen.get(L)\n  if not pool:raise ValueError(('no training length',L))\n  generated=set();attempts=0\n  while len(generated)<n and attempts<1000000:\n   w=''.join(rng.choice(pool)[i] for i in range(L));generated.add(w);attempts+=1\n  if len(generated)!=n:raise ValueError(('exhausted',L,n,len(generated)))\n  out.update(generated)\n assert len(out)==len(lengths);return sorted(out)\nout={'training_bifolia':len(train),'test_bifolia':len(test),'train_unique_types':len(training),'sample':'first 1000 distinct eligible types on test pages in corpus order; length 3\u201312 EVA characters','seed':13302,'replicates':30,'generator':'independent glyphs at each absolute position, length-conditioned probabilities from training unique types; unique rejection sampling matches each target type-length count exactly; target length histogram is conditioned on test sample','witnesses':{}}\nfor tr in ('zl','it'):\n ps,_=corpus.split_pages('practice',tr);v=firsttypes([p for p in ps if mp[re.match(r'(f\\d+)',p.id).group(1)] in test]);rng=random.Random(13303);obs=graph(v);samples=[graph(generate([len(w) for w in v],rng)) for _ in range(30)]\n out['witnesses'][tr]={'lengths':dict(sorted(collections.Counter(map(len,v)).items())),'observed':obs,'generated':{k:{'mean':statistics.mean(d[k] for d in samples),'min':min(d[k] for d in samples),'max':max(d[k] for d in samples)} for k in obs}}\nprint(json.dumps(out,indent=2))\n",
@@ -125,7 +125,7 @@
     }
   },
   "script_sha256": "e118e0af4791059e452c1de7dbf5c378aa3738ce99d7b5814f9a4cc373a08239",
-  "reproduction": "Run the embedded Python from repository root with pinned ZL, IT and LSI files; emits graph metrics and 30 generator simulations per witness. The python_mutation field runs the training-type replacement generator.",
+  "reproduction": "Run the embedded Python from repository root with pinned ZL, IT and LSI files; emits graph metrics and 30 generator simulations per witness. The python_mutation field runs the training-type replacement generator. The python_mutation05 field evaluates the 5% setting.",
   "python_mutation": "import collections,itertools,json,random,re,statistics\nfrom vs import corpus,ivtff\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(13302).shuffle(keys);test=set(keys[:len(keys)//3]);train=set(keys[len(keys)//3:]);assert train.isdisjoint(test)\ndef words(p):return [w for l in p.lines if l.unit=='P' for w in l.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w) and 3<=len(w)<=12]\ntraining=sorted({w for p in pages if mp[re.match(r'(f\\d+)',p.id).group(1)] in train for w in words(p)})\nbylen=collections.defaultdict(list)\nfor w in training:bylen[len(w)].append(w)\ndef firsttypes(pages):\n seen=set();result=[]\n for p in pages:\n  for w in words(p):\n   if w not in seen:result.append(w);seen.add(w)\n   if len(result)==1000:return result\n raise RuntimeError('insufficient types')\ndef graph(vocab):\n v=set(vocab);assert len(v)==len(vocab);buckets=collections.defaultdict(list)\n for w in sorted(v):\n  for i in range(len(w)):buckets[w[:i]+'*'+w[i+1:]].append(w)\n edges=set()\n for group in buckets.values():\n  edges.update(itertools.combinations(group,2))\n for w in sorted(v):\n  for u in (w[1:],w[:-1]):\n   if u in v and u!=w:edges.add(tuple(sorted((u,w))))\n parent={w:w for w in v};degree=collections.Counter()\n def root(w):\n  while parent[w]!=w:parent[w]=parent[parent[w]];w=parent[w]\n  return w\n for a,b in edges:\n  degree[a]+=1;degree[b]+=1;aa=root(a);bb=root(b);parent[aa]=bb\n comps=collections.Counter(root(w) for w in v);sizes=sorted(comps.values(),reverse=True);n=len(v)\n return {'edges':len(edges),'density':2*len(edges)/(n*(n-1)),'nonisolated':len(degree),'components_including_isolates':len(sizes),'largest_component':sizes[0],'second_component':sizes[1]}\ndef generate(lengths,rng):\n out=set()\n for L,n in sorted(collections.Counter(lengths).items()):\n  pool=bylen.get(L)\n  if not pool:raise ValueError(('no training length',L))\n  generated=set();attempts=0\n  while len(generated)<n and attempts<1000000:\n   base=rng.choice(pool); w=''.join((rng.choice(pool)[i] if rng.random()<0.3 else c) for i,c in enumerate(base));generated.add(w);attempts+=1\n  if len(generated)!=n:raise ValueError(('exhausted',L,n,len(generated)))\n  out.update(generated)\n assert len(out)==len(lengths);return sorted(out)\nout={'training_bifolia':len(train),'test_bifolia':len(test),'train_unique_types':len(training),'sample':'first 1000 distinct eligible types on test pages in corpus order; length 3\u201312 EVA characters','seed':13302,'replicates':30,'generator':'training type sampled by length with independent 0.3 replacement at each character from the corresponding training position; unique rejection sampling matches target type-length counts; target histogram is conditioned on test sample','witnesses':{}}\nfor tr in ('zl','it'):\n ps,_=corpus.split_pages('practice',tr);v=firsttypes([p for p in ps if mp[re.match(r'(f\\d+)',p.id).group(1)] in test]);rng=random.Random(13303);obs=graph(v);samples=[graph(generate([len(w) for w in v],rng)) for _ in range(30)]\n out['witnesses'][tr]={'lengths':dict(sorted(collections.Counter(map(len,v)).items())),'observed':obs,'generated':{k:{'mean':statistics.mean(d[k] for d in samples),'min':min(d[k] for d in samples),'max':max(d[k] for d in samples)} for k in obs}}\nprint(json.dumps(out,indent=2))\n",
   "script_mutation_sha256": "b99a82e3fafdf705d00c6020911aa9df24ba4b97c8b117e7f6114b8e61ab8425",
   "results_mutation": {
@@ -240,6 +240,125 @@
             "mean": 20,
             "min": 7,
             "max": 59
+          }
+        }
+      }
+    }
+  },
+  "python_mutation05": "import collections,itertools,json,random,re,statistics\nfrom vs import corpus,ivtff\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(13302).shuffle(keys);test=set(keys[:len(keys)//3]);train=set(keys[len(keys)//3:]);assert train.isdisjoint(test)\ndef words(p):return [w for l in p.lines if l.unit=='P' for w in l.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w) and 3<=len(w)<=12]\ntraining=sorted({w for p in pages if mp[re.match(r'(f\\d+)',p.id).group(1)] in train for w in words(p)})\nbylen=collections.defaultdict(list)\nfor w in training:bylen[len(w)].append(w)\ndef firsttypes(pages):\n seen=set();result=[]\n for p in pages:\n  for w in words(p):\n   if w not in seen:result.append(w);seen.add(w)\n   if len(result)==1000:return result\n raise RuntimeError('insufficient types')\ndef graph(vocab):\n v=set(vocab);assert len(v)==len(vocab);buckets=collections.defaultdict(list)\n for w in sorted(v):\n  for i in range(len(w)):buckets[w[:i]+'*'+w[i+1:]].append(w)\n edges=set()\n for group in buckets.values():\n  edges.update(itertools.combinations(group,2))\n for w in sorted(v):\n  for u in (w[1:],w[:-1]):\n   if u in v and u!=w:edges.add(tuple(sorted((u,w))))\n parent={w:w for w in v};degree=collections.Counter()\n def root(w):\n  while parent[w]!=w:parent[w]=parent[parent[w]];w=parent[w]\n  return w\n for a,b in edges:\n  degree[a]+=1;degree[b]+=1;aa=root(a);bb=root(b);parent[aa]=bb\n comps=collections.Counter(root(w) for w in v);sizes=sorted(comps.values(),reverse=True);n=len(v)\n return {'edges':len(edges),'density':2*len(edges)/(n*(n-1)),'nonisolated':len(degree),'components_including_isolates':len(sizes),'largest_component':sizes[0],'second_component':sizes[1]}\ndef generate(lengths,rng):\n out=set()\n for L,n in sorted(collections.Counter(lengths).items()):\n  pool=bylen.get(L)\n  if not pool:raise ValueError(('no training length',L))\n  generated=set();attempts=0\n  while len(generated)<n and attempts<1000000:\n   base=rng.choice(pool); w=''.join((rng.choice(pool)[i] if rng.random()<0.05 else c) for i,c in enumerate(base));generated.add(w);attempts+=1\n  if len(generated)!=n:raise ValueError(('exhausted',L,n,len(generated)))\n  out.update(generated)\n assert len(out)==len(lengths);return sorted(out)\nout={'training_bifolia':len(train),'test_bifolia':len(test),'train_unique_types':len(training),'sample':'first 1000 distinct eligible types on test pages in corpus order; length 3\u201312 EVA characters','seed':13302,'replicates':30,'generator':'training type sampled by length with independent 0.05 replacement at each character from the corresponding training position; unique rejection sampling matches target type-length counts; target histogram is conditioned on test sample','witnesses':{}}\nfor tr in ('zl','it'):\n ps,_=corpus.split_pages('practice',tr);v=firsttypes([p for p in ps if mp[re.match(r'(f\\d+)',p.id).group(1)] in test]);rng=random.Random(13303);obs=graph(v);samples=[graph(generate([len(w) for w in v],rng)) for _ in range(30)]\n out['witnesses'][tr]={'lengths':dict(sorted(collections.Counter(map(len,v)).items())),'observed':obs,'generated':{k:{'mean':statistics.mean(d[k] for d in samples),'min':min(d[k] for d in samples),'max':max(d[k] for d in samples)} for k in obs}}\nprint(json.dumps(out,indent=2))\n",
+  "script_mutation05_sha256": "6bfefab3be1a9c60535547e4cf1b0bbaae28582d3d8db9b5e0acdb6caee7c478",
+  "results_mutation05": {
+    "training_bifolia": 35,
+    "test_bifolia": 17,
+    "train_unique_types": 4770,
+    "sample": "first 1000 distinct eligible types on test pages in corpus order; length 3\u201312 EVA characters",
+    "seed": 13302,
+    "replicates": 30,
+    "generator": "training type sampled by length with independent 0.05 replacement at each character from the corresponding training position; unique rejection sampling matches target type-length counts; target histogram is conditioned on test sample",
+    "witnesses": {
+      "zl": {
+        "lengths": {
+          "3": 78,
+          "4": 179,
+          "5": 248,
+          "6": 230,
+          "7": 162,
+          "8": 63,
+          "9": 29,
+          "10": 9,
+          "12": 2
+        },
+        "observed": {
+          "edges": 1659,
+          "density": 0.0033213213213213215,
+          "nonisolated": 776,
+          "components_including_isolates": 265,
+          "largest_component": 636,
+          "second_component": 11
+        },
+        "generated": {
+          "edges": {
+            "mean": 723.9,
+            "min": 661,
+            "max": 795
+          },
+          "density": {
+            "mean": 0.0014492492492492492,
+            "min": 0.0013233233233233234,
+            "max": 0.0015915915915915915
+          },
+          "nonisolated": {
+            "mean": 565.5,
+            "min": 522,
+            "max": 594
+          },
+          "components_including_isolates": {
+            "mean": 506.76666666666665,
+            "min": 482,
+            "max": 546
+          },
+          "largest_component": {
+            "mean": 325.76666666666665,
+            "min": 180,
+            "max": 393
+          },
+          "second_component": {
+            "mean": 31.533333333333335,
+            "min": 9,
+            "max": 133
+          }
+        }
+      },
+      "it": {
+        "lengths": {
+          "3": 74,
+          "4": 166,
+          "5": 249,
+          "6": 227,
+          "7": 170,
+          "8": 70,
+          "9": 34,
+          "10": 7,
+          "12": 3
+        },
+        "observed": {
+          "edges": 1584,
+          "density": 0.003171171171171171,
+          "nonisolated": 751,
+          "components_including_isolates": 291,
+          "largest_component": 546,
+          "second_component": 69
+        },
+        "generated": {
+          "edges": {
+            "mean": 674.9666666666667,
+            "min": 625,
+            "max": 761
+          },
+          "density": {
+            "mean": 0.0013512846179512847,
+            "min": 0.0012512512512512512,
+            "max": 0.0015235235235235235
+          },
+          "nonisolated": {
+            "mean": 555.9666666666667,
+            "min": 529,
+            "max": 595
+          },
+          "components_including_isolates": {
+            "mean": 520.0333333333333,
+            "min": 475,
+            "max": 545
+          },
+          "largest_component": {
+            "mean": 307.9,
+            "min": 194,
+            "max": 371
+          },
+          "second_component": {
+            "mean": 27.3,
+            "min": 8,
+            "max": 119
           }
         }
       }
