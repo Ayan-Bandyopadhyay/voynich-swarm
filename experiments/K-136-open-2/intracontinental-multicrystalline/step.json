@@ -3,8 +3,8 @@
   "program": "J",
   "on_path": true,
   "hard": false,
-  "statement": "A public-data calibration adapts the pinned d2kx strict lag-one alignment statistic: for interior target words with an interior predecessor at edit distance at most one, compare mean relative word-index displacement of all tied closest matches to the mean displacement over all candidate slots; skip fully tied candidates. On 20 public physical bifolia (72 pages, 1,216 fully certain paragraph lines), independently shuffle interior word positions within each line, then in forward line order replace 0%, 5%, 15% or 30% of eligible interior tokens by exact copies from the preceding retained line. Copy source positions are nearest to the target index with Gaussian relative-position noise of standard deviation 0 or 0.1, or uniform over interior candidates. Each condition has 100 independent trials, with 200 bifolio bootstrap samples per trial; a detection requires the one-sided bootstrap upper 97.5th percentile below zero. The zero-copy baseline detects 3/100. At 5% exact copying, the localized and 0.1-noise conditions detect 100/100 each, whereas diffuse copying detects 7/100; diffuse 15% and 30% detect 7/100 and 6/100. This demonstrates strong power for the particular exact, localized interventions and weak power for this directionless location statistic under uniformly diffuse copying. It does not reproduce the paper\u2019s char-centre analysis, directional test, manuscript estimate or all possible copy processes. Copies have no mutation, filtered-out lines may cause retained lines to be non-adjacent, and the initial shuffle conditions on each original line\u2019s vocabulary and layout; those features constrain transfer to the historical hypothesis. Estimated probabilities have finite Monte Carlo uncertainty.",
-  "check": "Repeat with gap-preserving adjacent-line selection, physical character coordinates, copy mutation and stronger realistic nulls; calibrate both the directional and alignment statistics on independent sheet sets, reporting uncertainty and sensitivity curves.",
+  "statement": "A public-data calibration adapts the pinned d2kx strict lag-one alignment statistic: for interior target words with an interior predecessor at edit distance at most one, compare mean relative word-index displacement of all tied closest matches to the mean displacement over all candidate slots; skip fully tied candidates. On 20 public physical bifolia (72 pages, 1,216 fully certain paragraph lines), independently shuffle interior word positions within each line, then in forward line order replace 0%, 5%, 15% or 30% of eligible interior tokens by exact copies from the preceding retained line. Copy source positions are nearest to the target index with Gaussian relative-position noise of standard deviation 0 or 0.1, or uniform over interior candidates. Each condition has 100 independent trials, with 200 bifolio bootstrap samples per trial; a detection requires the one-sided bootstrap upper 97.5th percentile below zero. The zero-copy baseline detects 3/100. At 5% exact copying, the localized and 0.1-noise conditions detect 100/100 each, whereas diffuse copying detects 7/100; diffuse 15% and 30% detect 7/100 and 6/100. This demonstrates strong power for the particular exact, localized interventions and weak power for this directionless location statistic under uniformly diffuse copying. It does not reproduce the paper\u2019s char-centre analysis, directional test, manuscript estimate or all possible copy processes. Copies have no mutation, filtered-out lines may cause retained lines to be non-adjacent, and the initial shuffle conditions on each original line\u2019s vocabulary and layout; those features constrain transfer to the historical hypothesis. Estimated probabilities have finite Monte Carlo uncertainty. For the separate direction contrast, compute the source\u2019s exact candidate-count-matched difference in probability of a <=1-edit match (backward minus forward), over all target words on retained three-line sequences; the 2.5th percentile of 200 sheet-bootstrap replicates must exceed zero for detection. In 100 trials per condition, zero-copy and every 5% copy setting detect 0/100; at 30% copy, localized, Gaussian-noise and diffuse source choices detect 6/100, 50/100 and 70/100 respectively. The null\u2019s mean contrast is -0.00731, illustrating that this filtered-line and layout-conditioned calibration is not a zero-centered generic baseline. This evaluates the match-probability variant, not the source\u2019s full minimum-distance statistic or its paragraph-interior restriction; omitted lines may bridge actual gaps.",
+  "check": "Repeat on gap-preserving adjacent-line and paragraph selections, physical character coordinates, mutated copying, and independent sheets; calibrate the source\u2019s full expected-minimum-distance direction statistic and report uncertainty and sensitivity to baseline generation.",
   "source": "https://github.com/d2kx/voynich-research/blob/7489d4fdc2371fa391b2ccb527a7bde9d1445d9c/notes/SELF_CITATION_AUTOCOPY_TEST.md and same-revision tools/attack239_self_citation_autocopy.py",
   "python": "import collections, json, math, random, re\nfrom vs import corpus,ivtff\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(13602).shuffle(keys);chosen=set(keys[:20]);original=[]\nfor p in pages:\n k=mp[re.match(r'(f\\d+)',p.id).group(1)]\n if k not in chosen:continue\n lines=[]\n for line in p.lines:\n  if line.unit!='P':continue\n  if len(line.words)<4 or any(not re.fullmatch('[a-z]+',w) or ivtff.uncertain(w) for w in line.words):continue\n  lines.append(list(line.words))\n if len(lines)>=2:original.append((k,lines))\ndef within1(a,b):\n if a==b:return 0\n if abs(len(a)-len(b))>1:return 2\n if len(a)==len(b):return 1 if sum(x!=y for x,y in zip(a,b))==1 else 2\n if len(a)>len(b):a,b=b,a\n i=j=errors=0\n while i<len(a) and j<len(b):\n  if a[i]==b[j]:i+=1;j+=1\n  else:\n   errors+=1;j+=1\n   if errors>1:return 2\n return 1\n\ndef simulate(prob,noise,rng):\n pages=[];planted=eligible=0\n for key,lines in original:\n  new=[]\n  for line in lines:\n   a=line[:];middle=a[1:-1];rng.shuffle(middle);a[1:-1]=middle\n   if new:\n    prev=new[-1];candidates=list(range(1,len(prev)-1))\n    for i in range(1,len(a)-1):\n     eligible+=1\n     if rng.random()<prob:\n      x=(i+.5)/len(a)\n      if noise=='diffuse':j=rng.choice(candidates)\n      else:\n       target=x+rng.gauss(0,noise);j=min(candidates,key=lambda z:abs((z+.5)/len(prev)-target))\n      a[i]=prev[j];planted+=1\n   new.append(a)\n  pages.append((key,new))\n return pages,planted,eligible\n\ndef score(pages):\n agg=collections.defaultdict(lambda:[0.,0])\n for key,lines in pages:\n  for prev,current in zip(lines,lines[1:]):\n   candidates=list(range(1,len(prev)-1))\n   for i in range(1,len(current)-1):\n    ds=[within1(current[i],prev[j]) for j in candidates];best=min(ds)\n    if best>1:continue\n    idx=[j for j,d in zip(candidates,ds) if d==best]\n    if len(idx)==len(candidates):continue\n    x=(i+.5)/len(current);obs=sum(abs(x-(j+.5)/len(prev)) for j in idx)/len(idx);exp=sum(abs(x-(j+.5)/len(prev)) for j in candidates)/len(candidates)\n    agg[key][0]+=obs-exp;agg[key][1]+=1\n return list(agg.values())\n\ndef run(prob,noise,seed):\n rng=random.Random(seed);values=[];detected=0;counts=[]\n for _ in range(100):\n  pages,n,k=simulate(prob,noise,rng);data=score(pages);obs=sum(x for x,_ in data)/sum(n for _,n in data);boot=[]\n  for _ in range(200):\n   s=[rng.choice(data) for _ in data];boot.append(sum(x for x,_ in s)/sum(n for _,n in s))\n  boot.sort();upper=boot[194];detected+=upper<0;values.append(obs);counts.append(n/k if k else 0)\n return {'trials':100,'detections_bootstrap_upper_below_zero':detected,'mean_effect':sum(values)/len(values),'min_effect':min(values),'max_effect':max(values),'mean_planted_fraction':sum(counts)/len(counts)}\nout={'seed':13602,'selected_sheets':len(chosen),'pages':len(original),'lines':sum(len(l) for _,l in original),'method':'word-index version of pinned source strict lag-1 alignment; 100 trials and 200 sheet-bootstrap draws each. Shuffle interiors independently within each line, then plant exact copies from above (0, 0.1 or uniform relative-position noise). Conditions on original line length and page lexical content before planting. Incomplete or uncertain-token lines are omitted.','scenarios':{}}\nfor i,(p,n) in enumerate([(0,0),(.05,0),(.15,0),(.30,0),(.05,.1),(.15,.1),(.30,.1),(.05,'diffuse'),(.15,'diffuse'),(.30,'diffuse')]):out['scenarios'][str(p)+'_'+str(n)]=run(p,n,136100+i)\nprint(json.dumps(out,indent=2))\n",
   "results": {
@@ -97,5 +97,96 @@
     }
   },
   "script_sha256": "b8b0062569223dddbdf877b95fffb74d864c503ad87adb3d165a5ba6434673d0",
-  "reproduction": "Run the embedded Python from repository root with pinned ZL and LSI files. Results include all rates, three noise regimes, seeds and observed detection counts."
+  "reproduction": "Run the embedded Python from repository root with pinned ZL and LSI files. Results include all rates, three noise regimes, seeds and observed detection counts. The python_direction field evaluates the candidate-count-matched directional match-probability variant.",
+  "python_direction": "import collections, json, math, random, re\nfrom vs import corpus,ivtff\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(13602).shuffle(keys);chosen=set(keys[:20]);original=[]\nfor p in pages:\n k=mp[re.match(r'(f\\d+)',p.id).group(1)]\n if k not in chosen:continue\n lines=[]\n for line in p.lines:\n  if line.unit!='P':continue\n  if len(line.words)<4 or any(not re.fullmatch('[a-z]+',w) or ivtff.uncertain(w) for w in line.words):continue\n  lines.append(list(line.words))\n if len(lines)>=2:original.append((k,lines))\ndef within1(a,b):\n if a==b:return 0\n if abs(len(a)-len(b))>1:return 2\n if len(a)==len(b):return 1 if sum(x!=y for x,y in zip(a,b))==1 else 2\n if len(a)>len(b):a,b=b,a\n i=j=errors=0\n while i<len(a) and j<len(b):\n  if a[i]==b[j]:i+=1;j+=1\n  else:\n   errors+=1;j+=1\n   if errors>1:return 2\n return 1\n\ndef simulate(prob,noise,rng):\n pages=[];planted=eligible=0\n for key,lines in original:\n  new=[]\n  for line in lines:\n   a=line[:];middle=a[1:-1];rng.shuffle(middle);a[1:-1]=middle\n   if new:\n    prev=new[-1];candidates=list(range(1,len(prev)-1))\n    for i in range(1,len(a)-1):\n     eligible+=1\n     if rng.random()<prob:\n      x=(i+.5)/len(a)\n      if noise=='diffuse':j=rng.choice(candidates)\n      else:\n       target=x+rng.gauss(0,noise);j=min(candidates,key=lambda z:abs((z+.5)/len(prev)-target))\n      a[i]=prev[j];planted+=1\n   new.append(a)\n  pages.append((key,new))\n return pages,planted,eligible\n\ndef score(pages):\n agg=collections.defaultdict(lambda:[0.,0])\n for key,lines in pages:\n  for prev,current,nxt in zip(lines,lines[1:],lines[2:]):\n   m=min(len(prev),len(nxt))\n   for word in current:\n    def prob(line):\n     h=sum(within1(word,v)<=1 for v in line); n=len(line)\n     return 1-math.comb(n-h,m)/math.comb(n,m) if n-h>=m else 1.\n    agg[key][0]+=prob(prev)-prob(nxt);agg[key][1]+=1\n return list(agg.values())\n\ndef run(prob,noise,seed):\n rng=random.Random(seed);values=[];detected=0;counts=[]\n for _ in range(100):\n  pages,n,k=simulate(prob,noise,rng);data=score(pages);obs=sum(x for x,_ in data)/sum(n for _,n in data);boot=[]\n  for _ in range(200):\n   s=[rng.choice(data) for _ in data];boot.append(sum(x for x,_ in s)/sum(n for _,n in s))\n  boot.sort();lower=boot[5];detected+=lower>0;values.append(obs);counts.append(n/k if k else 0)\n return {'trials':100,'detections_bootstrap_lower_above_zero':detected,'mean_effect':sum(values)/len(values),'min_effect':min(values),'max_effect':max(values),'mean_planted_fraction':sum(counts)/len(counts)}\nout={'seed':13602,'selected_sheets':len(chosen),'pages':len(original),'lines':sum(len(l) for _,l in original),'method':'pinned source lag-1 candidate-count-matched P<=1 direction contrast, adapted to retained lines; 100 trials and 200 sheet-bootstrap draws each. Incomplete lines are omitted.','scenarios':{}}\nfor i,(p,n) in enumerate([(0,0),(.05,0),(.15,0),(.30,0),(.05,.1),(.15,.1),(.30,.1),(.05,'diffuse'),(.15,'diffuse'),(.30,'diffuse')]):out['scenarios'][str(p)+'_'+str(n)]=run(p,n,136100+i)\nprint(json.dumps(out,indent=2))\n",
+  "script_direction_sha256": "58ac16ab7617a21d5b10e09073822e6ef2619a08e08d9e20d3da1fdda0bc09f8",
+  "results_direction": {
+    "seed": 13602,
+    "selected_sheets": 20,
+    "pages": 72,
+    "lines": 1216,
+    "method": "pinned source lag-1 candidate-count-matched P<=1 direction contrast, adapted to retained lines; 100 trials and 200 sheet-bootstrap draws each. Incomplete lines are omitted.",
+    "scenarios": {
+      "0_0": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.007311106266839607,
+        "min_effect": -0.007311106266839609,
+        "max_effect": -0.007311106266839605,
+        "mean_planted_fraction": 0.0
+      },
+      "0.05_0": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.006414839074801636,
+        "min_effect": -0.01012525627811736,
+        "max_effect": -0.0029428362205995108,
+        "mean_planted_fraction": 0.04984323971260614
+      },
+      "0.15_0": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.003598835974604331,
+        "min_effect": -0.008955716361744004,
+        "max_effect": 0.0007620705391073828,
+        "mean_planted_fraction": 0.1497282821685173
+      },
+      "0.3_0": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 6,
+        "mean_effect": 0.001981656289185255,
+        "min_effect": -0.005841930412814813,
+        "max_effect": 0.009001870963322741,
+        "mean_planted_fraction": 0.3004911822338341
+      },
+      "0.05_0.1": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.006678729986042414,
+        "min_effect": -0.010638555256565537,
+        "max_effect": -0.004237012068662779,
+        "mean_planted_fraction": 0.05002873938602221
+      },
+      "0.15_0.1": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.0019233155515542915,
+        "min_effect": -0.007034633085651971,
+        "max_effect": 0.0030421929690360957,
+        "mean_planted_fraction": 0.15036446766819073
+      },
+      "0.3_0.1": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 50,
+        "mean_effect": 0.007094769517985068,
+        "min_effect": 0.0007774811017276495,
+        "max_effect": 0.012602982405398297,
+        "mean_planted_fraction": 0.29944741998693664
+      },
+      "0.05_diffuse": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.006019738474491576,
+        "min_effect": -0.01075530218952154,
+        "max_effect": -0.0011367921509764813,
+        "mean_planted_fraction": 0.04969693011103853
+      },
+      "0.15_diffuse": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 0,
+        "mean_effect": -0.0010842266089630395,
+        "min_effect": -0.007105816908651912,
+        "max_effect": 0.0037422028483478378,
+        "mean_planted_fraction": 0.14992031352057478
+      },
+      "0.3_diffuse": {
+        "trials": 100,
+        "detections_bootstrap_lower_above_zero": 70,
+        "mean_effect": 0.00899374639768085,
+        "min_effect": 0.0031874386263798784,
+        "max_effect": 0.01457715549843851,
+        "mean_planted_fraction": 0.2996564337034618
+      }
+    }
+  }
 }
