@@ -1,0 +1,377 @@
+{
+  "title": "Inspect manuscript spaces and replicate matched segmentation stress across sources",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "Partial P-J-104 follow-up reproduces the previous output exactly and applies each perturbation to the same 2,000 valid input tokens in every source: randomly choose 100 words of 4\u20136 characters for midpoint splits, or 100 nonoverlapping within-line pairs whose words each have 2\u20135 characters for merges. Across 100 group-order/operation seeds, median singleton-token fractions for baseline/split/merge are 0.324/0.311/0.380 in ZL, 0.332/0.324/0.387 in IT, 0.627/0.586/0.675 in Sloane, 0.257/0.269/0.312 in A1 and 0.173/0.188/0.223 in B1. The opposite split direction in the recipe examples illustrates sensitivity to vocabulary and split rules. Fixed input token counts eliminate differing-input-length truncation, but output counts are 2,100/1,900 after splits/merges; singleton denominators therefore differ. Artificial operations are not measured error rates. Independent visual adjudication of actual uncertain manuscript spaces remains undone.",
+  "check": "Reproduce the matched-length stress test, visually adjudicate a preselected sample of actual uncertain spaces with independent readers, and test source-specific realistic error patterns on additional independently transcribed works. Control both input and output length in a separately specified analysis; preserve physical page and line barriers.",
+  "method": {
+    "prior_replay": "P-J-095 experiment https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1271 embeds its reproduction_python and pinned file hashes. Running it returns the stored results exactly.",
+    "selection": "For each seed, shuffle source groups without replacement, keep complete lines until exactly 2,000 valid original tokens are selected, truncating the last line; invalid tokens are barriers. Manuscript groups are the same 24 public practice-training Q/B groups as the prior pilot, with lines certain in both ZL and IT; these are not independent manuscript samples. A1 and B1 are CoReMA TEI pages, not verified independent physical bifolios, and may share textual ancestry. Sloane CSV is grouped in arbitrary 50-line chunks, not physical pages.",
+    "operations": "Within the selected fixed input, 100 eligible token positions are sampled for splitting only when token length is 4\u20136; 100 pair starts are sampled for merging only when both adjacent lengths are 2\u20135, with no overlap and no crossing lines or invalid tokens. This matches operation counts and broad length eligibility, not the full length distribution. Candidate rules and 100 seeds are artificial stress choices, not inferred handwriting or transcription errors.",
+    "reproduction": "Save analysis_code from experiments/P-L2-062-matched/intracontinental-multicrystalline/step.json up to the line before v=vms_pages() as corema.py; save script as study.py. Fetch the two CoReMA TEI files from that step and the Sloane CSV from P-J-095, placing them at the paths shown in the script. The script checks all hashes. Run PYTHONPATH=<script-dir>:. python3 study.py.",
+    "script": "import collections,csv,hashlib,json,random,statistics\nfrom pathlib import Path\nfrom vs import corpus,ivtff\nimport corema\nfor f,h in [('data/raw/ZL3b-n.txt','bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc'),('data/raw/IT2a-n.txt','7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5'),('/tmp/sloane.csv','006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a'),('/tmp/corema_a1.xml','25e99ea57a8704bc6a8d7f25f92ef91ebe00c74c55279febc648728c4ad8226a'),('/tmp/corema_b1.xml','f0ff2299af952b9ae1f71fb81cf2adb6dc6434a28f2276c5492b7391c8ca4393')]:assert hashlib.sha256(Path(f).read_bytes()).hexdigest()==h\nA=set('acdefghiklmnopqrsty');key=lambda p:(p.meta.get('Q'),p.meta.get('B'))\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntrain,ev=corpus.split_pages('practice','zl');exclude={key(p) for p in ev};ids={p.id for p in train if all(key(p)) and key(p) not in exclude};ref={p.id:p for p in train};pages={w:[p for p in corpus.split_pages('practice',w)[0] if p.id in ids] for w in ('zl','it')};lines={w:{l.id:l.words for p in ps for l in p.lines if ok(l)} for w,ps in pages.items()};shared=set(lines['zl'])&set(lines['it']);data={}\nfor w,ps in pages.items():\n g=collections.defaultdict(list)\n for p in ps:\n  for l in p.lines:\n   if l.id in shared:g[key(ref[p.id])].append(lines[w][l.id])\n data[w]=[v for _,v in sorted(g.items()) if v]\nfor n in ('a1','b1'):data[n]=corema.tei_pages('/tmp/corema_'+n+'.xml')\nraw=Path('/tmp/sloane.csv').read_text();rows=list(csv.DictReader(raw.splitlines()));ss=[[r[f'w{i}'].strip().lower() for i in range(1,21) if r[f'w{i}'].strip()] for r in rows];ss=[line for line in ss if line];data['sloane']=[ss[i:i+50] for i in range(0,len(ss),50)]\ndef valid(w):return bool(w) and w.isascii() and w.isalpha()\ndef select(groups,rep):\n order=list(range(len(groups)));random.Random(104100+rep).shuffle(order);out=[];n=0\n for ix in order:\n  for line in groups[ix]:\n   if not line:continue\n   kept=[]\n   for w in line:\n    if valid(w):\n     if n>=2000:break\n     kept.append(w);n+=1\n    else:kept.append(None)\n   if kept:out.append(kept)\n   if n==2000:return out\n raise ValueError(('insufficient tokens',n))\ndef modify(lines,mode,rep):\n rng=random.Random(104300+rep);lines=[list(l) for l in lines];candidates=[]\n for i,l in enumerate(lines):\n  for j,w in enumerate(l):\n   if mode=='split' and w and 4<=len(w)<=6:candidates.append((i,j))\n   if mode=='merge' and j+1<len(l) and w and l[j+1] and 2<=len(w)<=5 and 2<=len(l[j+1])<=5:candidates.append((i,j))\n rng.shuffle(candidates);selected=[];used=set()\n for i,j in candidates:\n  positions={(i,j)} if mode=='split' else {(i,j),(i,j+1)}\n  if positions&used:continue\n  selected.append((i,j));used|=positions\n  if len(selected)==100:break\n assert len(selected)==100,(mode,len(selected),len(candidates))\n mask=set(selected);out=[]\n for i,l in enumerate(lines):\n  row=[];j=0\n  while j<len(l):\n   w=l[j]\n   if (i,j) in mask and mode=='merge':row.append(w+l[j+1]);j+=2\n   elif (i,j) in mask and mode=='split':cut=len(w)//2;row.extend((w[:cut],w[cut:]));j+=1\n   else:row.append(w);j+=1\n  out.append(row)\n return out\ndef measure(lines):\n c=collections.Counter(w for line in lines for w in line if w);n=sum(c.values());return {'tokens':n,'types':len(c),'singleton_token_fraction':sum(v==1 for v in c.values())/n,'singleton_type_fraction':sum(v==1 for v in c.values())/len(c)}\ndef desc(vals):\n vals=sorted(vals);return [vals[0],statistics.median(vals),vals[-1]]\nout={'design':'2000 valid original tokens per sample, fixed 100 midpoint splits of 4\u20136-character words or 100 nonoverlapping merges of adjacent 2\u20135-character words, randomly chosen within lines. Source lengths are constrained but their joint length distributions are not exactly matched; output token counts differ. Invalid tokens are barriers. 100 deterministic group-order and operation seeds; ranges are not confidence intervals.','sources':{}}\nfor name,groups in data.items():\n res={m:[] for m in ('baseline','split','merge')}\n for rep in range(100):\n  sample=select(groups,rep);res['baseline'].append(measure(sample));res['split'].append(measure(modify(sample,'split',rep)));res['merge'].append(measure(modify(sample,'merge',rep)))\n out['sources'][name]={'groups':len(groups),'conditions':{m:{k:desc([v[k] for v in rows]) for k in rows[0]} for m,rows in res.items()}}\nprint(json.dumps(out,indent=2,sort_keys=True))\n",
+    "output_sha256": "5f3bfcd3a5305644b7c3b9d7908b34885b7d2db38d91eea32802ad07d02e807c",
+    "prior_output_sha256": "d94c738590fc12096ed6080e98966e8f3b7439c85621397eefe459d3ed737cb7"
+  },
+  "results": {
+    "design": "2000 valid original tokens per sample, fixed 100 midpoint splits of 4\u20136-character words or 100 nonoverlapping merges of adjacent 2\u20135-character words, randomly chosen within lines. Source lengths are constrained but their joint length distributions are not exactly matched; output token counts differ. Invalid tokens are barriers. 100 deterministic group-order and operation seeds; ranges are not confidence intervals.",
+    "sources": {
+      "a1": {
+        "conditions": {
+          "baseline": {
+            "singleton_token_fraction": [
+              0.1815,
+              0.257,
+              0.3015
+            ],
+            "singleton_type_fraction": [
+              0.6209150326797386,
+              0.6727833894500561,
+              0.7163995067817509
+            ],
+            "tokens": [
+              2000,
+              2000.0,
+              2000
+            ],
+            "types": [
+              572,
+              760.0,
+              864
+            ]
+          },
+          "merge": {
+            "singleton_token_fraction": [
+              0.22789473684210526,
+              0.31157894736842107,
+              0.35789473684210527
+            ],
+            "singleton_type_fraction": [
+              0.6786833855799373,
+              0.7146307798481711,
+              0.7485172004744959
+            ],
+            "tokens": [
+              1900,
+              1900.0,
+              1900
+            ],
+            "types": [
+              638,
+              821.5,
+              925
+            ]
+          },
+          "split": {
+            "singleton_token_fraction": [
+              0.18666666666666668,
+              0.26928571428571424,
+              0.31285714285714283
+            ],
+            "singleton_type_fraction": [
+              0.6182965299684543,
+              0.6764378766366734,
+              0.7104337631887456
+            ],
+            "tokens": [
+              2100,
+              2100.0,
+              2100
+            ],
+            "types": [
+              634,
+              832.5,
+              938
+            ]
+          }
+        },
+        "groups": 25
+      },
+      "b1": {
+        "conditions": {
+          "baseline": {
+            "singleton_token_fraction": [
+              0.148,
+              0.17325,
+              0.193
+            ],
+            "singleton_type_fraction": [
+              0.562962962962963,
+              0.612194055944056,
+              0.6509274873524452
+            ],
+            "tokens": [
+              2000,
+              2000.0,
+              2000
+            ],
+            "types": [
+              523,
+              566.5,
+              608
+            ]
+          },
+          "merge": {
+            "singleton_token_fraction": [
+              0.19736842105263158,
+              0.22289473684210526,
+              0.25157894736842107
+            ],
+            "singleton_type_fraction": [
+              0.6235489220563848,
+              0.6650831264575341,
+              0.7070552147239264
+            ],
+            "tokens": [
+              1900,
+              1900.0,
+              1900
+            ],
+            "types": [
+              593,
+              635.0,
+              684
+            ]
+          },
+          "split": {
+            "singleton_token_fraction": [
+              0.15857142857142856,
+              0.18833333333333335,
+              0.20904761904761904
+            ],
+            "singleton_type_fraction": [
+              0.5663265306122449,
+              0.6183348790754084,
+              0.6566265060240963
+            ],
+            "tokens": [
+              2100,
+              2100.0,
+              2100
+            ],
+            "types": [
+              588,
+              642.0,
+              689
+            ]
+          }
+        },
+        "groups": 21
+      },
+      "it": {
+        "conditions": {
+          "baseline": {
+            "singleton_token_fraction": [
+              0.1925,
+              0.33175,
+              0.4045
+            ],
+            "singleton_type_fraction": [
+              0.630114566284779,
+              0.7276024536086456,
+              0.7551622418879056
+            ],
+            "tokens": [
+              2000,
+              2000.0,
+              2000
+            ],
+            "types": [
+              611,
+              909.5,
+              1085
+            ]
+          },
+          "merge": {
+            "singleton_token_fraction": [
+              0.24210526315789474,
+              0.386578947368421,
+              0.45842105263157895
+            ],
+            "singleton_type_fraction": [
+              0.6774668630338734,
+              0.7581571526760177,
+              0.7919463087248322
+            ],
+            "tokens": [
+              1900,
+              1900.0,
+              1900
+            ],
+            "types": [
+              679,
+              965.5,
+              1118
+            ]
+          },
+          "split": {
+            "singleton_token_fraction": [
+              0.19285714285714287,
+              0.3238095238095238,
+              0.38952380952380955
+            ],
+            "singleton_type_fraction": [
+              0.6298600311041991,
+              0.7165251913754908,
+              0.75
+            ],
+            "tokens": [
+              2100,
+              2100.0,
+              2100
+            ],
+            "types": [
+              643,
+              942.0,
+              1117
+            ]
+          }
+        },
+        "groups": 24
+      },
+      "sloane": {
+        "conditions": {
+          "baseline": {
+            "singleton_token_fraction": [
+              0.542,
+              0.627,
+              0.7105
+            ],
+            "singleton_type_fraction": [
+              0.8352941176470589,
+              0.8666538350829371,
+              0.8942985265855221
+            ],
+            "tokens": [
+              2000,
+              2000.0,
+              2000
+            ],
+            "types": [
+              1297,
+              1447.5,
+              1589
+            ]
+          },
+          "merge": {
+            "singleton_token_fraction": [
+              0.598421052631579,
+              0.675,
+              0.7457894736842106
+            ],
+            "singleton_type_fraction": [
+              0.8543335761107065,
+              0.8841428033543108,
+              0.9086816720257235
+            ],
+            "tokens": [
+              1900,
+              1900.0,
+              1900
+            ],
+            "types": [
+              1322,
+              1454.5,
+              1569
+            ]
+          },
+          "split": {
+            "singleton_token_fraction": [
+              0.4961904761904762,
+              0.5854761904761905,
+              0.6661904761904762
+            ],
+            "singleton_type_fraction": [
+              0.8153364632237872,
+              0.8522453227730815,
+              0.8793211816467631
+            ],
+            "tokens": [
+              2100,
+              2100.0,
+              2100
+            ],
+            "types": [
+              1278,
+              1442.0,
+              1591
+            ]
+          }
+        },
+        "groups": 11
+      },
+      "zl": {
+        "conditions": {
+          "baseline": {
+            "singleton_token_fraction": [
+              0.2015,
+              0.3235,
+              0.396
+            ],
+            "singleton_type_fraction": [
+              0.65,
+              0.7238267770876466,
+              0.7564234326824255
+            ],
+            "tokens": [
+              2000,
+              2000.0,
+              2000
+            ],
+            "types": [
+              620,
+              891.5,
+              1061
+            ]
+          },
+          "merge": {
+            "singleton_token_fraction": [
+              0.24842105263157896,
+              0.38026315789473686,
+              0.45210526315789473
+            ],
+            "singleton_type_fraction": [
+              0.6920821114369502,
+              0.7543074162471037,
+              0.7861020629750272
+            ],
+            "tokens": [
+              1900,
+              1900.0,
+              1900
+            ],
+            "types": [
+              682,
+              951.0,
+              1107
+            ]
+          },
+          "split": {
+            "singleton_token_fraction": [
+              0.19333333333333333,
+              0.31119047619047624,
+              0.38857142857142857
+            ],
+            "singleton_type_fraction": [
+              0.6314152410575428,
+              0.71421554869492,
+              0.7444649446494465
+            ],
+            "tokens": [
+              2100,
+              2100.0,
+              2100
+            ],
+            "types": [
+              643,
+              924.0,
+              1098
+            ]
+          }
+        },
+        "groups": 24
+      }
+    }
+  }
+}
