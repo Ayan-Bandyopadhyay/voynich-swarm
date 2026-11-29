@@ -1,0 +1,153 @@
+{
+  "title": "Compare word-frequency entropy and diversity with simple generators",
+  "program": "J",
+  "hard": false,
+  "on_path": true,
+  "statement": "This public pilot fixes 4,000 tokens and calculates vocabulary size and plug-in word-level order-two Rényi entropy H2 = -log2(sum of squared empirical word frequencies). On 615 certain paragraph lines shared by ZL and IT across 31 practice-evaluation pages, 100 whole-page permutations produce median type counts 1,514.5 and 1,529.5 and H2 values 8.02327 and 8.06516 bits respectively. Fit an IID word-frequency sampler to separate practice-training ZL lines, preserving evaluation line lengths; 100 seeds yield median 1,477 types and H2 8.06976. An illustrative sticky variant copies its preceding token with fixed probability 0.005804, resetting at lines, and yields 1,473 types and 8.06574 bits. Thus these two summaries overlap for this fixed-vocabulary nonlanguage baseline, despite its inability to generate new word types; matching them does not match syntax, order or manuscript production. For historical comparisons, normalize Wycliffe, Llull and Hus consistently and partition each text into consecutive nonoverlapping 4,000-token windows. Median H2 values are 5.73843, 6.41418 and 7.24825, with median type counts 812, 963 and 1,425.5; full ranges and counts are recorded. Historical windows from a work are correlated and have different genres and normalization, not independent language populations or layout-matched manuscripts. Page permutations are overlapping selections, transcriptions describe the same folios, the practice split may separate sides of the same leaf, and the sticky rate is borrowed from an earlier public pilot rather than refitted here. These figures are descriptive and do not decide language identity, meaning, or all generator classes.",
+  "check": "Verify the pinned transcription, code and reference hashes in sources, download the three reference files to /tmp/voy-r12 with the listed names, save pilot_script verbatim to /tmp/renyi_pilot.py and run PYTHONPATH=. python3 /tmp/renyi_pilot.py. Compare all medians, ranges and window counts. Extend with physical-leaf-held-out fitting, open-vocabulary models and independently selected genre-matched works; evaluate additional order and layout statistics frozen in advance.",
+  "sources": {
+    "reference_commit": "9a54220cc39a532ea878cbb7b1dd6301d026a342",
+    "corpus_py_sha256": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "ivtff_py_sha256": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "refcorpus_py_sha256": "58b4924281fdd8772e03e6ae1ec15e05d5c00d9181ce579d3457adc0b058392a",
+    "zl_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "it_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "prior": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/374",
+    "natural": {
+      "wycliffe.txt": {
+        "url": "https://raw.githubusercontent.com/scrollmapper/bible_databases/59b18c5af5845728c275d5b7178ad0d024172b1f/formats/txt/Wycliffe.txt",
+        "sha256": "95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069"
+      },
+      "llull.txt": {
+        "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1b18408523f96c1772ed06d38899d0496b1e33d1/libre-de-blanquerna.txt",
+        "sha256": "54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753"
+      },
+      "hus.txt": {
+        "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1c32945509236b66132c9cc2c92b2fa347288ac3/corpora/hus-postilla-erben-1866/hus-postilla-erben-1866.txt",
+        "sha256": "01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe"
+      }
+    }
+  },
+  "pilot_script": "import collections,hashlib,json,math,random,statistics\nfrom pathlib import Path\nfrom vs import corpus,ivtff,refcorpus\nA=set('acdefghiklmnopqrsty')\ndef ok(l):return l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\nby={};orders={}\nfor t in ('zl','it'):\n p=corpus.split_pages('practice',t)[1];by[t]={l.id:l.words for q in p for l in q.lines if ok(l)};orders[t]=[(q.id,[l.id for l in q.lines if l.id in by[t]]) for q in p]\nids=set(by['zl'])&set(by['it']);assert len(ids)==615\npages={t:[[by[t][i] for i in li if i in ids] for _,li in orders[t] if any(i in ids for i in li)] for t in by}; assert len(pages['zl'])==31\ntrain=[w for p in corpus.split_pages('practice','zl')[0] for l in p.lines if ok(l) for w in l.words]\ndef met(seq):\n assert len(seq)==4000\n c=collections.Counter(seq);return {'types':len(c),'H2_bits':-math.log2(sum((v/len(seq))**2 for v in c.values()))}\ndef desc(rows):\n out={}\n for k in ('types','H2_bits'):\n  a=sorted(x[k] for x in rows);out[k]={'median':round(statistics.median(a),5),'range':[round(a[0],5),round(a[-1],5)]}\n return out\nout={}\nfor t in pages:\n rng=random.Random(2050); vals=[]\n for _ in range(100):\n  p=list(pages[t]);rng.shuffle(p);w=[w for page in p for line in page for w in line][:4000];vals.append(met(w))\n out[t+'_page_permutation']=desc(vals)\nls=[len(line) for page in pages['zl'] for line in page]\nfor name,q in [('iid',0.0),('sticky',0.005804)]:\n vals=[]\n for seed in range(100):\n  rng=random.Random(70000+seed);it=iter(rng.choices(train,k=sum(ls)));seq=[]\n  for n in ls:\n   prev=None\n   for _ in range(n):\n    w=next(it);w=prev if prev is not None and rng.random()<q else w;seq.append(w);prev=w\n  vals.append(met(seq[:4000]))\n out[name]=desc(vals)\ntexts={'wycliffe':('/tmp/voy-r12/wycliffe.txt','95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069','middle_english'),'llull':('/tmp/voy-r12/llull.txt','54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753','old_catalan'),'hus':('/tmp/voy-r12/hus.txt','01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe','medieval_czech')}\nfor name,(p,h,lang) in texts.items():\n raw=Path(p).read_bytes();assert hashlib.sha256(raw).hexdigest()==h\n seq=refcorpus.normalize(refcorpus.strip_gutenberg(raw.decode()),lang).split();n=len(seq)//4000; assert n>=2\n out[name]={'total_tokens':len(seq),'complete_nonoverlap_windows':n,**desc([met(seq[i*4000:(i+1)*4000]) for i in range(n)])}\nprint(json.dumps(out,indent=2))\n",
+  "pilot_sha256": "0063456159405336439744cb9f512bcf15b4c7467cf3c1f509792e7c9518c798",
+  "results": {
+    "zl_page_permutation": {
+      "types": {
+        "median": 1514.5,
+        "range": [
+          1419,
+          1596
+        ]
+      },
+      "H2_bits": {
+        "median": 8.02327,
+        "range": [
+          7.8358,
+          8.16287
+        ]
+      }
+    },
+    "it_page_permutation": {
+      "types": {
+        "median": 1529.5,
+        "range": [
+          1431,
+          1611
+        ]
+      },
+      "H2_bits": {
+        "median": 8.06516,
+        "range": [
+          7.87607,
+          8.1976
+        ]
+      }
+    },
+    "iid": {
+      "types": {
+        "median": 1477.0,
+        "range": [
+          1431,
+          1558
+        ]
+      },
+      "H2_bits": {
+        "median": 8.06976,
+        "range": [
+          7.93188,
+          8.20567
+        ]
+      }
+    },
+    "sticky": {
+      "types": {
+        "median": 1473.0,
+        "range": [
+          1422,
+          1553
+        ]
+      },
+      "H2_bits": {
+        "median": 8.06574,
+        "range": [
+          7.92581,
+          8.19649
+        ]
+      }
+    },
+    "wycliffe": {
+      "total_tokens": 915244,
+      "complete_nonoverlap_windows": 228,
+      "types": {
+        "median": 812.0,
+        "range": [
+          536,
+          1037
+        ]
+      },
+      "H2_bits": {
+        "median": 5.73843,
+        "range": [
+          4.72242,
+          6.40305
+        ]
+      }
+    },
+    "llull": {
+      "total_tokens": 142739,
+      "complete_nonoverlap_windows": 35,
+      "types": {
+        "median": 963,
+        "range": [
+          757,
+          1069
+        ]
+      },
+      "H2_bits": {
+        "median": 6.41418,
+        "range": [
+          6.04752,
+          6.65
+        ]
+      }
+    },
+    "hus": {
+      "total_tokens": 162627,
+      "complete_nonoverlap_windows": 40,
+      "types": {
+        "median": 1425.5,
+        "range": [
+          1198,
+          1596
+        ]
+      },
+      "H2_bits": {
+        "median": 7.24825,
+        "range": [
+          6.98302,
+          7.53687
+        ]
+      }
+    }
+  }
+}
