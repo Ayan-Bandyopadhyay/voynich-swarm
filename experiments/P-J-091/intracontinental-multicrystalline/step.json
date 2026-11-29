@@ -1,0 +1,161 @@
+{
+  "title": "Page-rate clustering preserves conditional calibration in a synthetic exchangeable-slot model",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "A synthetic partial follow-up tests the P-J-091 endpoint statistic under page-level prevalence clustering. Each of 1,000 books per condition samples 20 public-training Currier B page layouts with replacement, eight eligible paragraph-line lengths per sampled page, and one page-level positive rate from Beta(1,19) or Beta(5,95), both with mean 0.05. Eligible slots within a line are independent at that page rate under the null. Lock ten whole pages uniformly at random, or lock the ten lowest- or highest-rate pages; test the other 80 lines using the inclusive conditional upper tail at alpha 0.01. Under Beta(1,19), random, low-rate and high-rate locking produce 7, 9 and 4 null rejections per 1,000; under Beta(5,95), they produce 7, 4 and 5. With terminal odds doubled relative to interiors, the same counts are 164, 271 and 54 for Beta(1,19), and 165, 233 and 108 for Beta(5,95). The latent-rate masks are deliberately oracle masks, not observed manuscript selection rules. Rate clustering and these masks alone do not show null inflation in this simulation, while the retained-page rates strongly change observed power. Conditional on a line containing k positives among n exchangeable eligible slots, the terminal probability is k/n regardless of the common page rate; this argument does not cover endpoint-dependent selection, within-line nonexchangeability, or correlated positions given their line totals. The same simulated books supply the three mask comparisons, and Wilson intervals in results describe marginal simulation error only. Pages are sampled with replacement and the page-rate distributions, effects and masks are illustrative, not fitted evidence about real manuscript missingness. This does not reproduce prior P-J-091 results or establish power for any real manuscript analysis.",
+  "check": "At the stated commit, verify input hashes, extract reproduction_python to /tmp/endpoint_cluster_test.py, and run PYTHONPATH=. python3 /tmp/endpoint_cluster_test.py after fetching public inputs. Compare all stored rejection counts. Extend with preregistered nonexchangeable within-line generators and empirically measured, blinded annotation-missingness mechanisms; compare a selection-aware method under independently generated confirmation data.",
+  "pinned_commit": "4789843db275e8a9b3f17b7ca34365cd102aa386",
+  "input_sha256": {
+    "data/raw/ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "vs/corpus.py": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "vs/ivtff.py": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "vs/split.py": "ad5dfcfa9596d7bc3c33d2b7e2106fdd7f1eeba4292c8da05e57ad151a37a83d"
+  },
+  "script_sha256": "826a525c69d5a0ee6081903cd5ac0920bf2af3b1498fbd1066db7642ab530138",
+  "results": {
+    "plan": {
+      "books": 1000,
+      "pages_per_book": 20,
+      "lines_per_page": 8,
+      "alpha": 0.01,
+      "beta_rates": [
+        [
+          1,
+          19
+        ],
+        [
+          5,
+          95
+        ]
+      ],
+      "endpoint_odds_multipliers": [
+        1,
+        2
+      ],
+      "masks": "lock ten uniformly random, lowest latent-rate or highest latent-rate pages",
+      "layout": "sample 20 eligible public-training Currier B pages with replacement, sample 8 eligible line lengths within each",
+      "seeds": "book 3600000+a*100000+odds*10000+rep; masks 4600000+a*100000+odds*10000+rep"
+    },
+    "eligible_pages": 68,
+    "results": {
+      "beta_1_19_odds_1": {
+        "random": {
+          "rejections": 7,
+          "n": 1000,
+          "wilson95": [
+            0.0033948684009907646,
+            0.014378315465766588
+          ],
+          "mean_unlocked_positives": 3.972
+        },
+        "low_rate": {
+          "rejections": 9,
+          "n": 1000,
+          "wilson95": [
+            0.004742060667477063,
+            0.01701581616533807
+          ],
+          "mean_unlocked_positives": 6.538
+        },
+        "high_rate": {
+          "rejections": 4,
+          "n": 1000,
+          "wilson95": [
+            0.0015565881404084308,
+            0.010239556277262253
+          ],
+          "mean_unlocked_positives": 1.385
+        }
+      },
+      "beta_1_19_odds_2": {
+        "random": {
+          "rejections": 164,
+          "n": 1000,
+          "wilson95": [
+            0.14234418773548693,
+            0.18822739396680613
+          ],
+          "mean_unlocked_positives": 7.399
+        },
+        "low_rate": {
+          "rejections": 271,
+          "n": 1000,
+          "wilson95": [
+            0.2443667197375407,
+            0.2993859356488436
+          ],
+          "mean_unlocked_positives": 12.101
+        },
+        "high_rate": {
+          "rejections": 54,
+          "n": 1000,
+          "wilson95": [
+            0.04162131372306273,
+            0.06979215484605245
+          ],
+          "mean_unlocked_positives": 2.688
+        }
+      },
+      "beta_5_95_odds_1": {
+        "random": {
+          "rejections": 7,
+          "n": 1000,
+          "wilson95": [
+            0.0033948684009907646,
+            0.014378315465766588
+          ],
+          "mean_unlocked_positives": 3.986
+        },
+        "low_rate": {
+          "rejections": 4,
+          "n": 1000,
+          "wilson95": [
+            0.0015565881404084308,
+            0.010239556277262253
+          ],
+          "mean_unlocked_positives": 5.21
+        },
+        "high_rate": {
+          "rejections": 5,
+          "n": 1000,
+          "wilson95": [
+            0.0021375355273244596,
+            0.011650955373375113
+          ],
+          "mean_unlocked_positives": 2.669
+        }
+      },
+      "beta_5_95_odds_2": {
+        "random": {
+          "rejections": 165,
+          "n": 1000,
+          "wilson95": [
+            0.14328467985555532,
+            0.18927924832976667
+          ],
+          "mean_unlocked_positives": 7.683
+        },
+        "low_rate": {
+          "rejections": 233,
+          "n": 1000,
+          "wilson95": [
+            0.20785061925196213,
+            0.2601928697793244
+          ],
+          "mean_unlocked_positives": 9.982
+        },
+        "high_rate": {
+          "rejections": 108,
+          "n": 1000,
+          "wilson95": [
+            0.09024119856255189,
+            0.12875898009012332
+          ],
+          "mean_unlocked_positives": 5.195
+        }
+      }
+    }
+  },
+  "reproduction_python": "import json,random,math,statistics,hashlib\nfrom vs import corpus\n\ndef tail(lines):\n d=[1.]; obs=0\n for n,k,y in lines:\n  if k in (0,n):\n   assert y==(k==n)\n   continue\n  obs+=y; p=k/n; d.append(0.)\n  for j in range(len(d)-1,0,-1): d[j]=d[j]*(1-p)+d[j-1]*p\n  d[0]*=1-p\n return min(1.,sum(d[obs:]))\ndef wilson(k,n):\n z=1.959963984540054; p=k/n; den=1+z*z/n; c=(p+z*z/(2*n))/den; h=z*math.sqrt(p*(1-p)/n+z*z/(4*n*n))/den; return [c-h,c+h]\ntr,_=corpus.split_pages('practice','zl')\npages=[[len(l.words) for l in p.lines if l.unit=='P' and len(l.words)>=3] for p in tr if p.language=='B']\npages=[p for p in pages if len(p)>=8]\nassert len(pages)>0\nresults={}\nfor a,b in [(1,19),(5,95)]:\n for odds in (1,2):\n  counts={k:0 for k in ('random','low_rate','high_rate')}; unlocked_positives={k:0 for k in counts}\n  for rep in range(1000):\n   r=random.Random(3600000+a*100000+odds*10000+rep); mask_rng=random.Random(4600000+a*100000+odds*10000+rep)\n   book=[]; rates=[]\n   for page in r.choices(pages,k=20):\n    p=r.betavariate(a,b); rates.append(p); pfinal=odds*p/(1-p+odds*p); line_lengths=r.sample(page,8)\n    rows=[]\n    for length in line_lengths:\n     inside=sum(r.random()<p for _ in range(length-2)); end=r.random()<pfinal; rows.append((length-1,inside+end,end))\n    book.append(rows)\n   random_pages=list(range(20));mask_rng.shuffle(random_pages)\n   orders={'random':random_pages,'low_rate':sorted(range(20),key=lambda i:rates[i]),'high_rate':sorted(range(20),key=lambda i:rates[i],reverse=True)}\n   for mode,locked_first in orders.items():\n    lines=[line for i in locked_first[10:] for line in book[i]]\n    counts[mode]+=tail(lines)<=.01\n    unlocked_positives[mode]+=sum(x[2] for x in lines)\n  results[f'beta_{a}_{b}_odds_{odds}']={k:{'rejections':v,'n':1000,'wilson95':wilson(v,1000),'mean_unlocked_positives':unlocked_positives[k]/1000} for k,v in counts.items()}\nprint(json.dumps({'plan':{'books':1000,'pages_per_book':20,'lines_per_page':8,'alpha':.01,'beta_rates':[[1,19],[5,95]],'endpoint_odds_multipliers':[1,2],'masks':'lock ten uniformly random, lowest latent-rate or highest latent-rate pages','layout':'sample 20 eligible public-training Currier B pages with replacement, sample 8 eligible line lengths within each','seeds':'book 3600000+a*100000+odds*10000+rep; masks 4600000+a*100000+odds*10000+rep'},'eligible_pages':len(pages),'results':results},indent=2))\n"
+}
