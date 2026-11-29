@@ -1,0 +1,75 @@
+{
+  "title": "Reconstruct Ferreira null with held-out, position-aware generators",
+  "program": "G",
+  "on_path": false,
+  "hard": false,
+  "statement": "Partial audit of K-125 only: at pinned source revision f118efe6ac6be4009b0ebfc3752d97d55a7b6c37, the UI path called Markovian null draws independent tokens using random.choices(all_tokens_pool, k=100), rather than simulating a Markov chain. The separate Markov benchmark fits and scores each sequence on the same sample, compares to shuffled sequences also fitted in-sample, and reports count_extreme / 500, which can be zero rather than a nonzero Monte Carlo estimate. Neither observation establishes which unpublished run produced every paper table. Our public-practice adaptation maps verified ZL and IT paragraph words to the author\u2019s 16 slot classes and applies the first-order 17-state Laplace-smoothed in-sample perplexity. ZL observed 10.607 versus mean 10.842 global shuffle, 10.816 within-page shuffle and 10.811 within-page line-position-stratified shuffle; IT observed 10.516 versus 10.744, 10.718 and 10.711. None of 200 draws per null had perplexity at or below observed; (0+1)/(200+1)=0.00498 for each. This measures local ordering relative to those restricted nulls, not a general rejection of nonlanguage generation. The witnesses share manuscript leaves; filtered-token gaps and line concatenation alter transitions. This partial exercise does not reproduce the reported entropy, third-order table, or requested copying controls.",
+  "check": "Reconstruct the authors\u2019 exact original data and simulation separately from this adaptation; then train position-aware and local-copy controls on independent physical sheets and evaluate held-out sheets with fixed smoothing, compare alternate uncertainty and line-boundary policies, and report Monte Carlo uncertainty.",
+  "python": "import collections, json, math, random, re\nfrom vs import corpus, ivtff\n\ndef slot(w):\n if w.startswith('y'): return 1\n if w.startswith('q'): return 2\n for s,i in [('ok',3),('ot',4),('ol',5),('ch',6),('sh',7)]:\n  if s in w:return i\n if 'k' in w or 't' in w:return 8\n if 'p' in w or 'f' in w:return 9\n if 'aiin' in w or 'aiiin' in w:return 10\n if 'ain' in w or 'in' in w:return 11\n if w.endswith('dy'):return 12\n if w.endswith('y'):return 13\n if w.endswith('ol'):return 14\n return sum(map(ord,w))%16\n\ndef collect(trans):\n pages,_=corpus.split_pages('practice',trans); seqs=[]; groups=[]\n for p in pages:\n  seq=[]; group=[]\n  for line in p.lines:\n   if line.unit!='P':continue\n   words=[w for w in line.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w)]\n   for i,w in enumerate(words): seq.append(slot(w));group.append(0 if i==0 else (2 if i==len(words)-1 else 1))\n  if seq:seqs.append(seq);groups.append(group)\n return seqs,groups\n\ndef pp(seqs,order):\n counts=collections.Counter(); totals=collections.Counter()\n for seq in seqs:\n  for i in range(order,len(seq)):\n   c=tuple(seq[i-order:i]);counts[c,seq[i]]+=1;totals[c]+=1\n entropy= -sum(n*math.log2((n+1)/(totals[c]+17)) for (c,_),n in counts.items())/sum(counts.values())\n return 2**entropy\n\ndef shuffled(seqs,groups,kind,rng):\n result=[x[:] for x in seqs]\n if kind=='global':\n  flat=[x for seq in result for x in seq];rng.shuffle(flat); start=0\n  for p in result: p[:]=flat[start:start+len(p)];start+=len(p)\n elif kind=='page':\n  for p in result:rng.shuffle(p)\n else:\n  for p,g in zip(result,groups):\n   for k in range(3):\n    indices=[i for i,v in enumerate(g) if v==k];values=[p[i] for i in indices];rng.shuffle(values)\n    for i,v in zip(indices,values):p[i]=v\n return result\n\nout={'seed':251252,'iterations':200,'note':'practice split, paragraph lines only, lowercase certain tokens; transitions concatenate surviving paragraph lines within page; in-sample author-style fit with 17 smoothed states, not held-out prediction','witnesses':{}}\nfor tr in ('zl','it'):\n seqs,groups=collect(tr);obs=pp(seqs,1);r=random.Random(251252);results={}\n for k in ('global','page','position'):\n  vals=[pp(shuffled(seqs,groups,k,r),1) for _ in range(200)];n=sum(v<=obs for v in vals)\n  results[k]={'mean':sum(vals)/len(vals),'min':min(vals),'max':max(vals),'exceedances_le_observed':n,'plus_one_p':(n+1)/201}\n out['witnesses'][tr]={'pages':len(seqs),'tokens':sum(map(len,seqs)),'observed':obs,'controls':results}\nprint(json.dumps(out,indent=2))\n",
+  "results": {
+    "seed": 251252,
+    "iterations": 200,
+    "note": "practice split, paragraph lines only, lowercase certain tokens; transitions concatenate surviving paragraph lines within page; in-sample author-style fit with 17 smoothed states, not held-out prediction",
+    "witnesses": {
+      "zl": {
+        "pages": 175,
+        "tokens": 29365,
+        "observed": 10.60664668511076,
+        "controls": {
+          "global": {
+            "mean": 10.841876584748011,
+            "min": 10.825499238261653,
+            "max": 10.854752533756454,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          },
+          "page": {
+            "mean": 10.815944723168395,
+            "min": 10.799713323647774,
+            "max": 10.833088153040858,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          },
+          "position": {
+            "mean": 10.810890594075694,
+            "min": 10.788921447077387,
+            "max": 10.82985052562695,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          }
+        }
+      },
+      "it": {
+        "pages": 175,
+        "tokens": 29017,
+        "observed": 10.515791199716723,
+        "controls": {
+          "global": {
+            "mean": 10.743901277150803,
+            "min": 10.7280756827596,
+            "max": 10.755680962507995,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          },
+          "page": {
+            "mean": 10.717730171496903,
+            "min": 10.700849749808393,
+            "max": 10.737457179953346,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          },
+          "position": {
+            "mean": 10.711088198979724,
+            "min": 10.692630512198486,
+            "max": 10.73011319937919,
+            "exceedances_le_observed": 0,
+            "plus_one_p": 0.004975124378109453
+          }
+        }
+      }
+    }
+  },
+  "reproduction": "Run the embedded Python from the repository root with pinned raw transliterations installed; it prints JSON. Seed and sample counts are in results.",
+  "script_sha256": "cd90c010566306928c48df99d65a9629e3382fe2c4ba124c93b588d30b20b7f1",
+  "source": "https://raw.githubusercontent.com/dricardoferreira/voynich-naive-bayes-model/f118efe6ac6be4009b0ebfc3752d97d55a7b6c37/voynich_naive_bayes_real.py"
+}
