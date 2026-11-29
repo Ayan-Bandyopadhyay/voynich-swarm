@@ -1,0 +1,96 @@
+{
+  "title": "Investigate Romanian table-cipher control compression power",
+  "statement": "The standard seed-0 clean Romanian table-cipher control fails criterion A even with its planted key. The full judge reports 0.00843 savings, 25,391.9 baseline bits and 25,177.8 candidate bits, but the page-bootstrap lower 95% bound is -155.2 bits. The fitted key yields the same reported savings and also fails. The standard 2% noisy planted and fitted controls likewise fail the core checks. This is a calibration failure and does not rule out a manuscript hypothesis. Romanian is represented by the modern New Testament corpus romanian_027bf7fb; the period mismatch limits historical inference. A diagnostic seed-1 planted clean control also fails (savings 0.00657, bootstrap lower bound -223.2 bits); the two seeds use the same control plaintext, so this is not an independent passage replication. In both clean known-key runs the reading and kill-test gates pass; the picture gate is unavailable for controls.",
+  "program": "J",
+  "check": "Independently reproduce vs.season.calibrate_cell(\"romanian\", \"table-cipher\") and inspect criterion A for the known clean key. Measure passage and layout variation on held-out controls and compare fitted and planted keys at 0% and 2% noise, including known-powered languages and unchanged decoys. Identify whether corpus predictability, code cost, sample size, or resampling drives the lower bound before proposing a pre-registered change; do not tune to manuscript pages or claim a cell ruled out without power. Review any scorer change separately.",
+  "on_path": true,
+  "hard": true,
+  "diagnostic": {
+    "source_revision": "34be77f975cdd058e5aebf6a9de892f0c6b37069",
+    "corpus": "romanian_027bf7fb",
+    "clean_seed0": {
+      "pass": false,
+      "savings": 0.00843,
+      "baseline_bits": 25391.9,
+      "candidate_bits": 25177.8,
+      "program_bits": 1650,
+      "key_bits": 816,
+      "bootstrap_lo95_bits": -155.2,
+      "baseline": {
+        "char_kn5": 25391.931955167063,
+        "word_unigram_escape": 26039.63239421369,
+        "chosen": "char_kn5"
+      },
+      "candidate": {
+        "plaintext_model": "char_kn5",
+        "plaintext_bits": 22711.8,
+        "choice_code": "unit_preimage",
+        "choice_bits": 0.0
+      }
+    },
+    "clean_seed1": {
+      "pass": false,
+      "savings": 0.00657,
+      "baseline_bits": 25325.3,
+      "candidate_bits": 25159.0,
+      "program_bits": 1650,
+      "key_bits": 808,
+      "bootstrap_lo95_bits": -223.2,
+      "baseline": {
+        "char_kn5": 25325.253979463836,
+        "word_unigram_escape": 26046.93175826066,
+        "chosen": "char_kn5"
+      },
+      "candidate": {
+        "plaintext_model": "char_kn5",
+        "plaintext_bits": 22701.0,
+        "choice_code": "unit_preimage",
+        "choice_bits": 0.0
+      }
+    },
+    "standard_calibration": {
+      "language": "romanian",
+      "family": "table-cipher",
+      "control": "table-cipher",
+      "control_tokens": 2418,
+      "true_key": {
+        "submission": "control-romanian-table-cipher",
+        "family": "table-cipher",
+        "target": {
+          "language": "romanian",
+          "period": "control"
+        },
+        "verdict": "FAIL",
+        "failed": [
+          "a_compresses",
+          "c_pictures"
+        ],
+        "passes_without_anchors": false,
+        "savings": 0.00843,
+        "killed_by": []
+      },
+      "true_key_passes": false,
+      "search_key": {
+        "submission": "grid-romanian-table-cipher-control",
+        "family": "table-cipher",
+        "target": {
+          "language": "romanian",
+          "period": "grid search"
+        },
+        "verdict": "FAIL",
+        "failed": [
+          "a_compresses",
+          "c_pictures"
+        ],
+        "passes_without_anchors": false,
+        "savings": 0.00843,
+        "killed_by": []
+      },
+      "search_cracks_control_clean": false,
+      "noise": 0.02,
+      "true_key_passes_noisy": false,
+      "search_cracks_control": false
+    },
+    "reproduction": "With the pinned corpus present, call vs.season.calibrate_cell(\"romanian\", \"table-cipher\"). For the second diagnostic, call vs.controls.make(\"romanian\", \"table-cipher\", seed=1, noise=0.0) and pass its planted key, training pages and evaluation pages to vs.judge.evaluate with split=\"control\". Both use the same control plaintext split."
+  }
+}
