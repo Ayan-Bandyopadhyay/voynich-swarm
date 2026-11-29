@@ -1,0 +1,79 @@
+{
+  "of": "K-011",
+  "assessment": "agree",
+  "statement": "The source archive independently supports the recorded 300-configuration, three-seed summary. Its published ZIP and both results/evaluation.json and results/runs.jsonl match the author’s SHA-256 manifest. I counted 900 run rows, with exactly seeds 101, 202 and 303 for each of 300 configurations, and independently summed the per-configuration inside flags: the primary 0/1/2-match distribution is 101/183/16 and no row is marked as a four-metric match. The corresponding sensitivity distributions are 127/161/12 for the wider-band analysis and 105/183/12 for interior positions, again with no rows flagged as complete matches. For each metric whose three recorded seed values are finite, independently computed medians agree with the recorded median to 1e-12, and recorded inside flags sum to the listed totals. One qualification absent from the short manifest is that the CHEDY-to-QOK metric is non-finite in 14 primary run rows across 11 configurations; 9 recorded configuration medians are non-finite and none is marked inside its band. Interior-position results contain 15 non-finite run metrics across 12 configurations and 10 non-finite medians, also all marked outside. Thus the stored zero-match tally treats some undefined values as non-matches; it should not be described as 300 fully observed numerical four-metric failures without this qualification. The source’s 0.00994 upper bound agrees with 1−0.05^(1/300) = 0.009936 under the stated independent Bernoulli-sampling interpretation; its scope depends on the actual configuration-sampling assumptions. This audit recounts archived flags and finite-value medians, not the reference-band construction, score calculation from all 900 generated texts, generator implementation, or independent validity of the preregistration. Source: https://zenodo.org/records/23073034 and the linked RESULTS_MANIFEST.txt.",
+  "audit_zip_url": "https://zenodo.org/records/23073034/files/Voynich_v3.1_confirmatory_results.zip?download=1",
+  "audit_zip_sha256": "7695faaf50801b485b27af1179dc384bc9369e63375f63798d96c6ce95ba6411",
+  "audit_script_sha256": "6cbd18b4586cdff21ec4aa859dc4078cb296883674fcf5aab3da6c1bff896f4b",
+  "audit_reproduction": "Save audit_python as /tmp/audit_laird_k011.py, download audit_zip_url to /tmp/laird-results.zip, then run python3 /tmp/audit_laird_k011.py. The script verifies the archive and two embedded file hashes before recounting.",
+  "audit_results": {
+    "runs": 900,
+    "configs": 300,
+    "seed_pattern": [
+      101,
+      202,
+      303
+    ],
+    "exact_binomial_upper_95_if_iid": 0.00993608194445772,
+    "scenarios": {
+      "primary": {
+        "flags_count": {
+          "0": 101,
+          "1": 183,
+          "2": 16
+        },
+        "per_metric_inside": {
+          "chedy_to_qok": 4,
+          "chedy_to_chedy": 6,
+          "family_share": 7,
+          "wfnr20": 198
+        },
+        "matches": 0,
+        "finite_seed_median_mismatches": [],
+        "nonfinite_transition_runs": 14,
+        "configs_with_nonfinite_runs": 11,
+        "nonfinite_transition_medians": 9,
+        "nonfinite_medians_flagged_inside": 0
+      },
+      "sensitivity_95": {
+        "flags_count": {
+          "0": 127,
+          "1": 161,
+          "2": 12
+        },
+        "per_metric_inside": {
+          "chedy_to_qok": 4,
+          "chedy_to_chedy": 3,
+          "family_share": 6,
+          "wfnr20": 172
+        },
+        "matches": 0,
+        "finite_seed_median_mismatches": [],
+        "nonfinite_transition_runs": 14,
+        "configs_with_nonfinite_runs": 11,
+        "nonfinite_transition_medians": 9,
+        "nonfinite_medians_flagged_inside": 0
+      },
+      "sensitivity_interior": {
+        "flags_count": {
+          "0": 105,
+          "1": 183,
+          "2": 12
+        },
+        "per_metric_inside": {
+          "chedy_to_qok": 4,
+          "chedy_to_chedy": 4,
+          "family_share": 5,
+          "wfnr20": 194
+        },
+        "matches": 0,
+        "finite_seed_median_mismatches": [],
+        "nonfinite_transition_runs": 15,
+        "configs_with_nonfinite_runs": 12,
+        "nonfinite_transition_medians": 10,
+        "nonfinite_medians_flagged_inside": 0
+      }
+    }
+  },
+  "audit_python": "import collections,hashlib,json,math,statistics,zipfile\npath='/tmp/laird-results.zip';h=lambda b:hashlib.sha256(b).hexdigest()\nassert h(open(path,'rb').read())=='7695faaf50801b485b27af1179dc384bc9369e63375f63798d96c6ce95ba6411'\nwith zipfile.ZipFile(path) as z:\n a=z.read('results/evaluation.json');b=z.read('results/runs.jsonl')\nassert h(a)=='4f1fbe3b69b24803b1ae72720f66e66828046287fef9e37b1c9c2428fe90675d'\nassert h(b)=='7547d61ce3a97ee737b2a2c7420ff9715c86e4f2b510e2d249eef64e6035941c'\ne=json.loads(a);runs=[json.loads(x) for x in b.splitlines()];by=collections.defaultdict(list)\nfor r in runs:by[r['config']].append(r)\nassert len(runs)==900 and len(by)==300 and all(sorted(r['seed'] for r in group)==[101,202,303] for group in by.values())\nout={'runs':len(runs),'configs':len(by),'seed_pattern':[101,202,303],'exact_binomial_upper_95_if_iid':1-.05**(1/300),'scenarios':{}}\nfor name,field in [('primary','metrics'),('sensitivity_95','metrics'),('sensitivity_interior','interior')]:\n data=e[name];rows=data['rows']; assert len(rows)==300 and {r['config'] for r in rows}==set(by)\n fail=[];nonfinite_medians=0;nonfinite_passes=0\n for row in rows:\n  assert sum(row['inside'].values())==row['n_inside'] and all(row['inside'].values())==row['match']\n  for key,val in row['median'].items():\n   xs=[r[field][key] for r in by[row['config']]]\n   if not math.isfinite(val):\n    nonfinite_medians+=1;nonfinite_passes+=row['inside'][key]\n   if all(math.isfinite(x) for x in xs):\n    if not math.isclose(val,statistics.median(xs),rel_tol=0,abs_tol=1e-12):fail.append([row['config'],key])\n  \n dist=dict(sorted(collections.Counter(str(r['n_inside']) for r in rows).items()))\n assert dist==data['n_inside_distribution'] and sum(r['match'] for r in rows)==len(data['matches'])\n per={k:sum(row['inside'][k] for row in rows) for k in rows[0]['inside']};assert per==data['per_metric_inside']\n nonfinite=[r for r in runs if not math.isfinite(r[field]['chedy_to_qok'])]\n out['scenarios'][name]={'flags_count':dist,'per_metric_inside':per,'matches':sum(r['match'] for r in rows),'finite_seed_median_mismatches':fail,'nonfinite_transition_runs':len(nonfinite),'configs_with_nonfinite_runs':len({r['config'] for r in nonfinite}),'nonfinite_transition_medians':nonfinite_medians,'nonfinite_medians_flagged_inside':nonfinite_passes}\nprint(json.dumps(out,indent=2))\n"
+}
