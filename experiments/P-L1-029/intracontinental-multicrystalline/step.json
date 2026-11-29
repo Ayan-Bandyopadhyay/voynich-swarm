@@ -1,0 +1,361 @@
+{
+  "title": "Audit IDF predictions and physical-sheet grouping",
+  "program": "L1",
+  "on_path": true,
+  "hard": false,
+  "statement": "Independently audit the stored P-L1-029 paired prediction strings, 20 seeds, both n-gram lengths and ten fold-index sets per seed (prior artifact https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/819). Every split covers all 93 archived page indices exactly once, and all stored changed, gained, lost and correct counts reproduce. In the trigram comparisons the reconstructed MNB/SVM/tree/DNN models change 14/26/38/36 of 1,860 predictions; no claim is made that the NumPy DNN reproduces the author\u2019s original Keras model. Map each archived page f-number through the pinned LSI Bifolio annotations: 93 pages represent 31 annotated physical-sheet groups. In the archived page-based folds, 81\u201386 of 93 test pages per split have another page from their annotated sheet in training (mean 85.35); this is shared-sheet dependence, not proof of literal duplicate text. To probe the effect with a distinct model, parse current ZL certain ASCII paragraph words, make within-word character trigrams, fit the top 300 training-only features, smoothed IDF, L2 normalization and a simple alpha-1 multinomial naive Bayes classifier. Compare five-fold random-page and LSI-sheet-grouped splits over ten fixed seeds; separately transform each test fold with training IDF or with test-fitted IDF. For 930 predictions per mode, mean accuracy with training IDF is .7806 page-grouped and .5871 sheet-grouped; test-fitted IDF gives .7796 and .5817. A 4,999-draw sheet bootstrap of fixed paired predictions gives page-minus-sheet accuracy difference .1935 [ .1262, .2589 ]; it does not refit folds or model selection. The simple model\u2019s results are not the published classifier\u2019s accuracy. Three pages have no retained paragraph trigrams; removing them changes training-IDF means to .7722 and .6467 on 90 pages, while including P/L/C/R units gives .7839 and .5914 on all 93. Section and Currier metadata are strongly confounded with scribe labels: for example class 1 has 30 A pages, class 2 has 31 B pages and class 3 has 26 B pages. Archived page-based folds, alternate representations, shared transcriptions, ten reused partitions, label uncertainty and LSI sheet annotations constrain interpretation. The original paper\u2019s unavailable folds and random states are not recovered, scans were not newly annotated, and no hidden-page verdict is claimed.",
+  "check": "Reproduce the archived prediction arithmetic, LSI grouping and supplied classifier variations. Independently verify physical sheets on scans, refit the published preprocessing and classifiers on grouped folds, balance section, layout and Currier context where support permits, and evaluate independently attributed sheets; report unsupported classes and clustered uncertainty.",
+  "analysis_code": {
+    "audit.py": "import json,re,collections,hashlib,statistics,sys\nx=json.load(open(sys.argv[1]));e=x['evidence'];pages=e['pages'];truth=e['published_truth'];assert len(pages)==len(truth)==93\nraw=open(sys.argv[2],'rb').read();sha=hashlib.sha256(raw).hexdigest();text=raw.decode('latin1');pairs=sorted({tuple(sorted(v)) for v in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',text)});mp={}\nfor a,b in pairs:\n for x in (a,b):\n  if x in mp and mp[x]!=(a,b):raise ValueError(x)\n  mp[x]=(a,b)\ndef sheet(page):\n f=re.match(r'f\\d+',page).group();return mp.get(f,('unmapped',f))\ngroups=[sheet(p) for p in pages];assert all(g[0]!='unmapped' for g in groups)\nout={'pages':len(pages),'sheets':len(set(groups)),'lsi_sha256':sha,'unique_sheet_sizes':dict(collections.Counter(collections.Counter(groups).values())),'ngrams':{}}\nfor n,trials in e['trials'].items():\n accum=collections.defaultdict(lambda:collections.Counter());pagechanges=collections.defaultdict(collections.Counter);fold_overlap=[];invalid=[]\n for t in trials:\n  coverage=[];overlap={}\n  for f in t['folds']:\n   test=f['test_pages_by_index'];coverage.extend(test);training=set(range(len(pages)))-set(test);gs={groups[i] for i in training}\n   for i in test:overlap[i]=groups[i] in gs\n  if sorted(coverage)!=list(range(93)):invalid.append(t['seed']);continue\n  fold_overlap.append(sum(overlap.values()))\n  for name,v in t['models'].items():\n   a,b=v['notebook'],v['training_idf'];assert len(a)==len(b)==93;met=t['metrics'][name];changed=sum(u!=v for u,v in zip(a,b));gained=sum(a[i]!=truth[i] and b[i]==truth[i] for i in range(93));lost=sum(a[i]==truth[i] and b[i]!=truth[i] for i in range(93));assert changed==met['prediction_changes'] and gained==met['gain_correct'] and lost==met['lose_correct'];assert sum(a[i]==truth[i] for i in range(93))==met['notebook_correct'];assert sum(b[i]==truth[i] for i in range(93))==met['training_idf_correct']\n   c=accum[name];c['changes']+=changed;c['gained']+=gained;c['lost']+=lost\n   for i in range(93):\n    group='sheet_overlap' if overlap[i] else 'sheet_disjoint';c[group+'_tested']+=1;c[group+'_changed']+=a[i]!=b[i]\n    if a[i]!=b[i]:pagechanges[name][pages[i]]+=1\n out['ngrams'][n]={'trials':len(trials),'invalid_folds':invalid,'overlap_pages_per_split':[min(fold_overlap),statistics.mean(fold_overlap),max(fold_overlap)],'models':{k:dict(v) for k,v in accum.items()},'page_change_counts':{k:dict(v) for k,v in pagechanges.items()}}\nprint(json.dumps(out,indent=2))\n",
+    "grouped.py": "import random,re,collections,json,math,sys,statistics,hashlib\nfrom vs import corpus,ivtff,path\nassert hashlib.sha256(open(path(\"data\",\"raw\",\"ZL3b-n.txt\"),\"rb\").read()).hexdigest()==\"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"\nassert hashlib.sha256(open(sys.argv[2],\"rb\").read()).hexdigest()==\"3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa\"\nprior=json.load(open(sys.argv[1])); pages=prior['evidence']['pages'];truth=prior['evidence']['published_truth'];raw=open(sys.argv[2],encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});by={}\nfor a,b in pairs:\n for v in (a,b):\n  if v in by and by[v]!=(a,b):raise ValueError(v)\n  by[v]=(a,b)\ngroups=[by[re.match(r'f\\d+',p).group()] for p in pages];data=[]\nfor pid in pages:\n ps=[p for p in corpus.pages('zl') if re.fullmatch(re.escape(pid)+r'\\d*',p.id)];ws=[w for p in ps for ln in p.lines if ln.unit=='P' for w in ln.words if w.isascii() and w.isalpha() and not ivtff.uncertain(w)];cnt=collections.Counter(w[i:i+3] for w in ws for i in range(len(w)-2));data.append(cnt)\n\ndef calc(train,test):\n classes=set(truth[i] for i in train)\n if classes!=set('123'):return None\n freq=collections.Counter();[freq.update(data[i]) for i in train];features=[k for k,v in sorted(freq.items(),key=lambda x:(-x[1],x[0]))[:300]];V=len(features)\n def idf(indices):return {f:math.log((1+len(indices))/(1+sum(data[i][f]>0 for i in indices)))+1 for f in features}\n idft=idf(train);idfe=idf(test)\n def vector(i,idfs):\n  raw=[data[i][f]*idfs[f] for f in features];norm=math.sqrt(sum(x*x for x in raw));return [x/norm for x in raw] if norm else raw\n counts={c:[1.]*V for c in classes};class_n=collections.Counter(truth[i] for i in train)\n for i in train:\n  v=vector(i,idft)\n  for j in range(V):counts[truth[i]][j]+=v[j]\n logs={c:[math.log(v/sum(counts[c])) for v in counts[c]] for c in classes}\n def predict(i,idfs):\n  v=vector(i,idfs);return max(sorted(classes),key=lambda c:math.log(class_n[c]/len(train))+sum(a*b for a,b in zip(logs[c],v)))\n return [(i,predict(i,idft),predict(i,idfe)) for i in test]\n\nout=[]\nfor mode in ('page','sheet'):\n for seed in range(10):\n  items=list(range(93)) if mode=='page' else sorted(set(groups));r=random.Random(420000+seed);r.shuffle(items);fold={x:i%5 for i,x in enumerate(items)};fi=[fold[i] if mode=='page' else fold[groups[i]] for i in range(93)];results=[];abstain=0;overlap=0\n  for f in range(5):\n   tr=[i for i in range(93) if fi[i]!=f];te=[i for i in range(93) if fi[i]==f];overlap+=sum(groups[i] in {groups[j] for j in tr} for i in te);v=calc(tr,te)\n   if v is None:abstain+=len(te)\n   else:results.extend(v)\n  out.append({'mode':mode,'seed':seed,'tested':len(results),'abstain':abstain,'sheet_overlap':overlap,'train_idf_correct':sum(a==truth[i] for i,a,b in results),'test_idf_correct':sum(b==truth[i] for i,a,b in results),'changed':sum(a!=b for i,a,b in results),'changed_pages':[pages[i] for i,a,b in results if a!=b],'predictions':[{'index':i,'train_idf':a,'test_idf':b,'truth':truth[i]} for i,a,b in results]})\nprint(json.dumps({'n_pages':len(pages),'n_sheets':len(set(groups)),'empty_page_features':[pages[i] for i,v in enumerate(data) if not v],'results':out},indent=2))\n",
+    "allunits.py": "import random,re,collections,json,math,sys,statistics,hashlib\nfrom vs import corpus,ivtff,path\nassert hashlib.sha256(open(path(\"data\",\"raw\",\"ZL3b-n.txt\"),\"rb\").read()).hexdigest()==\"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"\nassert hashlib.sha256(open(sys.argv[2],\"rb\").read()).hexdigest()==\"3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa\"\nprior=json.load(open(sys.argv[1])); pages=prior['evidence']['pages'];truth=prior['evidence']['published_truth'];raw=open(sys.argv[2],encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});by={}\nfor a,b in pairs:\n for v in (a,b):\n  if v in by and by[v]!=(a,b):raise ValueError(v)\n  by[v]=(a,b)\ngroups=[by[re.match(r'f\\d+',p).group()] for p in pages];data=[]\nfor pid in pages:\n ps=[p for p in corpus.pages('zl') if re.fullmatch(re.escape(pid)+r'\\d*',p.id)];ws=[w for p in ps for ln in p.lines if ln.unit in ('P','L','C','R') for w in ln.words if w.isascii() and w.isalpha() and not ivtff.uncertain(w)];cnt=collections.Counter(w[i:i+3] for w in ws for i in range(len(w)-2));data.append(cnt)\n\ndef calc(train,test):\n classes=set(truth[i] for i in train)\n if classes!=set('123'):return None\n freq=collections.Counter();[freq.update(data[i]) for i in train];features=[k for k,v in sorted(freq.items(),key=lambda x:(-x[1],x[0]))[:300]];V=len(features)\n def idf(indices):return {f:math.log((1+len(indices))/(1+sum(data[i][f]>0 for i in indices)))+1 for f in features}\n idft=idf(train);idfe=idf(test)\n def vector(i,idfs):\n  raw=[data[i][f]*idfs[f] for f in features];norm=math.sqrt(sum(x*x for x in raw));return [x/norm for x in raw] if norm else raw\n counts={c:[1.]*V for c in classes};class_n=collections.Counter(truth[i] for i in train)\n for i in train:\n  v=vector(i,idft)\n  for j in range(V):counts[truth[i]][j]+=v[j]\n logs={c:[math.log(v/sum(counts[c])) for v in counts[c]] for c in classes}\n def predict(i,idfs):\n  v=vector(i,idfs);return max(sorted(classes),key=lambda c:math.log(class_n[c]/len(train))+sum(a*b for a,b in zip(logs[c],v)))\n return [(i,predict(i,idft),predict(i,idfe)) for i in test]\n\nout=[]\nfor mode in ('page','sheet'):\n for seed in range(10):\n  items=list(range(93)) if mode=='page' else sorted(set(groups));r=random.Random(420000+seed);r.shuffle(items);fold={x:i%5 for i,x in enumerate(items)};fi=[fold[i] if mode=='page' else fold[groups[i]] for i in range(93)];results=[];abstain=0;overlap=0\n  for f in range(5):\n   tr=[i for i in range(93) if fi[i]!=f];te=[i for i in range(93) if fi[i]==f];overlap+=sum(groups[i] in {groups[j] for j in tr} for i in te);v=calc(tr,te)\n   if v is None:abstain+=len(te)\n   else:results.extend(v)\n  out.append({'mode':mode,'seed':seed,'tested':len(results),'abstain':abstain,'sheet_overlap':overlap,'train_idf_correct':sum(a==truth[i] for i,a,b in results),'test_idf_correct':sum(b==truth[i] for i,a,b in results),'changed':sum(a!=b for i,a,b in results),'changed_pages':[pages[i] for i,a,b in results if a!=b],'predictions':[{'index':i,'train_idf':a,'test_idf':b,'truth':truth[i]} for i,a,b in results]})\nprint(json.dumps({'n_pages':len(pages),'n_sheets':len(set(groups)),'empty_page_features':[pages[i] for i,v in enumerate(data) if not v],'results':out},indent=2))\n",
+    "nonempty.py": "import random,re,collections,json,math,sys,statistics,hashlib\nfrom vs import corpus,ivtff,path\nassert hashlib.sha256(open(path(\"data\",\"raw\",\"ZL3b-n.txt\"),\"rb\").read()).hexdigest()==\"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"\nassert hashlib.sha256(open(sys.argv[2],\"rb\").read()).hexdigest()==\"3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa\"\nprior=json.load(open(sys.argv[1])); pages=prior['evidence']['pages'];truth=prior['evidence']['published_truth'];raw=open(sys.argv[2],encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});by={}\nfor a,b in pairs:\n for v in (a,b):\n  if v in by and by[v]!=(a,b):raise ValueError(v)\n  by[v]=(a,b)\ngroups=[by[re.match(r'f\\d+',p).group()] for p in pages];data=[]\nfor pid in pages:\n ps=[p for p in corpus.pages('zl') if re.fullmatch(re.escape(pid)+r'\\d*',p.id)];ws=[w for p in ps for ln in p.lines if ln.unit=='P' for w in ln.words if w.isascii() and w.isalpha() and not ivtff.uncertain(w)];cnt=collections.Counter(w[i:i+3] for w in ws for i in range(len(w)-2));data.append(cnt)\n\nkeep=[i for i,v in enumerate(data) if v];pages=[pages[i] for i in keep];truth=''.join(truth[i] for i in keep);groups=[groups[i] for i in keep];data=[data[i] for i in keep];N=len(pages)\n\ndef calc(train,test):\n classes=set(truth[i] for i in train)\n if classes!=set('123'):return None\n freq=collections.Counter();[freq.update(data[i]) for i in train];features=[k for k,v in sorted(freq.items(),key=lambda x:(-x[1],x[0]))[:300]];V=len(features)\n def idf(indices):return {f:math.log((1+len(indices))/(1+sum(data[i][f]>0 for i in indices)))+1 for f in features}\n idft=idf(train);idfe=idf(test)\n def vector(i,idfs):\n  raw=[data[i][f]*idfs[f] for f in features];norm=math.sqrt(sum(x*x for x in raw));return [x/norm for x in raw] if norm else raw\n counts={c:[1.]*V for c in classes};class_n=collections.Counter(truth[i] for i in train)\n for i in train:\n  v=vector(i,idft)\n  for j in range(V):counts[truth[i]][j]+=v[j]\n logs={c:[math.log(v/sum(counts[c])) for v in counts[c]] for c in classes}\n def predict(i,idfs):\n  v=vector(i,idfs);return max(sorted(classes),key=lambda c:math.log(class_n[c]/len(train))+sum(a*b for a,b in zip(logs[c],v)))\n return [(i,predict(i,idft),predict(i,idfe)) for i in test]\n\nout=[]\nfor mode in ('page','sheet'):\n for seed in range(10):\n  items=list(range(N)) if mode=='page' else sorted(set(groups));r=random.Random(420000+seed);r.shuffle(items);fold={x:i%5 for i,x in enumerate(items)};fi=[fold[i] if mode=='page' else fold[groups[i]] for i in range(N)];results=[];abstain=0;overlap=0\n  for f in range(5):\n   tr=[i for i in range(N) if fi[i]!=f];te=[i for i in range(N) if fi[i]==f];overlap+=sum(groups[i] in {groups[j] for j in tr} for i in te);v=calc(tr,te)\n   if v is None:abstain+=len(te)\n   else:results.extend(v)\n  out.append({'mode':mode,'seed':seed,'tested':len(results),'abstain':abstain,'sheet_overlap':overlap,'train_idf_correct':sum(a==truth[i] for i,a,b in results),'test_idf_correct':sum(b==truth[i] for i,a,b in results),'changed':sum(a!=b for i,a,b in results),'changed_pages':[pages[i] for i,a,b in results if a!=b],'predictions':[{'index':i,'train_idf':a,'test_idf':b,'truth':truth[i]} for i,a,b in results]})\nprint(json.dumps({'n_pages':len(pages),'n_sheets':len(set(groups)),'empty_page_features':[pages[i] for i,v in enumerate(data) if not v],'results':out},indent=2))\n",
+    "bootstrap.py": "import json,re,random,collections,statistics,sys\nresult=json.load(open(sys.argv[1]));prior=json.load(open(sys.argv[2]));pages=prior['evidence']['pages'];text=open(sys.argv[3],encoding='latin1').read();pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',text)});mp={f:p for p in pairs for f in p};sheet=[mp[re.match(r'f\\d+',p).group()] for p in pages]\nby=collections.defaultdict(list)\nfor seed in range(10):\n a=next(v for v in result['results'] if v['mode']=='page' and v['seed']==seed);b=next(v for v in result['results'] if v['mode']=='sheet' and v['seed']==seed);da={p['index']:p for p in a['predictions']};db={p['index']:p for p in b['predictions']};assert da.keys()==db.keys()\n for i in da:\n  u=da[i];v=db[i];by[sheet[i]].append((int(u['train_idf']==u['truth'])-int(v['train_idf']==v['truth']),int(u['train_idf']==u['truth'])-int(u['test_idf']==u['truth']),int(v['train_idf']==v['truth'])-int(v['test_idf']==v['truth'])))\nr=random.Random(83623);groups=list(by.values());boot=[[],[],[]]\nfor _ in range(4999):\n samples=[v for _ in groups for v in r.choice(groups)]\n for i in range(3):boot[i].append(statistics.mean(x[i] for x in samples))\nfor x in boot:x.sort()\nallv=[v for group in groups for v in group]\nprint(json.dumps({'groups':len(groups),'page_predictions':len(allv),'comparisons':{name:{'mean':statistics.mean(v[i] for v in allv),'fixed_prediction_sheet_bootstrap_95':[boot[i][124],boot[i][4874]]} for i,name in enumerate(('page_minus_sheet_accuracy','page_train_minus_test_idf_accuracy','sheet_train_minus_test_idf_accuracy'))}},indent=2))\n",
+    "metadata.py": "import json,re,collections,sys\nfrom vs import corpus\nx=json.load(open(sys.argv[1]));pages=x['evidence']['pages'];truth=x['evidence']['published_truth'];out=collections.Counter()\nfor name,label in zip(pages,truth):\n ps=[p for p in corpus.pages() if re.fullmatch(re.escape(name)+r'\\d*',p.id)]\n for attr in ('language','section'):\n  vals={getattr(p,attr) for p in ps}; value=next(iter(vals)) if len(vals)==1 else 'mixed' if vals else 'missing';out[(label,attr,str(value))]+=1\nprint(json.dumps({str(k):v for k,v in out.items()},indent=2))\n"
+  },
+  "audit_output": {
+    "pages": 93,
+    "sheets": 31,
+    "lsi_sha256": "3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa",
+    "unique_sheet_sizes": {
+      "3": 4,
+      "1": 7,
+      "2": 3,
+      "4": 17
+    },
+    "ngrams": {
+      "2": {
+        "trials": 20,
+        "invalid_folds": [],
+        "overlap_pages_per_split": [
+          81,
+          85.35,
+          86
+        ],
+        "models": {
+          "MNB": {
+            "changes": 13,
+            "gained": 7,
+            "lost": 5,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 13,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 0
+          },
+          "SVM": {
+            "changes": 24,
+            "gained": 12,
+            "lost": 9,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 23,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 1
+          },
+          "DT": {
+            "changes": 51,
+            "gained": 29,
+            "lost": 20,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 51,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 0
+          },
+          "DNN_reconstructed": {
+            "changes": 69,
+            "gained": 33,
+            "lost": 28,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 65,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 4
+          }
+        },
+        "page_change_counts": {
+          "SVM": {
+            "f43r": 1,
+            "f115v": 3,
+            "f39v": 2,
+            "f103v": 2,
+            "f46r": 4,
+            "f103r": 2,
+            "f34v": 2,
+            "f58r": 3,
+            "f57v": 1,
+            "f94r": 1,
+            "f105r": 1,
+            "f79v": 1,
+            "f95r": 1
+          },
+          "DT": {
+            "f56r": 1,
+            "f102v": 3,
+            "f77v": 5,
+            "f112v": 2,
+            "f115v": 1,
+            "f95v": 2,
+            "f80v": 1,
+            "f82v": 1,
+            "f106v": 2,
+            "f99v": 2,
+            "f85r": 1,
+            "f82r": 3,
+            "f103r": 2,
+            "f107v": 4,
+            "f113r": 1,
+            "f34r": 1,
+            "f83r": 1,
+            "f58v": 1,
+            "f88v": 3,
+            "f46v": 1,
+            "f58r": 1,
+            "f79r": 2,
+            "f108v": 1,
+            "f76r": 2,
+            "f81r": 1,
+            "f43r": 1,
+            "f108r": 2,
+            "f34v": 1,
+            "f65v": 1,
+            "f79v": 1
+          },
+          "DNN_reconstructed": {
+            "f57v": 4,
+            "f108v": 1,
+            "f94r": 5,
+            "f113v": 1,
+            "f49v": 1,
+            "f90r": 1,
+            "f78v": 1,
+            "f49r": 1,
+            "f43r": 3,
+            "f3r": 3,
+            "f58v": 1,
+            "f89r": 1,
+            "f86v": 1,
+            "f104v": 1,
+            "f107v": 1,
+            "f111v": 2,
+            "f34r": 1,
+            "f43v": 1,
+            "f95v": 1,
+            "f108r": 2,
+            "f116r": 1,
+            "f116v": 1,
+            "f77v": 1,
+            "f81v": 1,
+            "f106r": 1,
+            "f79r": 2,
+            "f8v": 1,
+            "f87r": 1,
+            "f102r": 2,
+            "f94v": 2,
+            "f103r": 2,
+            "f80v": 1,
+            "f105r": 1,
+            "f106v": 1,
+            "f112v": 1,
+            "f115v": 2,
+            "f88v": 1,
+            "f46v": 3,
+            "f76r": 1,
+            "f56r": 1,
+            "f101r": 1,
+            "f78r": 1,
+            "f81r": 2,
+            "f77r": 1,
+            "f46r": 1,
+            "f113r": 2,
+            "f88r": 1
+          },
+          "MNB": {
+            "f58r": 4,
+            "f108v": 2,
+            "f103v": 3,
+            "f111r": 3,
+            "f116v": 1
+          }
+        }
+      },
+      "3": {
+        "trials": 20,
+        "invalid_folds": [],
+        "overlap_pages_per_split": [
+          81,
+          85.35,
+          86
+        ],
+        "models": {
+          "MNB": {
+            "changes": 14,
+            "gained": 11,
+            "lost": 3,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 14,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 0
+          },
+          "SVM": {
+            "changes": 26,
+            "gained": 17,
+            "lost": 9,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 25,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 1
+          },
+          "DT": {
+            "changes": 38,
+            "gained": 20,
+            "lost": 18,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 38,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 0
+          },
+          "DNN_reconstructed": {
+            "changes": 36,
+            "gained": 22,
+            "lost": 13,
+            "sheet_overlap_tested": 1707,
+            "sheet_overlap_changed": 33,
+            "sheet_disjoint_tested": 153,
+            "sheet_disjoint_changed": 3
+          }
+        },
+        "page_change_counts": {
+          "SVM": {
+            "f105r": 6,
+            "f46v": 4,
+            "f85r": 4,
+            "f58r": 1,
+            "f103v": 3,
+            "f55r": 1,
+            "f94r": 2,
+            "f115v": 2,
+            "f95v": 2,
+            "f65v": 1
+          },
+          "DT": {
+            "f99v": 1,
+            "f94v": 3,
+            "f88v": 2,
+            "f80r": 1,
+            "f103r": 2,
+            "f114v": 2,
+            "f116r": 1,
+            "f95r": 6,
+            "f83v": 3,
+            "f85r": 1,
+            "f76v": 1,
+            "f95v": 1,
+            "f34r": 1,
+            "f77r": 1,
+            "f94r": 1,
+            "f81v": 1,
+            "f113r": 3,
+            "f82r": 1,
+            "f83r": 1,
+            "f75r": 1,
+            "f112r": 1,
+            "f39v": 1,
+            "f111v": 1,
+            "f115v": 1
+          },
+          "DNN_reconstructed": {
+            "f94r": 4,
+            "f95r": 2,
+            "f95v": 2,
+            "f57v": 1,
+            "f58r": 3,
+            "f58v": 2,
+            "f103r": 2,
+            "f108r": 1,
+            "f39v": 2,
+            "f115v": 2,
+            "f106v": 1,
+            "f116r": 3,
+            "f55r": 2,
+            "f76r": 1,
+            "f103v": 2,
+            "f111v": 1,
+            "f34r": 1,
+            "f34v": 2,
+            "f65r": 1,
+            "f108v": 1
+          },
+          "MNB": {
+            "f58r": 1,
+            "f95v": 5,
+            "f116r": 4,
+            "f94r": 4
+          }
+        }
+      }
+    }
+  },
+  "metadata_output": {
+    "('1', 'language', 'A')": 30,
+    "('1', 'section', 'T')": 1,
+    "('1', 'section', 'H')": 17,
+    "('1', 'language', 'None')": 1,
+    "('1', 'section', 'C')": 1,
+    "('1', 'section', 'P')": 12,
+    "('2', 'language', 'B')": 31,
+    "('2', 'section', 'H')": 9,
+    "('2', 'section', 'B')": 19,
+    "('2', 'section', 'T')": 1,
+    "('2', 'section', 'mixed')": 2,
+    "('3', 'language', 'A')": 2,
+    "('3', 'section', 'S')": 24,
+    "('3', 'language', 'None')": 3,
+    "('3', 'section', 'H')": 6,
+    "('3', 'language', 'B')": 26,
+    "('3', 'section', 'T')": 1
+  },
+  "bootstrap_output": {
+    "groups": 31,
+    "page_predictions": 930,
+    "comparisons": {
+      "page_minus_sheet_accuracy": {
+        "mean": 0.1935483870967742,
+        "fixed_prediction_sheet_bootstrap_95": [
+          0.1261904761904762,
+          0.25894736842105265
+        ]
+      },
+      "page_train_minus_test_idf_accuracy": {
+        "mean": 0.001075268817204301,
+        "fixed_prediction_sheet_bootstrap_95": [
+          -0.008045977011494253,
+          0.010126582278481013
+        ]
+      },
+      "sheet_train_minus_test_idf_accuracy": {
+        "mean": 0.005376344086021506,
+        "fixed_prediction_sheet_bootstrap_95": [
+          -0.004651162790697674,
+          0.01485148514851485
+        ]
+      }
+    }
+  },
+  "detailed_outputs": {
+    "grouped": {
+      "encoding": "base64+zlib",
+      "sha256": "56d178de32069ba7c64776b0e8d042e607249e6905d5be6d20dbdd0bc72127db",
+      "data": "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"
+    },
+    "allunits": {
+      "encoding": "base64+zlib",
+      "sha256": "5d62161683a25c079cb3662d05deb46d3a57977e6ca8932ad4c2e37029eb4d5e",
+      "data": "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"
+    },
+    "nonempty": {
+      "encoding": "base64+zlib",
+      "sha256": "fccb0825307f25a8dfaf34793431c092cfafc1d1b9084c6003ac34b591621aa6",
+      "data": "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"
+    }
+  },
+  "prior_artifact": "experiments/P-L1-026/mubadala777/step.json",
+  "reproduce": "Extract prior_artifact and the six code strings, run them with the pinned ZL and LSI inputs and the repository on PYTHONPATH. The grouped, allunits and nonempty scripts take the prior step JSON and LSI path; bootstrap takes grouped output, prior JSON and LSI path. Decode detailed_outputs with base64 then zlib and verify SHA-256."
+}
