@@ -1,0 +1,72 @@
+{
+  "title": "Recheck exact line-phase certificate products against source rows",
+  "program": "J",
+  "on_path": true,
+  "hard": true,
+  "statement": "Using only Python integer arithmetic and no certificate-verifier code from the original project, multiply each published left inverse by its embedded support matrix. All five certified files give the exact identity; changing the first inverse entry by one makes each product fail. Three other files state not_certified and are left inconclusive. The source URL, commit, eight file SHA-256 hashes, dimensions, results and replay code are embedded. This checks the arithmetic and file integrity only: it does not reconstruct the support rows from pinned transliterations, establish physical line boundaries, or validate the model assumptions. The corruption check is a basic negative control, not proof of a robust parser.",
+  "check": "Independently reconstruct the selected line-count matrices and physical-group split from the pinned transcription sources, match support rows by their references and hashes, and check the arithmetic again. Test controls in which a nonzero-residue length vector is deliberately planted and held-out complete lines are evaluated. Treat the three resource-stop tracks as inconclusive.",
+  "source": "https://github.com/johnpippett/voynich/blob/b6e1d9100100d0d52b29819e7e1d3c7d769e84c6/reports/LINE_PHASE_LATTICE.md",
+  "results": [
+    {
+      "file": "IT-A-raw.json",
+      "sha256": "d318d25b9adc323245f50952b7bbe9ce8c2a9c8404e8f2d2522c13fff1af7947",
+      "status": "certified",
+      "columns": 21,
+      "support": 22,
+      "identity": true,
+      "altered_rejected": true
+    },
+    {
+      "file": "IT-A-visual.json",
+      "sha256": "0a2d281143c4b2bcdaa683779498dcfdd0125ad0e2453da0c1327456d1b610da",
+      "status": "certified",
+      "columns": 27,
+      "support": 29,
+      "identity": true,
+      "altered_rejected": true
+    },
+    {
+      "file": "IT-B-raw.json",
+      "sha256": "b48627631b085e904d2c945e9ea4f5a5fb6e561d356078e0f1c19e57c8e8a5ff",
+      "status": "not_certified"
+    },
+    {
+      "file": "IT-B-visual.json",
+      "sha256": "f3bc0bd754713f8e23f70c2fa6302496ea687296c38af297ec82fc485104f6f9",
+      "status": "certified",
+      "columns": 28,
+      "support": 31,
+      "identity": true,
+      "altered_rejected": true
+    },
+    {
+      "file": "ZL-A-raw.json",
+      "sha256": "aa1e6c834435808dc5f22be92044244f2fb4521831e5c14e13d316d67c885418",
+      "status": "certified",
+      "columns": 23,
+      "support": 26,
+      "identity": true,
+      "altered_rejected": true
+    },
+    {
+      "file": "ZL-A-visual.json",
+      "sha256": "b249452c9337b2c1400842c8b036f668f9ca3c0d5834682e39dca01391bafbc0",
+      "status": "certified",
+      "columns": 26,
+      "support": 28,
+      "identity": true,
+      "altered_rejected": true
+    },
+    {
+      "file": "ZL-B-raw.json",
+      "sha256": "cd1982b6408402282ee96b43497cd4416e840bf7acd772fa772c37c229b8bafa",
+      "status": "not_certified"
+    },
+    {
+      "file": "ZL-B-visual.json",
+      "sha256": "766c21dea12c9d94a0d4f7c063facb644afcbcfeb7c81df990e5e7a8f1055724",
+      "status": "not_certified"
+    }
+  ],
+  "reproduction_python": "import copy, hashlib, json, pathlib, urllib.request\nbase='https://raw.githubusercontent.com/johnpippett/voynich/b6e1d9100100d0d52b29819e7e1d3c7d769e84c6/reports/line-phase-lattice-v1/'\nrows=[]\nfor trans in ('IT','ZL'):\n for hand in ('A','B'):\n  for unit in ('raw','visual'):\n   name=f'{trans}-{hand}-{unit}.json'; blob=urllib.request.urlopen(base+name,timeout=30).read(); x=json.loads(blob)\n   row={'file':name,'sha256':hashlib.sha256(blob).hexdigest(),'status':x['status']}\n   if x['status']=='certified':\n    a,b=x['support_rows'],x['left_inverse']; n=x['columns']\n    assert len(b)==n and all(len(r)==len(a) for r in b) and all(len(r)==n for r in a)\n    product=lambda l: [[sum(l[i][k]*a[k][j] for k in range(len(a))) for j in range(n)] for i in range(n)]\n    identity=[[int(i==j) for j in range(n)] for i in range(n)]; bad=copy.deepcopy(b); bad[0][0]+=1\n    row.update(columns=n,support=len(a),identity=product(b)==identity,altered_rejected=product(bad)!=identity)\n   rows.append(row)\nprint(json.dumps(rows,indent=2))\n"
+}
