@@ -1,0 +1,18 @@
+{
+  "of": "K-036",
+  "assessment": "agree",
+  "statement": "The source catalogue accurately reports the 2009 lab document, its 516 \u00b1 18 radiocarbon years BP four-leaf mean, 95.4% calibrated AD 1404\u20131438 interval and the explicit warning that the measurements date parchment rather than writing. The catalogue also correctly flags an internal treatment inconsistency: page 3 describes four solvent-treated samples yet says solvent-treated leaf 68 was excluded. Recomputing the printed inverse-variance formula with one row per leaf yields 515.675 \u00b1 17.735 BP when including treated leaf 68, rounding to the displayed 516 \u00b1 18 BP; substituting the untreated 68 row gives 499.757 \u00b1 17.735 BP. This supports the treated selection as the arithmetic source of the displayed result but does not prove which step or sentence the laboratory intended. The independent check uses the paper\u2019s rounded published inputs and makes no new calibration or writing-date inference.",
+  "source": "Greg Hodgins, Dating Results for Voynich Manuscript Parchment Leaves 8, 26, 47 and 68 (2009), PDF pages 1\u20133 and 8\u20139: https://voynich.nu/papers/Carbon_GH_2009.pdf",
+  "method": "Read the laboratory PDF and transcribe Table 2: leaves 8, 26 and 47 are 490\u00b137, 514\u00b135, 506\u00b135 years BP; leaf 68 is 550\u00b135 treated or 488\u00b135 untreated. For each four-row selection compute sum(age/sigma\u00b2)/sum(1/sigma\u00b2) and sqrt(1/sum(1/sigma\u00b2)). Compare with Figure 7; reported uncertainty is one standard deviation in uncalibrated radiocarbon years, separate from the reported calibrated interval.",
+  "results": {
+    "treated_leaf_68": {
+      "mean_bp": 515.6751687921981,
+      "sigma_bp": 17.734734779647148
+    },
+    "untreated_leaf_68": {
+      "mean_bp": 499.75656414103526,
+      "sigma_bp": 17.734734779647148
+    }
+  },
+  "reproduce": "python3 -c \"import math; R=[(490,37),(514,35),(506,35)]; [(lambda A: print(t,sum(a/s**2 for a,s in A)/sum(1/s**2 for a,s in A),math.sqrt(1/sum(1/s**2 for a,s in A))))(R+[(t,35)]) for t in (550,488)]\""
+}
