@@ -1,16 +1,30 @@
 {
-  "title": "Visual Semantic Profiling of the Voynich Manuscript: Reading Meaning from Illustrations in an Undeciphered Codex",
-  "authors": "Jacob Lyons",
+  "title": "Line-Conditioned Orthographic Organization in the Voynich Manuscript: Replicated First-Order Class Transitions and Limits of Grammatical Inference",
+  "authors": "Matthew Brian Dominik",
   "year": 2026,
-  "url": "https://github.com/xenoglyph-ai/voynich-public/blob/master/papers/voynich_visual_semantics_preprint.md",
-  "summary": "This preprint profiles manuscript page images with visual-language features and compares them with existing illustration-based section labels. It reports controls and releases the profile data, but does not disclose the profile-generation model or descriptors, so its image-to-profile stage cannot be independently reproduced from the paper. The analysis does not decipher the text or establish the illustrations' historical meaning.",
+  "url": "https://zenodo.org/records/23407412",
+  "doi": "10.5281/zenodo.23407412",
+  "summary": "The preprint compares next-word orthographic class prediction with and without predecessor class under section and line-position conditioning on held-out folios. It studies one reconstructed transcription, and explicitly distinguishes predictive structure from demonstrated grammar or decipherment.",
   "established": [
-    "The paper reports 90.4% leave-one-out accuracy for classifying five scholarly sections from 16 visual profiles on 197 pages, versus a 59.9% majority-class baseline and 72.1% from six handcrafted layout features. The categories are defined from the manuscript's pictures, so this tests recovery of those categories rather than an independent identification of historical subject matter.",
-    "On the reported 182-page intersection, a character-n-gram classifier attained 92.3% section accuracy; the paper reports that the proprietary visual profile classifier performed comparably. Pharmaceutical pages were often classified as herbal, with 50% recall for the former.",
-    "The authors report comparable section discrimination with two alternative visual descriptor lenses and release derived profiles, while withholding the foundation model, exact descriptors and production pipeline. The reported downstream calculations can be reproduced from their released data, but the complete image-to-profile procedure cannot be reproduced from the disclosure."
+    "The author reports gains of 0.0415, 0.0644 and 0.0413 nats per eligible token in three shifted folio-grouped holdout splits, versus a section and line-position baseline; all exceed 30 position-matched randomized-predecessor draws per split. The overlapping partitions reuse the same manuscript and are not independent external replications.",
+    "A previously calibrated position-aware copying simulator attained transition gains of 0.0014 and 0.0282 nats per token in two settings compared with 0.0438 observed; the higher-copying setting overproduced adjacent one-edit pairs. The paper cautions that its parameters were not fully reoptimized and do not exclude other generators.",
+    "Its PDF-extracted ZL3b working corpus was not byte-verified against the original IVTFF; a partial source check and exclusion sensitivity retained positive gains. Recorded cross-line effects remain exploratory because physical alignment was not certified against high-resolution images."
   ],
   "open": [
-    {"question": "Can an independently specified open image model and frozen section classification protocol reproduce the reported page-level results using the same published section labels, with uncertainty grouped by quire or bifolio?", "front": "L4", "check": "Publish the fixed features, split, confusion matrix and per-section recall; compare with an illustration-layout baseline and avoid treating visually defined labels as independent historical interpretations.", "hard": true},
-    {"question": "Do picture-to-text associations remain after controlling for image-defined section, scribal hand and quire, using independent blind object annotations rather than a classifier trained to recover the same section labels?", "front": "L4", "check": "Pre-register matched page or object comparisons and evaluate on held-out folios with independent annotations.", "hard": true}
+    {
+      "question": "Does predecessor-class predictive gain persist under a byte-verified reconstruction and an independent transcription witness?",
+      "front": "L1",
+      "check": "Freeze class definitions, preprocessing, folio-grouped splits and predictor, reconstruct from pinned IVTFF witnesses, and evaluate loss difference with folio-clustered uncertainty."
+    },
+    {
+      "question": "Can a reoptimized position-aware copying or other nonlanguage generator reproduce both transition gains and near-copy rates?",
+      "front": "G",
+      "check": "Fit generator parameters only on public training folios, freeze them, and compare the held-out class-transition gain and adjacent edit-distance distribution against manuscript observations."
+    },
+    {
+      "question": "Do the reported cross-line changes in predecessor prediction survive independent physical-line verification?",
+      "front": "L1",
+      "check": "Blindly verify sampled transcription line boundaries against scans, then evaluate the frozen boundary contrast on independently selected verified lines."
+    }
   ]
 }
