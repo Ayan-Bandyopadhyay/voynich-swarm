@@ -1,0 +1,74 @@
+{
+  "title": "Physical-group-disjoint word diversity and open-vocabulary baseline",
+  "program": "J",
+  "on_path": true,
+  "hard": true,
+  "statement": "Replayed all P-J-086 pilot outputs exactly with its pinned code and five input hashes. A separate follow-up removes from public-practice training all Q:B groups represented in evaluation, leaving 104 training pages, 25 groups and 15,572 eligible ZL words. The previously examined evaluation sample has 31 pages, 27 groups and 615 ZL/IT shared certain lines. On the first 4,000 words in fixed order, ZL/IT have 1,482/1,501 types, H2 7.916/7.954 bits and within-line exact-repeat rates 0.00973/0.01060. Across 100 fixed seeds, an IID sampler from eligible training tokens has median 1,400.5 types, H2 7.996 and repeat rate 0.00372. A character-bigram generator draws training word lengths and first characters then samples within-word transitions, producing median 2,745 types, H2 9.896 and repeat rate 0.00086. The character model can generate unseen word types; neither model was fitted to these summaries. The ranges are seed variability, not confidence intervals over folios or works.",
+  "check": "Repeat the frozen selection on previously uninspected physical groups and independent transcriptions; evaluate confidence over sheets. Add independently chosen historical and structured nonlanguage generators with original layouts and test a prespecified joint battery, including order and local copying.",
+  "limitations": "This public evaluation selection was already used to develop the pilot, so this is sensitivity analysis, not a fresh held-out manuscript claim. ZL and IT describe the same pages; Q:B is transcription metadata, not a new physical inspection. The two controls are simple baselines and do not represent every open-vocabulary mechanism or language.",
+  "pilot_reproduced": true,
+  "pilot_script_sha256": "0063456159405336439744cb9f512bcf15b4c7467cf3c1f509792e7c9518c798",
+  "pinned_commit": "9a54220cc39a532ea878cbb7b1dd6301d026a342",
+  "source_experiment": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1047",
+  "extension_sha256": "9d2794a85eb86dc828dd31ffa81400786658feff9fd7f9e24440f060a6009857",
+  "results": {
+    "evaluation_pages": 31,
+    "shared_lines": 615,
+    "training_pages": 104,
+    "training_groups": 25,
+    "evaluation_groups": 27,
+    "training_words": 15572,
+    "actual": {
+      "zl": {
+        "types": 1482,
+        "H2_bits": 7.915717986355797,
+        "within_line_repeat": 0.009725400457665904,
+        "pairs": 3496
+      },
+      "it": {
+        "types": 1501,
+        "H2_bits": 7.953528497169776,
+        "within_line_repeat": 0.01060475781026082,
+        "pairs": 3489
+      }
+    },
+    "models": {
+      "iid": {
+        "types": {
+          "median": 1400.5,
+          "min": 1348,
+          "max": 1476
+        },
+        "H2_bits": {
+          "median": 7.995922406804905,
+          "min": 7.82541461401056,
+          "max": 8.149338173425958
+        },
+        "within_line_repeat": {
+          "median": 0.0037185354691075517,
+          "min": 0.0008581235697940503,
+          "max": 0.006864988558352402
+        }
+      },
+      "char_bigram": {
+        "types": {
+          "median": 2745.0,
+          "min": 2680,
+          "max": 2804
+        },
+        "H2_bits": {
+          "median": 9.8960833562167,
+          "min": 9.71497426268538,
+          "max": 10.088629010039039
+        },
+        "within_line_repeat": {
+          "median": 0.0008581235697940503,
+          "min": 0.0,
+          "max": 0.002288329519450801
+        }
+      }
+    },
+    "seeds": 100
+  },
+  "reproduction_python": "import collections,hashlib,json,math,random,statistics\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntrain_pages,ev=corpus.split_pages('practice','zl'); ev_it=corpus.split_pages('practice','it')[1]\nby={t:{l.id:l.words for p in ps for l in p.lines if ok(l)} for t,ps in [('zl',ev),('it',ev_it)]}\nids=set(by['zl'])&set(by['it']); assert len(ids)==615\ngroups={(p.meta.get('Q'),p.meta.get('B')) for p in ev}; assert all(q and b for q,b in groups)\ntr=[p for p in train_pages if (p.meta.get('Q'),p.meta.get('B')) not in groups and p.meta.get('Q') and p.meta.get('B')]\nwords=[w for p in tr for l in p.lines if ok(l) for w in l.words]; assert words\npages={t:[[by[t][l.id] for l in p.lines if l.id in ids] for p in ev if any(l.id in ids for l in p.lines)] for t in ('zl','it')}\nlayout=[len(line) for page in pages['zl'] for line in page]\nassert sum(layout)>=4000\nlengths=collections.Counter(map(len,words)); first=collections.Counter(w[0] for w in words); pairs=collections.defaultdict(collections.Counter)\nfor w in words:\n for a,b in zip(w,w[1:]):pairs[a][b]+=1\ndef pick(rng,c):\n vals,weights=zip(*sorted(c.items()));return rng.choices(vals,weights=weights,k=1)[0]\ndef novel(rng):\n n=pick(rng,lengths); w=pick(rng,first)\n for _ in range(n-1):\n  c=pairs.get(w[-1]); w+=pick(rng,c if c else first)\n return w\ndef measure(lines):\n count=collections.Counter(); rep=tot=0; remaining=4000\n for line in lines:\n  line=line[:remaining];count.update(line);rep+=sum(a==b for a,b in zip(line,line[1:]));tot+=max(0,len(line)-1);remaining-=len(line)\n  if not remaining:break\n assert remaining==0\n return {'types':len(count),'H2_bits':-math.log2(sum((n/4000)**2 for n in count.values())),'within_line_repeat':rep/tot,'pairs':tot}\ndef desc(rows):\n return {k:{'median':statistics.median(x[k] for x in rows),'min':min(x[k] for x in rows),'max':max(x[k] for x in rows)} for k in ('types','H2_bits','within_line_repeat')}\nactual={t:measure([ln for page in pp for ln in page]) for t,pp in pages.items()}; models={}\nfor typ in ('iid','char_bigram'):\n rows=[]\n for seed in range(100):\n  rng=random.Random(86100+seed);seq=[]\n  for n in layout:\n   seq.append([rng.choice(words) if typ=='iid' else novel(rng) for _ in range(n)])\n  rows.append(measure(seq))\n models[typ]=desc(rows)\nprint(json.dumps({'evaluation_pages':len(pages['zl']),'shared_lines':len(ids),'training_pages':len(tr),'training_groups':len({(p.meta['Q'],p.meta['B']) for p in tr}),'evaluation_groups':len(groups),'training_words':len(words),'actual':actual,'models':models,'seeds':100},indent=2))\n"
+}
