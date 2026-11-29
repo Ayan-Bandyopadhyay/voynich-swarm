@@ -1,0 +1,292 @@
+{
+  "title": "Test suffix-pair counts with position-aware controls",
+  "program": "J",
+  "on_path": true,
+  "hard": true,
+  "statement": "Partial K-116 test: on 35 public training bifolia, select the 20 most frequent aiin forms whose y counterpart occurs at least four times, requiring stems of length at least two. Evaluate these frozen stems on 17 disjoint public bifolia. In ZL, 19 of 20 stems have both forms on test pages; one has no aiin occurrences. Across stems, the Pearson correlation of log(1+count) is 0.305 (1,000 supported-bifolio bootstrap interval 0.145\u20130.541). In 1,000 within-page label permutations preserving the total aiin and y counts and each selected stem\u2019s pooled count on each page, mean correlation is 0.789 (central 95% 0.646\u20130.906); all 1,000 are at least as large as observed. IT on the same sheets gives 0.323 and permutation mean 0.799 (central 95% 0.661\u20130.906). The bootstrap samples the 16 test bifolia having selected tokens, not the one without. This null tests within-page suffix exchangeability among selected stem tokens; it does not match position or establish a historical transformation. The observed correlation is lower than under this restrictive null, not evidence of unusually coherent pairing. The two witnesses represent the same leaves and the single split and outcome were exploratory.",
+  "check": "Repeat with predeclared sheet splits, multiple word eligibility thresholds, and line-position- and length-conditioned nulls or generators fitted without evaluation sheets. Include historical controls and account for selection; report unsupported stems and bifolio-level uncertainty.",
+  "python": "import collections, json, random, re, math\nfrom vs import corpus,ivtff\nC=collections.Counter\nraw=open('data/raw/LSI_ivtff_0d.txt',encoding='latin1').read(); pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',raw)});mp={f:p for p in pairs for f in p}\npages,_=corpus.split_pages('practice','zl');keys=sorted({mp[re.match(r'(f\\d+)',p.id).group(1)] for p in pages});random.Random(11602).shuffle(keys);test=set(keys[:len(keys)//3]);train=set(keys[len(keys)//3:]);assert test.isdisjoint(train)\ndef text(p):return [w for l in p.lines if l.unit=='P' for w in l.words if re.fullmatch('[a-z]+',w) and not ivtff.uncertain(w)]\ntraining=C(w for p in pages if mp[re.match(r'(f\\d+)',p.id).group(1)] in train for w in text(p));stem=[w[:-4] for w,n in sorted(training.items(),key=lambda x:(-x[1],x[0])) if w.endswith('aiin') and len(w)>5 and training[w[:-4]+'y']>=4][:20];assert len(stem)==20\n\ndef corr(a,b):\n x=[math.log1p(z) for z in a];y=[math.log1p(z) for z in b];xm=sum(x)/len(x);ym=sum(y)/len(y);den=math.sqrt(sum((z-xm)**2 for z in x)*sum((z-ym)**2 for z in y));return sum((a-xm)*(b-ym) for a,b in zip(x,y))/den if den else None\n\ndef evaluate(trans):\n ps,_=corpus.split_pages('practice',trans);sheets=collections.defaultdict(list)\n for p in ps:\n  key=mp[re.match(r'(f\\d+)',p.id).group(1)]\n  if key not in test:continue\n  freq=C(text(p));rows=[(freq[s+'aiin'],freq[s+'y']) for s in stem]\n  if sum(a+b for a,b in rows):sheets[key].append(rows)\n def metric(pages):\n  a=[sum(row[i][0] for row in pages) for i in range(len(stem))];b=[sum(row[i][1] for row in pages) for i in range(len(stem))];return corr(a,b),a,b\n page=[row for vv in sheets.values() for row in vv];ob,a,b=metric(page);rng=random.Random(11603);vals=[]\n for _ in range(1000):\n  null=[]\n  for row in page:\n   labels=[0]*sum(v[0] for v in row)+[1]*sum(v[1] for v in row);rng.shuffle(labels);i=0;new=[]\n   for u,v in row:\n    n=u+v;bs=sum(labels[i:i+n]);new.append((n-bs,bs));i+=n\n   null.append(new)\n  z,_,_=metric(null)\n  if z is not None:vals.append(z)\n boot=[];sk=sorted(sheets)\n for _ in range(1000):\n  sample=[r for _ in sk for r in sheets[rng.choice(sk)]];v,_,_=metric(sample)\n  if v is not None:boot.append(v)\n vals.sort();boot.sort()\n return {'observed_correlation_log1p':ob,'counts':[{'stem':s,'aiin':x,'y':y} for s,x,y in zip(stem,a,b)],'zero_aiin':sum(x==0 for x in a),'zero_y':sum(x==0 for x in b),'both_supported':sum(x>0 and y>0 for x,y in zip(a,b)),'page_shuffle':{'n':len(vals),'mean':sum(vals)/len(vals),'central_95':[vals[int(len(vals)*.025)],vals[int(len(vals)*.975)]],'ge_observed':sum(v>=ob for v in vals)},'sheet_bootstrap':{'n':len(boot),'central_95':[boot[int(len(boot)*.025)],boot[int(len(boot)*.975)]]},'test_sheets':len(sheets),'test_pages':len(page)}\nprint(json.dumps({'seed':11602,'training_sheets':len(train),'test_sheets_expected':len(test),'selected_stems':stem,'witnesses':{t:evaluate(t) for t in ('zl','it')}},indent=2))\n",
+  "results": {
+    "seed": 11602,
+    "training_sheets": 35,
+    "test_sheets_expected": 17,
+    "selected_stems": [
+      "qok",
+      "ok",
+      "ot",
+      "qot",
+      "od",
+      "qod",
+      "yk",
+      "yt",
+      "ch",
+      "chod",
+      "lk",
+      "ched",
+      "or",
+      "ol",
+      "olk",
+      "shod",
+      "qo",
+      "sh",
+      "cheod",
+      "chk"
+    ],
+    "witnesses": {
+      "zl": {
+        "observed_correlation_log1p": 0.30473807432120015,
+        "counts": [
+          {
+            "stem": "qok",
+            "aiin": 36,
+            "y": 24
+          },
+          {
+            "stem": "ok",
+            "aiin": 44,
+            "y": 21
+          },
+          {
+            "stem": "ot",
+            "aiin": 25,
+            "y": 22
+          },
+          {
+            "stem": "qot",
+            "aiin": 9,
+            "y": 11
+          },
+          {
+            "stem": "od",
+            "aiin": 14,
+            "y": 13
+          },
+          {
+            "stem": "qod",
+            "aiin": 6,
+            "y": 1
+          },
+          {
+            "stem": "yk",
+            "aiin": 8,
+            "y": 4
+          },
+          {
+            "stem": "yt",
+            "aiin": 1,
+            "y": 5
+          },
+          {
+            "stem": "ch",
+            "aiin": 13,
+            "y": 30
+          },
+          {
+            "stem": "chod",
+            "aiin": 7,
+            "y": 22
+          },
+          {
+            "stem": "lk",
+            "aiin": 7,
+            "y": 2
+          },
+          {
+            "stem": "ched",
+            "aiin": 6,
+            "y": 48
+          },
+          {
+            "stem": "or",
+            "aiin": 6,
+            "y": 1
+          },
+          {
+            "stem": "ol",
+            "aiin": 17,
+            "y": 9
+          },
+          {
+            "stem": "olk",
+            "aiin": 6,
+            "y": 4
+          },
+          {
+            "stem": "shod",
+            "aiin": 4,
+            "y": 13
+          },
+          {
+            "stem": "qo",
+            "aiin": 4,
+            "y": 2
+          },
+          {
+            "stem": "sh",
+            "aiin": 5,
+            "y": 19
+          },
+          {
+            "stem": "cheod",
+            "aiin": 0,
+            "y": 15
+          },
+          {
+            "stem": "chk",
+            "aiin": 4,
+            "y": 7
+          }
+        ],
+        "zero_aiin": 1,
+        "zero_y": 0,
+        "both_supported": 19,
+        "page_shuffle": {
+          "n": 1000,
+          "mean": 0.789368857083735,
+          "central_95": [
+            0.6460808463691041,
+            0.906469283425342
+          ],
+          "ge_observed": 1000
+        },
+        "sheet_bootstrap": {
+          "n": 1000,
+          "central_95": [
+            0.14479034608181007,
+            0.5412868560647246
+          ]
+        },
+        "test_sheets": 16,
+        "test_pages": 56
+      },
+      "it": {
+        "observed_correlation_log1p": 0.3231979313673314,
+        "counts": [
+          {
+            "stem": "qok",
+            "aiin": 37,
+            "y": 23
+          },
+          {
+            "stem": "ok",
+            "aiin": 47,
+            "y": 23
+          },
+          {
+            "stem": "ot",
+            "aiin": 24,
+            "y": 20
+          },
+          {
+            "stem": "qot",
+            "aiin": 9,
+            "y": 11
+          },
+          {
+            "stem": "od",
+            "aiin": 13,
+            "y": 13
+          },
+          {
+            "stem": "qod",
+            "aiin": 6,
+            "y": 1
+          },
+          {
+            "stem": "yk",
+            "aiin": 9,
+            "y": 4
+          },
+          {
+            "stem": "yt",
+            "aiin": 1,
+            "y": 5
+          },
+          {
+            "stem": "ch",
+            "aiin": 10,
+            "y": 32
+          },
+          {
+            "stem": "chod",
+            "aiin": 7,
+            "y": 22
+          },
+          {
+            "stem": "lk",
+            "aiin": 6,
+            "y": 2
+          },
+          {
+            "stem": "ched",
+            "aiin": 5,
+            "y": 48
+          },
+          {
+            "stem": "or",
+            "aiin": 4,
+            "y": 1
+          },
+          {
+            "stem": "ol",
+            "aiin": 18,
+            "y": 9
+          },
+          {
+            "stem": "olk",
+            "aiin": 6,
+            "y": 4
+          },
+          {
+            "stem": "shod",
+            "aiin": 4,
+            "y": 13
+          },
+          {
+            "stem": "qo",
+            "aiin": 4,
+            "y": 2
+          },
+          {
+            "stem": "sh",
+            "aiin": 5,
+            "y": 22
+          },
+          {
+            "stem": "cheod",
+            "aiin": 0,
+            "y": 13
+          },
+          {
+            "stem": "chk",
+            "aiin": 4,
+            "y": 7
+          }
+        ],
+        "zero_aiin": 1,
+        "zero_y": 0,
+        "both_supported": 19,
+        "page_shuffle": {
+          "n": 1000,
+          "mean": 0.7988610841095597,
+          "central_95": [
+            0.6606046436263708,
+            0.9061515936148754
+          ],
+          "ge_observed": 1000
+        },
+        "sheet_bootstrap": {
+          "n": 1000,
+          "central_95": [
+            0.17842954484140958,
+            0.5566092351809135
+          ]
+        },
+        "test_sheets": 16,
+        "test_pages": 56
+      }
+    }
+  },
+  "script_sha256": "07ab7a9cabfb8b51cfb6b1035fd76cdc8e4354529f38798df90f69158ec31c5a",
+  "reproduction": "Run the embedded Python from repository root with pinned ZL, IT and LSI files; it prints all selected stems, per-stem counts, simulation and bootstrap results."
+}
