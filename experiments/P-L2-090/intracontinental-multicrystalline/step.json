@@ -1,0 +1,2610 @@
+{
+  "title": "Check dialect and section sensitivity of the hapax crossover on further independent sheets",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "P-L2-090 public descriptive analysis: within the previously pinned 34/16 physical-sheet split, separate Currier A and B; compare type singleton shares V1/V to the published Greshko Pliny Naibbe output using 128 equally sized draws per cell. Median block gaps in discovery turn from negative at 3,000 tokens to positive at 4,000 for A, but remain negative at 4,000 and positive at 6,000 for B. Reserve B likewise crosses between 4,000 and 6,000. Reserve A has only 3,671 Takahashi tokens, so cannot test the crossover: its 3,000-token median gap is negative. The two transcriptions and uniform-token draws give the same qualitative pattern. These are descriptive resampling intervals for one manuscript and one cipher, not independent manuscript replications or proof that dialect causes the difference.",
+  "check": "Reproduce the frozen cohort and the attached study. Validate on additional independently grouped physical sheets and multiple cipher and plaintext sources, with folds and grid chosen before seeing results; isolate section where sufficient sheets exist and quantify between-source uncertainty. Do not treat transcript witnesses or overlapping draws as independent manuscripts.",
+  "method": {
+    "cohort_source": "K-052-open-2, https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1233; recover paired_cohort.py and its pinned inputs from reproduction.files and reproduction.inputs in that step.json.",
+    "cohort_sha256": "2d3be07c9e255bc4477c32d21e68ad0474780aecb1325c635ef79060364e59cb",
+    "cipher_source": "https://raw.githubusercontent.com/greshko/naibbe-cipher/5145f526b52741a6dca14201147f687e62c7162e/encrypted/nathist_output_ciphertext.txt",
+    "cipher_sha256": "9cdf2de12f371ac7efdb2e78713f229ada508286c1717758184238a59cd64326",
+    "grid": "500, 1000, 2000, 3000, 4000, 6000, 8000 tokens, frozen after assessing group sizes and before calculating metrics; omit sizes above either witness pool.",
+    "draws": "128 deterministic permutations of sheet blocks with prefix truncation, and 128 uniform token samples without replacement. Cipher pseudoblocks match Takahashi sheet lengths. Each fold uses a disjoint cipher span, but A and B within a fold reuse that span. The two witnesses share sheets and are sensitivity checks, not independent replicates. Quantiles are empirical draw intervals and types are the denominator V.",
+    "sections": "Section comparisons not estimated: most fold/dialect/section cells have 1\u20134 physical sheets. Sheet and token counts for all cells appear in results. Discovery A herbal has 15 sheets and reserve A herbal 9, but reserve herbal has 2,942 tokens and cannot reach the suspected crossover. Confounding by section and imbalanced sheets precludes a dialect-causal interpretation.",
+    "reproduce": "Run the pinned K-052-open-2 paired-cohort procedure, then python3 study.py paired-cohort.json nathist_output_ciphertext.txt > results.json. Embedded script checks hashes.",
+    "script": "import json,random,collections,hashlib,sys\nfrom pathlib import Path\ncohort_path,cipher_path=map(Path,sys.argv[1:])\nassert hashlib.sha256(cohort_path.read_bytes()).hexdigest()=='2d3be07c9e255bc4477c32d21e68ad0474780aecb1325c635ef79060364e59cb'\nx=json.loads(cohort_path.read_text())\nna=cipher_path.read_text().split()\nassert len(na)==34764 and hashlib.sha256(cipher_path.read_bytes()).hexdigest()=='9cdf2de12f371ac7efdb2e78713f229ada508286c1717758184238a59cd64326'\nrows=x['rows']; sizes=[500,1000,2000,3000,4000,6000,8000]; R=128\nout={'seed':90261129,'grid':sizes,'replicates':R,'groups':{}}\nfor fold in ('discovery','reserve'):\n for dialect in ('A','B'):\n  rs=[r for r in rows if (r['fold'] in (0,1,2))==(fold=='reserve') and r['dialect']==dialect]\n  sheets=sorted(set(r['sheet'] for r in rs)); group={v:{s:[w for r in rs if r['sheet']==s for w in r[v]] for s in sheets} for v in ('zl','it')}\n  lens=[len(group['it'][s]) for s in sheets]; total=sum(lens)\n  # Same held-out cipher pool reused across dialects; disjoint pools across folds.\n  offset=0 if fold=='discovery' else 21573\n  cipher=na[offset:offset+total]; assert len(cipher)==total\n  pseudoblocks={}; cursor=0\n  for s,n in zip(sheets,lens):pseudoblocks[s]=cipher[cursor:cursor+n];cursor+=n\n  section=collections.Counter()\n  for r in rs:section[r['section']]+=len(r['it'])\n  key=fold+'_'+dialect; result={'sheets':len(sheets),'tokens':{v:sum(map(len,group[v].values())) for v in group},'section_tokens_it':dict(section),'section_sheets':{sec:len({r['sheet'] for r in rs if r['section']==sec}) for sec in section},'cells':{}}\n  for n in sizes:\n   if n>min(total,sum(map(len,group['zl'].values()))):continue\n   for mode in ('blocks','uniform'):\n    metrics={v:[] for v in ('it','zl','cipher')}; differences={v:[] for v in ('it','zl')}\n    for rep in range(R):\n     seed=90261129+rep\n     samples={}\n     if mode=='blocks':\n      order=random.Random(seed).sample(sheets,len(sheets))\n      for v in ('it','zl'):\n       samples[v]=[w for s in order for w in group[v][s]][:n]\n      samples['cipher']=[w for s in order for w in pseudoblocks[s]][:n]\n     else:\n      for v in ('it','zl'):\n       words=[w for s in sheets for w in group[v][s]]\n       samples[v]=random.Random(seed).sample(words,n)\n      samples['cipher']=random.Random(seed).sample(cipher,n)\n     for v,words in samples.items():\n      assert len(words)==n\n      c=collections.Counter(words); metrics[v].append((sum(k==1 for k in c.values())/len(c),len(c)))\n     for v in ('it','zl'):differences[v].append(metrics[v][-1][0]-metrics['cipher'][-1][0])\n    def q(a):\n     a=sorted(a);return [round(a[int((len(a)-1)*p)],6) for p in (.025,.5,.975)]\n    result['cells'][str(n)+'_'+mode]={'shares':{v:q([a for a,b in vals]) for v,vals in metrics.items()},'types':{v:q([b for a,b in vals]) for v,vals in metrics.items()},'gap':{v:q(vals) for v,vals in differences.items()},'positive':{v:sum(z>0 for z in vals) for v,vals in differences.items()}}\n  out['groups'][key]=result\nprint(json.dumps(out,indent=2,sort_keys=True))\n"
+  },
+  "results": {
+    "grid": [
+      500,
+      1000,
+      2000,
+      3000,
+      4000,
+      6000,
+      8000
+    ],
+    "groups": {
+      "discovery_A": {
+        "cells": {
+          "1000_blocks": {
+            "gap": {
+              "it": [
+                -0.080611,
+                -0.042875,
+                -0.002258
+              ],
+              "zl": [
+                -0.086632,
+                -0.046075,
+                -0.004707
+              ]
+            },
+            "positive": {
+              "it": 3,
+              "zl": 3
+            },
+            "shares": {
+              "cipher": [
+                0.772085,
+                0.795812,
+                0.814941
+              ],
+              "it": [
+                0.718,
+                0.750965,
+                0.78057
+              ],
+              "zl": [
+                0.718367,
+                0.74856,
+                0.782313
+              ]
+            },
+            "types": {
+              "cipher": [
+                552,
+                577,
+                603
+              ],
+              "it": [
+                495,
+                535,
+                597
+              ],
+              "zl": [
+                481,
+                526,
+                598
+              ]
+            }
+          },
+          "1000_uniform": {
+            "gap": {
+              "it": [
+                -0.077596,
+                -0.03243,
+                -0.00223
+              ],
+              "zl": [
+                -0.075027,
+                -0.033409,
+                -0.003113
+              ]
+            },
+            "positive": {
+              "it": 4,
+              "zl": 3
+            },
+            "shares": {
+              "cipher": [
+                0.767642,
+                0.788396,
+                0.8125
+              ],
+              "it": [
+                0.722426,
+                0.755752,
+                0.781034
+              ],
+              "zl": [
+                0.728516,
+                0.755357,
+                0.779783
+              ]
+            },
+            "types": {
+              "cipher": [
+                547,
+                577,
+                601
+              ],
+              "it": [
+                530,
+                558,
+                584
+              ],
+              "zl": [
+                524,
+                549,
+                574
+              ]
+            }
+          },
+          "2000_blocks": {
+            "gap": {
+              "it": [
+                -0.066917,
+                -0.036822,
+                -0.011552
+              ],
+              "zl": [
+                -0.065971,
+                -0.036956,
+                -0.011255
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.745,
+                0.764219,
+                0.784491
+              ],
+              "it": [
+                0.7049,
+                0.726177,
+                0.744571
+              ],
+              "zl": [
+                0.706145,
+                0.728682,
+                0.746362
+              ]
+            },
+            "types": {
+              "cipher": [
+                954,
+                990,
+                1022
+              ],
+              "it": [
+                862,
+                915,
+                974
+              ],
+              "zl": [
+                846,
+                899,
+                969
+              ]
+            }
+          },
+          "2000_uniform": {
+            "gap": {
+              "it": [
+                -0.057005,
+                -0.03033,
+                0.001516
+              ],
+              "zl": [
+                -0.057473,
+                -0.030005,
+                -0.005048
+              ]
+            },
+            "positive": {
+              "it": 5,
+              "zl": 4
+            },
+            "shares": {
+              "cipher": [
+                0.740125,
+                0.763158,
+                0.780822
+              ],
+              "it": [
+                0.713978,
+                0.732275,
+                0.75523
+              ],
+              "zl": [
+                0.710843,
+                0.732394,
+                0.75054
+              ]
+            },
+            "types": {
+              "cipher": [
+                960,
+                992,
+                1021
+              ],
+              "it": [
+                904,
+                936,
+                977
+              ],
+              "zl": [
+                888,
+                924,
+                953
+              ]
+            }
+          },
+          "3000_blocks": {
+            "gap": {
+              "it": [
+                -0.047313,
+                -0.015274,
+                0.010041
+              ],
+              "zl": [
+                -0.044652,
+                -0.01214,
+                0.009556
+              ]
+            },
+            "positive": {
+              "it": 17,
+              "zl": 21
+            },
+            "shares": {
+              "cipher": [
+                0.716407,
+                0.733088,
+                0.757598
+              ],
+              "it": [
+                0.701554,
+                0.718033,
+                0.73582
+              ],
+              "zl": [
+                0.700935,
+                0.72028,
+                0.734776
+              ]
+            },
+            "types": {
+              "cipher": [
+                1312,
+                1346,
+                1380
+              ],
+              "it": [
+                1185,
+                1241,
+                1296
+              ],
+              "zl": [
+                1165,
+                1226,
+                1287
+              ]
+            }
+          },
+          "3000_uniform": {
+            "gap": {
+              "it": [
+                -0.041638,
+                -0.009927,
+                0.017049
+              ],
+              "zl": [
+                -0.030058,
+                -0.008934,
+                0.012689
+              ]
+            },
+            "positive": {
+              "it": 31,
+              "zl": 32
+            },
+            "shares": {
+              "cipher": [
+                0.713208,
+                0.731454,
+                0.750731
+              ],
+              "it": [
+                0.701122,
+                0.721963,
+                0.738368
+              ],
+              "zl": [
+                0.708746,
+                0.722724,
+                0.739165
+              ]
+            },
+            "types": {
+              "cipher": [
+                1303,
+                1343,
+                1379
+              ],
+              "it": [
+                1228,
+                1258,
+                1297
+              ],
+              "zl": [
+                1207,
+                1239,
+                1271
+              ]
+            }
+          },
+          "4000_blocks": {
+            "gap": {
+              "it": [
+                -0.013576,
+                0.010141,
+                0.030775
+              ],
+              "zl": [
+                -0.015756,
+                0.011752,
+                0.030358
+              ]
+            },
+            "positive": {
+              "it": 104,
+              "zl": 108
+            },
+            "shares": {
+              "cipher": [
+                0.691835,
+                0.703436,
+                0.719734
+              ],
+              "it": [
+                0.701493,
+                0.713077,
+                0.726692
+              ],
+              "zl": [
+                0.700477,
+                0.714748,
+                0.726872
+              ]
+            },
+            "types": {
+              "cipher": [
+                1623,
+                1655,
+                1684
+              ],
+              "it": [
+                1475,
+                1538,
+                1581
+              ],
+              "zl": [
+                1452,
+                1524,
+                1573
+              ]
+            }
+          },
+          "4000_uniform": {
+            "gap": {
+              "it": [
+                -0.007652,
+                0.013188,
+                0.036573
+              ],
+              "zl": [
+                -0.005379,
+                0.012924,
+                0.03451
+              ]
+            },
+            "positive": {
+              "it": 108,
+              "zl": 116
+            },
+            "shares": {
+              "cipher": [
+                0.685662,
+                0.701385,
+                0.716273
+              ],
+              "it": [
+                0.698897,
+                0.714101,
+                0.728309
+              ],
+              "zl": [
+                0.699803,
+                0.714846,
+                0.727213
+              ]
+            },
+            "types": {
+              "cipher": [
+                1613,
+                1652,
+                1685
+              ],
+              "it": [
+                1514,
+                1550,
+                1585
+              ],
+              "zl": [
+                1492,
+                1525,
+                1559
+              ]
+            }
+          },
+          "500_blocks": {
+            "gap": {
+              "it": [
+                -0.094629,
+                -0.025114,
+                0.018878
+              ],
+              "zl": [
+                -0.098588,
+                -0.028189,
+                0.021663
+              ]
+            },
+            "positive": {
+              "it": 16,
+              "zl": 20
+            },
+            "shares": {
+              "cipher": [
+                0.777108,
+                0.810398,
+                0.838068
+              ],
+              "it": [
+                0.736111,
+                0.780952,
+                0.817416
+              ],
+              "zl": [
+                0.732203,
+                0.767516,
+                0.833333
+              ]
+            },
+            "types": {
+              "cipher": [
+                313,
+                331,
+                356
+              ],
+              "it": [
+                288,
+                311,
+                356
+              ],
+              "zl": [
+                281,
+                306,
+                361
+              ]
+            }
+          },
+          "500_uniform": {
+            "gap": {
+              "it": [
+                -0.069164,
+                -0.014613,
+                0.034384
+              ],
+              "zl": [
+                -0.073001,
+                -0.018578,
+                0.009804
+              ]
+            },
+            "positive": {
+              "it": 39,
+              "zl": 26
+            },
+            "shares": {
+              "cipher": [
+                0.768987,
+                0.804094,
+                0.831361
+              ],
+              "it": [
+                0.754717,
+                0.789634,
+                0.833333
+              ],
+              "zl": [
+                0.740984,
+                0.784375,
+                0.811377
+              ]
+            },
+            "types": {
+              "cipher": [
+                314,
+                332,
+                348
+              ],
+              "it": [
+                306,
+                329,
+                348
+              ],
+              "zl": [
+                301,
+                321,
+                337
+              ]
+            }
+          },
+          "6000_blocks": {
+            "gap": {
+              "it": [
+                0.042559,
+                0.053987,
+                0.0644
+              ],
+              "zl": [
+                0.040986,
+                0.053442,
+                0.066758
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.641214,
+                0.649612,
+                0.658425
+              ],
+              "it": [
+                0.697495,
+                0.703883,
+                0.710398
+              ],
+              "zl": [
+                0.694983,
+                0.703238,
+                0.710628
+              ]
+            },
+            "types": {
+              "cipher": [
+                2144,
+                2176,
+                2205
+              ],
+              "it": [
+                2006,
+                2059,
+                2087
+              ],
+              "zl": [
+                1975,
+                2040,
+                2071
+              ]
+            }
+          },
+          "6000_uniform": {
+            "gap": {
+              "it": [
+                0.043149,
+                0.054625,
+                0.067715
+              ],
+              "zl": [
+                0.040682,
+                0.054628,
+                0.066313
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.637209,
+                0.648985,
+                0.659672
+              ],
+              "it": [
+                0.693978,
+                0.703632,
+                0.714012
+              ],
+              "zl": [
+                0.693878,
+                0.70334,
+                0.712269
+              ]
+            },
+            "types": {
+              "cipher": [
+                2146,
+                2174,
+                2199
+              ],
+              "it": [
+                2032,
+                2061,
+                2088
+              ],
+              "zl": [
+                2009,
+                2038,
+                2057
+              ]
+            }
+          }
+        },
+        "section_sheets": {
+          "H": 15,
+          "P": 3,
+          "T": 1
+        },
+        "section_tokens_it": {
+          "H": 4886,
+          "P": 2275,
+          "T": 195
+        },
+        "sheets": 18,
+        "tokens": {
+          "it": 7356,
+          "zl": 7449
+        }
+      },
+      "discovery_B": {
+        "cells": {
+          "1000_blocks": {
+            "gap": {
+              "it": [
+                -0.15353,
+                -0.067014,
+                -0.011265
+              ],
+              "zl": [
+                -0.155229,
+                -0.068019,
+                -0.009939
+              ]
+            },
+            "positive": {
+              "it": 1,
+              "zl": 1
+            },
+            "shares": {
+              "cipher": [
+                0.768089,
+                0.793537,
+                0.806122
+              ],
+              "it": [
+                0.647482,
+                0.724138,
+                0.785829
+              ],
+              "zl": [
+                0.643617,
+                0.720085,
+                0.776119
+              ]
+            },
+            "types": {
+              "cipher": [
+                537,
+                577,
+                603
+              ],
+              "it": [
+                384,
+                503,
+                621
+              ],
+              "zl": [
+                376,
+                500,
+                603
+              ]
+            }
+          },
+          "1000_uniform": {
+            "gap": {
+              "it": [
+                -0.093847,
+                -0.051024,
+                -0.015688
+              ],
+              "zl": [
+                -0.105433,
+                -0.059414,
+                -0.021047
+              ]
+            },
+            "positive": {
+              "it": 2,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.765455,
+                0.790698,
+                0.813036
+              ],
+              "it": [
+                0.708502,
+                0.74223,
+                0.769231
+              ],
+              "zl": [
+                0.704724,
+                0.735741,
+                0.762411
+              ]
+            },
+            "types": {
+              "cipher": [
+                550,
+                572,
+                597
+              ],
+              "it": [
+                518,
+                543,
+                571
+              ],
+              "zl": [
+                506,
+                531,
+                560
+              ]
+            }
+          },
+          "2000_blocks": {
+            "gap": {
+              "it": [
+                -0.113137,
+                -0.061252,
+                -0.018375
+              ],
+              "zl": [
+                -0.113147,
+                -0.059072,
+                -0.022237
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.753165,
+                0.768025,
+                0.784114
+              ],
+              "it": [
+                0.660661,
+                0.708232,
+                0.739862
+              ],
+              "zl": [
+                0.661145,
+                0.708531,
+                0.73695
+              ]
+            },
+            "types": {
+              "cipher": [
+                949,
+                989,
+                1011
+              ],
+              "it": [
+                666,
+                826,
+                1035
+              ],
+              "zl": [
+                664,
+                809,
+                1006
+              ]
+            }
+          },
+          "2000_uniform": {
+            "gap": {
+              "it": [
+                -0.079565,
+                -0.04975,
+                -0.021934
+              ],
+              "zl": [
+                -0.07681,
+                -0.051619,
+                -0.025565
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.745158,
+                0.766565,
+                0.785019
+              ],
+              "it": [
+                0.694857,
+                0.715871,
+                0.737363
+              ],
+              "zl": [
+                0.696203,
+                0.714777,
+                0.735912
+              ]
+            },
+            "types": {
+              "cipher": [
+                954,
+                983,
+                1016
+              ],
+              "it": [
+                864,
+                898,
+                926
+              ],
+              "zl": [
+                838,
+                875,
+                909
+              ]
+            }
+          },
+          "3000_blocks": {
+            "gap": {
+              "it": [
+                -0.070774,
+                -0.039704,
+                -0.004206
+              ],
+              "zl": [
+                -0.06935,
+                -0.035865,
+                -0.002049
+              ]
+            },
+            "positive": {
+              "it": 3,
+              "zl": 3
+            },
+            "shares": {
+              "cipher": [
+                0.721626,
+                0.739035,
+                0.754829
+              ],
+              "it": [
+                0.673319,
+                0.700701,
+                0.726624
+              ],
+              "zl": [
+                0.680806,
+                0.703046,
+                0.727428
+              ]
+            },
+            "types": {
+              "cipher": [
+                1296,
+                1337,
+                1377
+              ],
+              "it": [
+                924,
+                1141,
+                1358
+              ],
+              "zl": [
+                915,
+                1124,
+                1323
+              ]
+            }
+          },
+          "3000_uniform": {
+            "gap": {
+              "it": [
+                -0.061386,
+                -0.028901,
+                -0.003806
+              ],
+              "zl": [
+                -0.051477,
+                -0.027218,
+                -0.000371
+              ]
+            },
+            "positive": {
+              "it": 3,
+              "zl": 4
+            },
+            "shares": {
+              "cipher": [
+                0.718321,
+                0.736337,
+                0.755026
+              ],
+              "it": [
+                0.687813,
+                0.707705,
+                0.72351
+              ],
+              "zl": [
+                0.689381,
+                0.708442,
+                0.726446
+              ]
+            },
+            "types": {
+              "cipher": [
+                1299,
+                1335,
+                1374
+              ],
+              "it": [
+                1158,
+                1197,
+                1228
+              ],
+              "zl": [
+                1126,
+                1167,
+                1206
+              ]
+            }
+          },
+          "4000_blocks": {
+            "gap": {
+              "it": [
+                -0.040892,
+                -0.01103,
+                0.013144
+              ],
+              "zl": [
+                -0.033546,
+                -0.009505,
+                0.017681
+              ]
+            },
+            "positive": {
+              "it": 27,
+              "zl": 33
+            },
+            "shares": {
+              "cipher": [
+                0.694184,
+                0.710353,
+                0.724971
+              ],
+              "it": [
+                0.674655,
+                0.699133,
+                0.717965
+              ],
+              "zl": [
+                0.682482,
+                0.701626,
+                0.717632
+              ]
+            },
+            "types": {
+              "cipher": [
+                1606,
+                1646,
+                1693
+              ],
+              "it": [
+                1188,
+                1412,
+                1641
+              ],
+              "zl": [
+                1181,
+                1384,
+                1587
+              ]
+            }
+          },
+          "4000_uniform": {
+            "gap": {
+              "it": [
+                -0.02875,
+                -0.007605,
+                0.018168
+              ],
+              "zl": [
+                -0.022644,
+                -0.001784,
+                0.022677
+              ]
+            },
+            "positive": {
+              "it": 42,
+              "zl": 50
+            },
+            "shares": {
+              "cipher": [
+                0.689613,
+                0.709267,
+                0.724646
+              ],
+              "it": [
+                0.689632,
+                0.701996,
+                0.716567
+              ],
+              "zl": [
+                0.688172,
+                0.705075,
+                0.721955
+              ]
+            },
+            "types": {
+              "cipher": [
+                1598,
+                1647,
+                1686
+              ],
+              "it": [
+                1425,
+                1466,
+                1505
+              ],
+              "zl": [
+                1392,
+                1433,
+                1470
+              ]
+            }
+          },
+          "500_blocks": {
+            "gap": {
+              "it": [
+                -0.122311,
+                -0.030501,
+                0.014177
+              ],
+              "zl": [
+                -0.149762,
+                -0.044307,
+                0.01586
+              ]
+            },
+            "positive": {
+              "it": 18,
+              "zl": 17
+            },
+            "shares": {
+              "cipher": [
+                0.774194,
+                0.808955,
+                0.829412
+              ],
+              "it": [
+                0.681633,
+                0.766667,
+                0.813559
+              ],
+              "zl": [
+                0.659193,
+                0.765432,
+                0.811047
+              ]
+            },
+            "types": {
+              "cipher": [
+                308,
+                327,
+                353
+              ],
+              "it": [
+                231,
+                307,
+                354
+              ],
+              "zl": [
+                223,
+                308,
+                344
+              ]
+            }
+          },
+          "500_uniform": {
+            "gap": {
+              "it": [
+                -0.076011,
+                -0.03172,
+                0.019512
+              ],
+              "zl": [
+                -0.096684,
+                -0.040855,
+                0.007392
+              ]
+            },
+            "positive": {
+              "it": 19,
+              "zl": 8
+            },
+            "shares": {
+              "cipher": [
+                0.769716,
+                0.803738,
+                0.833795
+              ],
+              "it": [
+                0.736334,
+                0.770898,
+                0.809942
+              ],
+              "zl": [
+                0.72524,
+                0.759375,
+                0.791139
+              ]
+            },
+            "types": {
+              "cipher": [
+                315,
+                329,
+                351
+              ],
+              "it": [
+                304,
+                322,
+                341
+              ],
+              "zl": [
+                300,
+                317,
+                334
+              ]
+            }
+          },
+          "6000_blocks": {
+            "gap": {
+              "it": [
+                0.009848,
+                0.030973,
+                0.049781
+              ],
+              "zl": [
+                0.013533,
+                0.036079,
+                0.054034
+              ]
+            },
+            "positive": {
+              "it": 127,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.648055,
+                0.660948,
+                0.673299
+              ],
+              "it": [
+                0.674971,
+                0.692353,
+                0.704082
+              ],
+              "zl": [
+                0.682428,
+                0.697017,
+                0.706969
+              ]
+            },
+            "types": {
+              "cipher": [
+                2128,
+                2174,
+                2222
+              ],
+              "it": [
+                1666,
+                1914,
+                2151
+              ],
+              "zl": [
+                1657,
+                1867,
+                2100
+              ]
+            }
+          },
+          "6000_uniform": {
+            "gap": {
+              "it": [
+                0.015393,
+                0.035522,
+                0.056969
+              ],
+              "zl": [
+                0.019451,
+                0.039406,
+                0.057318
+              ]
+            },
+            "positive": {
+              "it": 127,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.644712,
+                0.66023,
+                0.675614
+              ],
+              "it": [
+                0.67898,
+                0.695674,
+                0.707504
+              ],
+              "zl": [
+                0.686084,
+                0.69858,
+                0.714512
+              ]
+            },
+            "types": {
+              "cipher": [
+                2133,
+                2172,
+                2209
+              ],
+              "it": [
+                1907,
+                1943,
+                1987
+              ],
+              "zl": [
+                1854,
+                1902,
+                1940
+              ]
+            }
+          },
+          "8000_blocks": {
+            "gap": {
+              "it": [
+                0.052541,
+                0.068646,
+                0.083228
+              ],
+              "zl": [
+                0.059795,
+                0.073981,
+                0.086851
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.611389,
+                0.619854,
+                0.629081
+              ],
+              "it": [
+                0.674704,
+                0.687898,
+                0.700165
+              ],
+              "zl": [
+                0.683206,
+                0.692834,
+                0.703801
+              ]
+            },
+            "types": {
+              "cipher": [
+                2573,
+                2614,
+                2655
+              ],
+              "it": [
+                2054,
+                2336,
+                2553
+              ],
+              "zl": [
+                2037,
+                2296,
+                2487
+              ]
+            }
+          },
+          "8000_uniform": {
+            "gap": {
+              "it": [
+                0.054649,
+                0.071743,
+                0.088797
+              ],
+              "zl": [
+                0.057061,
+                0.074882,
+                0.095398
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.601477,
+                0.619718,
+                0.63228
+              ],
+              "it": [
+                0.680237,
+                0.6899,
+                0.701455
+              ],
+              "zl": [
+                0.680768,
+                0.693886,
+                0.708245
+              ]
+            },
+            "types": {
+              "cipher": [
+                2571,
+                2609,
+                2645
+              ],
+              "it": [
+                2327,
+                2369,
+                2413
+              ],
+              "zl": [
+                2276,
+                2326,
+                2365
+              ]
+            }
+          }
+        },
+        "section_sheets": {
+          "B": 3,
+          "H": 7,
+          "S": 4,
+          "T": 1
+        },
+        "section_tokens_it": {
+          "B": 3561,
+          "H": 3202,
+          "S": 6555,
+          "T": 546
+        },
+        "sheets": 14,
+        "tokens": {
+          "it": 13864,
+          "zl": 14004
+        }
+      },
+      "reserve_A": {
+        "cells": {
+          "1000_blocks": {
+            "gap": {
+              "it": [
+                -0.068537,
+                -0.036648,
+                0.005601
+              ],
+              "zl": [
+                -0.073292,
+                -0.039231,
+                0.006552
+              ]
+            },
+            "positive": {
+              "it": 7,
+              "zl": 8
+            },
+            "shares": {
+              "cipher": [
+                0.759398,
+                0.789091,
+                0.814286
+              ],
+              "it": [
+                0.710021,
+                0.757085,
+                0.787129
+              ],
+              "zl": [
+                0.702461,
+                0.751381,
+                0.788079
+              ]
+            },
+            "types": {
+              "cipher": [
+                527,
+                558,
+                574
+              ],
+              "it": [
+                457,
+                540,
+                611
+              ],
+              "zl": [
+                445,
+                543,
+                604
+              ]
+            }
+          },
+          "1000_uniform": {
+            "gap": {
+              "it": [
+                -0.069882,
+                -0.032826,
+                0.001015
+              ],
+              "zl": [
+                -0.068385,
+                -0.03392,
+                0.002292
+              ]
+            },
+            "positive": {
+              "it": 5,
+              "zl": 5
+            },
+            "shares": {
+              "cipher": [
+                0.76,
+                0.794918,
+                0.815009
+              ],
+              "it": [
+                0.736264,
+                0.758621,
+                0.783831
+              ],
+              "zl": [
+                0.72844,
+                0.758437,
+                0.783154
+              ]
+            },
+            "types": {
+              "cipher": [
+                528,
+                558,
+                582
+              ],
+              "it": [
+                546,
+                566,
+                588
+              ],
+              "zl": [
+                532,
+                560,
+                581
+              ]
+            }
+          },
+          "2000_blocks": {
+            "gap": {
+              "it": [
+                -0.058001,
+                -0.034543,
+                -0.00712
+              ],
+              "zl": [
+                -0.061434,
+                -0.037601,
+                -0.012049
+              ]
+            },
+            "positive": {
+              "it": 1,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.75,
+                0.77167,
+                0.788542
+              ],
+              "it": [
+                0.711825,
+                0.738462,
+                0.759
+              ],
+              "zl": [
+                0.711212,
+                0.733759,
+                0.753219
+              ]
+            },
+            "types": {
+              "cipher": [
+                919,
+                960,
+                982
+              ],
+              "it": [
+                829,
+                945,
+                1029
+              ],
+              "zl": [
+                818,
+                931,
+                1009
+              ]
+            }
+          },
+          "2000_uniform": {
+            "gap": {
+              "it": [
+                -0.059097,
+                -0.034497,
+                -0.009105
+              ],
+              "zl": [
+                -0.060932,
+                -0.036665,
+                -0.012993
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 1
+            },
+            "shares": {
+              "cipher": [
+                0.750535,
+                0.769866,
+                0.788223
+              ],
+              "it": [
+                0.720384,
+                0.736402,
+                0.750799
+              ],
+              "zl": [
+                0.714898,
+                0.734177,
+                0.750263
+              ]
+            },
+            "types": {
+              "cipher": [
+                933,
+                961,
+                981
+              ],
+              "it": [
+                925,
+                951,
+                978
+              ],
+              "zl": [
+                916,
+                941,
+                964
+              ]
+            }
+          },
+          "3000_blocks": {
+            "gap": {
+              "it": [
+                -0.024996,
+                -0.012103,
+                0.005051
+              ],
+              "zl": [
+                -0.028967,
+                -0.017988,
+                -0.00378
+              ]
+            },
+            "positive": {
+              "it": 9,
+              "zl": 2
+            },
+            "shares": {
+              "cipher": [
+                0.733945,
+                0.744344,
+                0.749618
+              ],
+              "it": [
+                0.718381,
+                0.731951,
+                0.744586
+              ],
+              "zl": [
+                0.714165,
+                0.726349,
+                0.73701
+              ]
+            },
+            "types": {
+              "cipher": [
+                1284,
+                1307,
+                1324
+              ],
+              "it": [
+                1186,
+                1292,
+                1337
+              ],
+              "zl": [
+                1179,
+                1268,
+                1322
+              ]
+            }
+          },
+          "3000_uniform": {
+            "gap": {
+              "it": [
+                -0.029391,
+                -0.015049,
+                2.4e-05
+              ],
+              "zl": [
+                -0.034955,
+                -0.018719,
+                -0.004101
+              ]
+            },
+            "positive": {
+              "it": 5,
+              "zl": 3
+            },
+            "shares": {
+              "cipher": [
+                0.730085,
+                0.743254,
+                0.755573
+              ],
+              "it": [
+                0.718232,
+                0.728958,
+                0.738521
+              ],
+              "zl": [
+                0.712329,
+                0.724192,
+                0.73622
+              ]
+            },
+            "types": {
+              "cipher": [
+                1288,
+                1304,
+                1320
+              ],
+              "it": [
+                1260,
+                1280,
+                1299
+              ],
+              "zl": [
+                1239,
+                1261,
+                1284
+              ]
+            }
+          },
+          "500_blocks": {
+            "gap": {
+              "it": [
+                -0.051843,
+                -0.006098,
+                0.024403
+              ],
+              "zl": [
+                -0.066318,
+                -0.011939,
+                0.028073
+              ]
+            },
+            "positive": {
+              "it": 50,
+              "zl": 53
+            },
+            "shares": {
+              "cipher": [
+                0.75945,
+                0.792683,
+                0.818731
+              ],
+              "it": [
+                0.732877,
+                0.782759,
+                0.814371
+              ],
+              "zl": [
+                0.720588,
+                0.789655,
+                0.817629
+              ]
+            },
+            "types": {
+              "cipher": [
+                296,
+                323,
+                335
+              ],
+              "it": [
+                265,
+                308,
+                358
+              ],
+              "zl": [
+                262,
+                310,
+                351
+              ]
+            }
+          },
+          "500_uniform": {
+            "gap": {
+              "it": [
+                -0.055873,
+                -0.002302,
+                0.037471
+              ],
+              "zl": [
+                -0.045157,
+                -0.009346,
+                0.031551
+              ]
+            },
+            "positive": {
+              "it": 59,
+              "zl": 43
+            },
+            "shares": {
+              "cipher": [
+                0.767213,
+                0.8,
+                0.828313
+              ],
+              "it": [
+                0.765625,
+                0.797508,
+                0.829545
+              ],
+              "zl": [
+                0.759259,
+                0.793413,
+                0.822157
+              ]
+            },
+            "types": {
+              "cipher": [
+                304,
+                321,
+                339
+              ],
+              "it": [
+                316,
+                332,
+                350
+              ],
+              "zl": [
+                304,
+                328,
+                343
+              ]
+            }
+          }
+        },
+        "section_sheets": {
+          "H": 9,
+          "S": 1
+        },
+        "section_tokens_it": {
+          "H": 2942,
+          "S": 729
+        },
+        "sheets": 10,
+        "tokens": {
+          "it": 3671,
+          "zl": 3723
+        }
+      },
+      "reserve_B": {
+        "cells": {
+          "1000_blocks": {
+            "gap": {
+              "it": [
+                -0.128124,
+                -0.043106,
+                0.005604
+              ],
+              "zl": [
+                -0.129049,
+                -0.040598,
+                -0.003197
+              ]
+            },
+            "positive": {
+              "it": 7,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.766355,
+                0.789931,
+                0.807958
+              ],
+              "it": [
+                0.671196,
+                0.727619,
+                0.773859
+              ],
+              "zl": [
+                0.67027,
+                0.727626,
+                0.768977
+              ]
+            },
+            "types": {
+              "cipher": [
+                535,
+                562,
+                588
+              ],
+              "it": [
+                368,
+                525,
+                609
+              ],
+              "zl": [
+                370,
+                514,
+                606
+              ]
+            }
+          },
+          "1000_uniform": {
+            "gap": {
+              "it": [
+                -0.082467,
+                -0.050731,
+                -0.01763
+              ],
+              "zl": [
+                -0.088381,
+                -0.05741,
+                -0.021771
+              ]
+            },
+            "positive": {
+              "it": 1,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.770909,
+                0.794425,
+                0.815141
+              ],
+              "it": [
+                0.717803,
+                0.744879,
+                0.770245
+              ],
+              "zl": [
+                0.708738,
+                0.735741,
+                0.767956
+              ]
+            },
+            "types": {
+              "cipher": [
+                536,
+                562,
+                588
+              ],
+              "it": [
+                506,
+                528,
+                547
+              ],
+              "zl": [
+                496,
+                520,
+                542
+              ]
+            }
+          },
+          "2000_blocks": {
+            "gap": {
+              "it": [
+                -0.122836,
+                -0.053816,
+                -0.020776
+              ],
+              "zl": [
+                -0.129148,
+                -0.057566,
+                -0.012179
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.740374,
+                0.762346,
+                0.789055
+              ],
+              "it": [
+                0.652389,
+                0.713843,
+                0.732026
+              ],
+              "zl": [
+                0.646077,
+                0.713384,
+                0.733005
+              ]
+            },
+            "types": {
+              "cipher": [
+                909,
+                948,
+                1005
+              ],
+              "it": [
+                607,
+                828,
+                1018
+              ],
+              "zl": [
+                599,
+                821,
+                1015
+              ]
+            }
+          },
+          "2000_uniform": {
+            "gap": {
+              "it": [
+                -0.081322,
+                -0.04836,
+                -0.025544
+              ],
+              "zl": [
+                -0.079403,
+                -0.052862,
+                -0.026141
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.750263,
+                0.769716,
+                0.786802
+              ],
+              "it": [
+                0.697979,
+                0.71954,
+                0.740741
+              ],
+              "zl": [
+                0.700348,
+                0.717442,
+                0.731959
+              ]
+            },
+            "types": {
+              "cipher": [
+                934,
+                969,
+                1002
+              ],
+              "it": [
+                842,
+                871,
+                906
+              ],
+              "zl": [
+                835,
+                863,
+                895
+              ]
+            }
+          },
+          "3000_blocks": {
+            "gap": {
+              "it": [
+                -0.070919,
+                -0.035831,
+                0.003143
+              ],
+              "zl": [
+                -0.071834,
+                -0.031062,
+                0.016628
+              ]
+            },
+            "positive": {
+              "it": 10,
+              "zl": 21
+            },
+            "shares": {
+              "cipher": [
+                0.71637,
+                0.736177,
+                0.76044
+              ],
+              "it": [
+                0.667616,
+                0.703483,
+                0.721239
+              ],
+              "zl": [
+                0.674805,
+                0.70826,
+                0.735075
+              ]
+            },
+            "types": {
+              "cipher": [
+                1234,
+                1303,
+                1365
+              ],
+              "it": [
+                931,
+                1163,
+                1356
+              ],
+              "zl": [
+                912,
+                1140,
+                1340
+              ]
+            }
+          },
+          "3000_uniform": {
+            "gap": {
+              "it": [
+                -0.05866,
+                -0.036346,
+                -0.013519
+              ],
+              "zl": [
+                -0.056917,
+                -0.034991,
+                -0.014832
+              ]
+            },
+            "positive": {
+              "it": 0,
+              "zl": 0
+            },
+            "shares": {
+              "cipher": [
+                0.727685,
+                0.742515,
+                0.757217
+              ],
+              "it": [
+                0.690116,
+                0.707826,
+                0.723368
+              ],
+              "zl": [
+                0.689594,
+                0.707489,
+                0.726729
+              ]
+            },
+            "types": {
+              "cipher": [
+                1283,
+                1321,
+                1351
+              ],
+              "it": [
+                1134,
+                1166,
+                1202
+              ],
+              "zl": [
+                1121,
+                1150,
+                1194
+              ]
+            }
+          },
+          "4000_blocks": {
+            "gap": {
+              "it": [
+                -0.043486,
+                -0.014194,
+                0.011151
+              ],
+              "zl": [
+                -0.039181,
+                -0.014137,
+                0.020731
+              ]
+            },
+            "positive": {
+              "it": 29,
+              "zl": 41
+            },
+            "shares": {
+              "cipher": [
+                0.696578,
+                0.712859,
+                0.725045
+              ],
+              "it": [
+                0.674212,
+                0.700377,
+                0.713306
+              ],
+              "zl": [
+                0.680233,
+                0.70356,
+                0.720539
+              ]
+            },
+            "types": {
+              "cipher": [
+                1543,
+                1612,
+                1673
+              ],
+              "it": [
+                1223,
+                1402,
+                1617
+              ],
+              "zl": [
+                1200,
+                1377,
+                1594
+              ]
+            }
+          },
+          "4000_uniform": {
+            "gap": {
+              "it": [
+                -0.041456,
+                -0.01709,
+                0.005072
+              ],
+              "zl": [
+                -0.034542,
+                -0.013252,
+                0.007599
+              ]
+            },
+            "positive": {
+              "it": 11,
+              "zl": 13
+            },
+            "shares": {
+              "cipher": [
+                0.699627,
+                0.715517,
+                0.730745
+              ],
+              "it": [
+                0.685211,
+                0.699723,
+                0.71231
+              ],
+              "zl": [
+                0.687679,
+                0.702956,
+                0.716346
+              ]
+            },
+            "types": {
+              "cipher": [
+                1592,
+                1627,
+                1666
+              ],
+              "it": [
+                1391,
+                1430,
+                1458
+              ],
+              "zl": [
+                1372,
+                1408,
+                1445
+              ]
+            }
+          },
+          "500_blocks": {
+            "gap": {
+              "it": [
+                -0.167002,
+                0.015206,
+                0.032787
+              ],
+              "zl": [
+                -0.14797,
+                0.012372,
+                0.042585
+              ]
+            },
+            "positive": {
+              "it": 70,
+              "zl": 70
+            },
+            "shares": {
+              "cipher": [
+                0.759615,
+                0.787692,
+                0.838235
+              ],
+              "it": [
+                0.671233,
+                0.776398,
+                0.804035
+              ],
+              "zl": [
+                0.690265,
+                0.771987,
+                0.818966
+              ]
+            },
+            "types": {
+              "cipher": [
+                305,
+                321,
+                340
+              ],
+              "it": [
+                219,
+                322,
+                347
+              ],
+              "zl": [
+                226,
+                307,
+                350
+              ]
+            }
+          },
+          "500_uniform": {
+            "gap": {
+              "it": [
+                -0.084297,
+                -0.030831,
+                0.014408
+              ],
+              "zl": [
+                -0.089175,
+                -0.042791,
+                0.003155
+              ]
+            },
+            "positive": {
+              "it": 12,
+              "zl": 7
+            },
+            "shares": {
+              "cipher": [
+                0.768997,
+                0.802432,
+                0.833333
+              ],
+              "it": [
+                0.733766,
+                0.770492,
+                0.806647
+              ],
+              "zl": [
+                0.724252,
+                0.763578,
+                0.796238
+              ]
+            },
+            "types": {
+              "cipher": [
+                304,
+                325,
+                343
+              ],
+              "it": [
+                292,
+                312,
+                330
+              ],
+              "zl": [
+                288,
+                310,
+                326
+              ]
+            }
+          },
+          "6000_blocks": {
+            "gap": {
+              "it": [
+                0.005076,
+                0.02198,
+                0.039843
+              ],
+              "zl": [
+                0.010745,
+                0.027257,
+                0.047611
+              ]
+            },
+            "positive": {
+              "it": 126,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.662098,
+                0.668852,
+                0.675713
+              ],
+              "it": [
+                0.674839,
+                0.690101,
+                0.702644
+              ],
+              "zl": [
+                0.686371,
+                0.696136,
+                0.710412
+              ]
+            },
+            "types": {
+              "cipher": [
+                2115,
+                2147,
+                2194
+              ],
+              "it": [
+                1754,
+                1894,
+                2046
+              ],
+              "zl": [
+                1722,
+                1866,
+                2032
+              ]
+            }
+          },
+          "6000_uniform": {
+            "gap": {
+              "it": [
+                0.000625,
+                0.01903,
+                0.036255
+              ],
+              "zl": [
+                0.009124,
+                0.02405,
+                0.04013
+              ]
+            },
+            "positive": {
+              "it": 126,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.657662,
+                0.670208,
+                0.679817
+              ],
+              "it": [
+                0.676175,
+                0.688877,
+                0.700466
+              ],
+              "zl": [
+                0.682848,
+                0.694754,
+                0.706533
+              ]
+            },
+            "types": {
+              "cipher": [
+                2121,
+                2154,
+                2178
+              ],
+              "it": [
+                1864,
+                1893,
+                1926
+              ],
+              "zl": [
+                1839,
+                1870,
+                1900
+              ]
+            }
+          },
+          "8000_blocks": {
+            "gap": {
+              "it": [
+                0.042659,
+                0.053306,
+                0.063792
+              ],
+              "zl": [
+                0.047003,
+                0.057386,
+                0.068414
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.627988,
+                0.629444,
+                0.634202
+              ],
+              "it": [
+                0.676862,
+                0.68275,
+                0.692706
+              ],
+              "zl": [
+                0.681205,
+                0.68683,
+                0.697328
+              ]
+            },
+            "types": {
+              "cipher": [
+                2587,
+                2588,
+                2620
+              ],
+              "it": [
+                2256,
+                2318,
+                2342
+              ],
+              "zl": [
+                2224,
+                2288,
+                2331
+              ]
+            }
+          },
+          "8000_uniform": {
+            "gap": {
+              "it": [
+                0.044303,
+                0.051185,
+                0.0594
+              ],
+              "zl": [
+                0.051054,
+                0.057251,
+                0.064751
+              ]
+            },
+            "positive": {
+              "it": 128,
+              "zl": 128
+            },
+            "shares": {
+              "cipher": [
+                0.624275,
+                0.630627,
+                0.635665
+              ],
+              "it": [
+                0.676957,
+                0.681838,
+                0.686528
+              ],
+              "zl": [
+                0.681638,
+                0.687664,
+                0.692845
+              ]
+            },
+            "types": {
+              "cipher": [
+                2580,
+                2599,
+                2609
+              ],
+              "it": [
+                2293,
+                2309,
+                2324
+              ],
+              "zl": [
+                2260,
+                2280,
+                2297
+              ]
+            }
+          }
+        },
+        "section_sheets": {
+          "B": 2,
+          "C": 1,
+          "H": 1,
+          "S": 2,
+          "T": 2
+        },
+        "section_tokens_it": {
+          "B": 2605,
+          "C": 104,
+          "H": 200,
+          "S": 4101,
+          "T": 1473
+        },
+        "sheets": 6,
+        "tokens": {
+          "it": 8483,
+          "zl": 8571
+        }
+      }
+    },
+    "replicates": 128,
+    "seed": 90261129
+  }
+}
