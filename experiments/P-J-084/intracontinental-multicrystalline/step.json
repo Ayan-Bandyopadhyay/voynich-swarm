@@ -1,0 +1,426 @@
+{
+  "title": "Sloane singleton replay and physical-group sampling",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "The P-J-084 pilot was rerun verbatim at the stated project commit after verifying the ZL, IT, corpus.py, ivtff.py, split.py and Sloane CSV hashes specified in its check. The parsed JSON output exactly matches the recorded result object, including 615 shared line loci, 31 pages and 4,079 Sloane tokens. A separate public sensitivity analysis excludes every parser Q/B physical group containing any practice-evaluation page and retains the remaining practice-training pages, yielding 1,859 shared certain paragraph-line loci in 24 groups, with 15,454 ZL and 15,167 IT tokens. Independently permute complete groups 1,000 times with seed 994803, keeping page and line order within groups, and truncate at 500, 1,000, 2,000 and 4,079 tokens. At 4,079 tokens the median singleton-token fraction is 0.263545 for ZL (2.5–97.5 percentile range 0.204462–0.302770) and 0.267468 for IT (0.202991–0.310861), versus 0.572444 for the complete Sloane CSV in the reproduced pilot. Singleton-type medians are 0.704308 and 0.703341 versus 0.860037 for Sloane. Full other sizes, groups, code and results are included. The ranges describe random group-order samples, not population confidence intervals; ZL and IT transcribe the same pages, the single Sloane work is unchanged, and parser Q/B is not a new physical-collation audit. Layout, genre, script and tokenization differ and no claim about meaning or general classes of language follows.",
+  "check": "Reproduce both scripts and verify the listed hashes, audit physical grouping and tokenization, and compare more independently transcribed works and genre-matched nonlanguage generators with matched sampling units before generalizing beyond these manuscripts.",
+  "reproduce": {
+    "runtime_commit": "d8ee9034dc26f01254a948c641e66d4d0c74c2bb",
+    "setup": "Use pinned project data at runtime commit. Download csv_url to /tmp/sloane.csv and verify its asserted hash. Save replay_code to /tmp/sloane_pilot.py and independent_code to /tmp/nov29-j84/run.py; run each with PYTHONPATH=. The earlier expected object is recorded in P-J-084 detail.results. Both scripts use the public practice split only.",
+    "csv_url": "https://raw.githubusercontent.com/alexanderboxer/voynich-attack/255bd632e45459230eaf2a994e0557ed6c682869/corpora/enochian/ms3188.csv",
+    "csv_sha256": "006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a",
+    "replay_code_sha256": "e268ad85af1d0909135dcf3be87dc7510146528c82e691273f8d32baabb3faf9",
+    "replay_code": "import csv, collections, random, statistics, json, hashlib\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\ndef accepted(l): return l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\nby={};orders={}\nfor t in ('zl','it'):\n p=corpus.split_pages('practice',t)[1];by[t]={l.id:l.words for q in p for l in q.lines if accepted(l)}; orders[t]=[(q.id,[l.id for l in q.lines if l.id in by[t]]) for q in p]\nids=set(by['zl'])&set(by['it']); assert len(ids)==615\npages={t:[[w for i in li if i in ids for w in by[t][i]] for _,li in orders[t] if any(i in ids for i in li)] for t in by}\nassert all(len(v)==31 for v in pages.values())\nraw=open('/tmp/sloane.csv','rb').read(); assert hashlib.sha256(raw).hexdigest()=='006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a'\nrows=list(csv.DictReader(raw.decode().splitlines())); calls=[]\nfor row in rows:\n if row['call'] or not calls:calls.append([])\n calls[-1].extend(row[f'w{i}'].strip().lower() for i in range(1,21) if row[f'w{i}'].strip())\nsloane=sum(calls,[]);assert len(sloane)==4079\nsizes=[500,1000,2000,4079]\ndef stats(seq):\n c=collections.Counter(seq); return {'hapax_token_fraction':sum(v==1 for v in c.values())/len(seq),'hapax_type_fraction':sum(v==1 for v in c.values())/len(c)}\ndef sample(chunks,rng):\n chunks=list(chunks);rng.shuffle(chunks);s=sum(chunks,[]);return {n:stats(s[:n]) for n in sizes}\ndef describe(draws):\n out={}\n for n in sizes:\n  out[n]={}\n  for k in ('hapax_token_fraction','hapax_type_fraction'):\n   a=sorted(v[n][k] for v in draws);out[n][k]=[round(statistics.median(a),6),round(a[24],6),round(a[974],6)]\n return out\nout={'sloane_original':{n:stats(sloane[:n]) for n in sizes},'sloane_calls':len(calls),'voynich_pages':len(pages['zl'])}\nfor label,chunks in [('sloane',calls),*pages.items()]:\n rng=random.Random(20261128);out[label]={'tokens':sum(map(len,chunks)),'permuted_blocks_1000':describe([sample(chunks,rng) for _ in range(1000)])}\nprint(json.dumps(out,indent=2))\n",
+    "replay_exact_match": true,
+    "replay_output": {
+      "sloane_original": {
+        "500": {
+          "hapax_token_fraction": 0.66,
+          "hapax_type_fraction": 0.8549222797927462
+        },
+        "1000": {
+          "hapax_token_fraction": 0.621,
+          "hapax_type_fraction": 0.8518518518518519
+        },
+        "2000": {
+          "hapax_token_fraction": 0.67,
+          "hapax_type_fraction": 0.8752449379490529
+        },
+        "4079": {
+          "hapax_token_fraction": 0.5724442265261094,
+          "hapax_type_fraction": 0.860036832412523
+        }
+      },
+      "sloane_calls": 98,
+      "voynich_pages": 31,
+      "sloane": {
+        "tokens": 4079,
+        "permuted_blocks_1000": {
+          "500": {
+            "hapax_token_fraction": [
+              0.77,
+              0.664,
+              0.854
+            ],
+            "hapax_type_fraction": [
+              0.901621,
+              0.853165,
+              0.940659
+            ]
+          },
+          "1000": {
+            "hapax_token_fraction": [
+              0.701,
+              0.634,
+              0.766
+            ],
+            "hapax_type_fraction": [
+              0.882317,
+              0.854447,
+              0.909091
+            ]
+          },
+          "2000": {
+            "hapax_token_fraction": [
+              0.6365,
+              0.5975,
+              0.68
+            ],
+            "hapax_type_fraction": [
+              0.870288,
+              0.854572,
+              0.886645
+            ]
+          },
+          "4079": {
+            "hapax_token_fraction": [
+              0.572444,
+              0.572444,
+              0.572444
+            ],
+            "hapax_type_fraction": [
+              0.860037,
+              0.860037,
+              0.860037
+            ]
+          }
+        }
+      },
+      "zl": {
+        "tokens": 5185,
+        "permuted_blocks_1000": {
+          "500": {
+            "hapax_token_fraction": [
+              0.468,
+              0.302,
+              0.59
+            ],
+            "hapax_type_fraction": [
+              0.760797,
+              0.65368,
+              0.823362
+            ]
+          },
+          "1000": {
+            "hapax_token_fraction": [
+              0.395,
+              0.3,
+              0.472
+            ],
+            "hapax_type_fraction": [
+              0.73764,
+              0.687356,
+              0.776316
+            ]
+          },
+          "2000": {
+            "hapax_token_fraction": [
+              0.3275,
+              0.281,
+              0.37
+            ],
+            "hapax_type_fraction": [
+              0.724062,
+              0.697917,
+              0.747992
+            ]
+          },
+          "4079": {
+            "hapax_token_fraction": [
+              0.267222,
+              0.251042,
+              0.282912
+            ],
+            "hapax_type_fraction": [
+              0.712577,
+              0.698545,
+              0.723667
+            ]
+          }
+        }
+      },
+      "it": {
+        "tokens": 5106,
+        "permuted_blocks_1000": {
+          "500": {
+            "hapax_token_fraction": [
+              0.48,
+              0.31,
+              0.598
+            ],
+            "hapax_type_fraction": [
+              0.764901,
+              0.65678,
+              0.826203
+            ]
+          },
+          "1000": {
+            "hapax_token_fraction": [
+              0.402,
+              0.304,
+              0.476
+            ],
+            "hapax_type_fraction": [
+              0.73893,
+              0.687356,
+              0.776801
+            ]
+          },
+          "2000": {
+            "hapax_token_fraction": [
+              0.331,
+              0.2845,
+              0.3735
+            ],
+            "hapax_type_fraction": [
+              0.721837,
+              0.693855,
+              0.744048
+            ]
+          },
+          "4079": {
+            "hapax_token_fraction": [
+              0.268938,
+              0.252758,
+              0.282912
+            ],
+            "hapax_type_fraction": [
+              0.70727,
+              0.695387,
+              0.716933
+            ]
+          }
+        }
+      }
+    },
+    "independent_code": "import collections,random,statistics,json\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty');key=lambda p:(p.meta.get('Q'),p.meta.get('B'))\ndef ok(l):return l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntr,ev=corpus.split_pages('practice','zl');exclude={key(p) for p in ev};ids={p.id for p in tr if all(key(p)) and key(p) not in exclude};z={p.id:p for p in tr};pages={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in ids] for t in ('zl','it')};lines={t:{l.id:l.words for p in pp for l in p.lines if ok(l)} for t,pp in pages.items()};shared=set(lines['zl'])&set(lines['it']);groups={}\nfor t,pp in pages.items():\n g=collections.defaultdict(list)\n for p in pp:\n  for ln in p.lines:\n   if ln.id in shared:g[key(z[p.id])].extend(lines[t][ln.id])\n groups[t]=[v for _,v in sorted(g.items()) if v]\n assert sum(map(len,groups[t]))>=4079\n\ndef stat(seq):\n c=collections.Counter(seq);return [sum(v==1 for v in c.values())/len(seq),sum(v==1 for v in c.values())/len(c)]\ndef describe(chunks):\n r=random.Random(994803);vals={n:[[],[]] for n in (500,1000,2000,4079)}\n for _ in range(1000):\n  a=list(chunks);r.shuffle(a);seq=sum(a,[])\n  for n in vals:\n   x=stat(seq[:n]);vals[n][0].append(x[0]);vals[n][1].append(x[1])\n out={}\n for n,v in vals.items():\n  out[n]=[[round(statistics.median(q),6),round(sorted(q)[24],6),round(sorted(q)[974],6)] for q in v]\n return out\nout={'selection':{'practice_training_only':True,'excluding_physical_groups_with_any_practice_evaluation_page':True,'page_ids':sorted(ids),'shared_line_count':len(shared),'shuffle_seed':994803,'draws':1000,'sample_order':'parser Q/B group shuffled; pages within each group retain manuscript order','stats':'singleton-token fraction then singleton-type fraction'},'witnesses':{t:{'physical_groups':len(chunks),'tokens':sum(map(len,chunks)),'permuted_group_stats':describe(chunks)} for t,chunks in groups.items()}}\nprint(json.dumps(out,indent=2))\n",
+    "independent_output": {
+      "selection": {
+        "practice_training_only": true,
+        "excluding_physical_groups_with_any_practice_evaluation_page": true,
+        "page_ids": [
+          "f100r",
+          "f100v",
+          "f101r",
+          "f101v",
+          "f103r",
+          "f103v",
+          "f104r",
+          "f104v",
+          "f105r",
+          "f105v",
+          "f10r",
+          "f10v",
+          "f114r",
+          "f114v",
+          "f115r",
+          "f115v",
+          "f116r",
+          "f116v",
+          "f15r",
+          "f15v",
+          "f16r",
+          "f16v",
+          "f17r",
+          "f17v",
+          "f18r",
+          "f18v",
+          "f19r",
+          "f19v",
+          "f20r",
+          "f20v",
+          "f21r",
+          "f21v",
+          "f22r",
+          "f22v",
+          "f23r",
+          "f23v",
+          "f24r",
+          "f24v",
+          "f25r",
+          "f25v",
+          "f26r",
+          "f26v",
+          "f31r",
+          "f31v",
+          "f32r",
+          "f32v",
+          "f33r",
+          "f33v",
+          "f34r",
+          "f34v",
+          "f36r",
+          "f36v",
+          "f37r",
+          "f37v",
+          "f39r",
+          "f39v",
+          "f40r",
+          "f40v",
+          "f43r",
+          "f43v",
+          "f46r",
+          "f46v",
+          "f49r",
+          "f49v",
+          "f4r",
+          "f4v",
+          "f56r",
+          "f56v",
+          "f5r",
+          "f5v",
+          "f73r",
+          "f73v",
+          "f75r",
+          "f75v",
+          "f79r",
+          "f79v",
+          "f80r",
+          "f80v",
+          "f84r",
+          "f84v",
+          "f85r1",
+          "f85r2",
+          "f86v3",
+          "f86v4",
+          "f86v5",
+          "f86v6",
+          "f87r",
+          "f87v",
+          "f90r1",
+          "f90r2",
+          "f90v1",
+          "f90v2",
+          "f93r",
+          "f93v",
+          "f94r",
+          "f94v",
+          "f95r1",
+          "f95r2",
+          "f95v1",
+          "f95v2",
+          "f96r",
+          "f96v",
+          "f9r",
+          "f9v"
+        ],
+        "shared_line_count": 1859,
+        "shuffle_seed": 994803,
+        "draws": 1000,
+        "sample_order": "parser Q/B group shuffled; pages within each group retain manuscript order",
+        "stats": "singleton-token fraction then singleton-type fraction"
+      },
+      "witnesses": {
+        "zl": {
+          "physical_groups": 24,
+          "tokens": 15454,
+          "permuted_group_stats": {
+            "500": [
+              [
+                0.474,
+                0.322,
+                0.598
+              ],
+              [
+                0.773134,
+                0.69112,
+                0.833333
+              ]
+            ],
+            "1000": [
+              [
+                0.3995,
+                0.248,
+                0.477
+              ],
+              [
+                0.744917,
+                0.641463,
+                0.784247
+              ]
+            ],
+            "2000": [
+              [
+                0.3275,
+                0.23,
+                0.3845
+              ],
+              [
+                0.722955,
+                0.663978,
+                0.75102
+              ]
+            ],
+            "4079": [
+              [
+                0.263545,
+                0.204462,
+                0.30277
+              ],
+              [
+                0.704308,
+                0.675575,
+                0.724621
+              ]
+            ]
+          }
+        },
+        "it": {
+          "physical_groups": 24,
+          "tokens": 15167,
+          "permuted_group_stats": {
+            "500": [
+              [
+                0.488,
+                0.3,
+                0.586
+              ],
+              [
+                0.77707,
+                0.672646,
+                0.818436
+              ]
+            ],
+            "1000": [
+              [
+                0.408,
+                0.242,
+                0.487
+              ],
+              [
+                0.747272,
+                0.640587,
+                0.783034
+              ]
+            ],
+            "2000": [
+              [
+                0.331,
+                0.231,
+                0.396
+              ],
+              [
+                0.723502,
+                0.662261,
+                0.750469
+              ]
+            ],
+            "4079": [
+              [
+                0.267468,
+                0.202991,
+                0.310861
+              ],
+              [
+                0.703341,
+                0.66787,
+                0.723881
+              ]
+            ]
+          }
+        }
+      }
+    }
+  }
+}
