@@ -1,0 +1,4958 @@
+{
+  "title": "Frozen edge effects under joined spaces on separately grouped pages",
+  "program": "L2",
+  "hard": false,
+  "on_path": true,
+  "statement": "This public sensitivity follow-up takes the six P-L2-046 frozen EVA-basic boundary pairs y/q, r/a, y/sh, y/a, n/ch and n/q and evaluates pages from physical groups outside P-L2-057’s practice-evaluation pages. Exclude all parser Q/B groups containing any such evaluation page, then choose 12 of 25 remaining groups with seed 704426 from public practice training. Forty-eight pages contribute in each witness. These pages were in the original training pool used to discover the pairs, so this is not an independent replication. Parse uncertain spaces split and joined in each witness, treat drawing markers as barriers, and within each physical line and drawing segment shuffle certain words in exact glyph-length and initial/interior/final position cells. Use 199 shuffles per page and report the sum of observed minus mean expected counts. Under both space treatments and both witnesses all six effects retain the original signs. With 5,999 whole-Q/B-group bootstrap draws, Bonferroni six-pair 99.167% marginal intervals consistently exclude zero only for positive y/q and negative y/sh across the four conditions. In ZL, joining instead of splitting changes the summed y/a effect by +9.0 counts, with an unadjusted paired 95% group-bootstrap interval [2.2,19.8]; other five paired intervals contain zero. IT split and join agree numerically. The six-pair correction is per condition only; witnesses, space treatments, and earlier exploration are not independent, paired intervals are unadjusted, and Monte Carlo means are held fixed in the bootstrap. The estimated effects are counts, not rates. Metadata grouping is not a physical collation audit; this analysis does not recreate pair selection, compare drawing barriers against ordinary spaces, quantify all transcription disagreements or use unseen hidden pages.",
+  "check": "Audit Q/B grouping and frozen pair discovery, run the prior analysis, and assess all four space/barrier combinations and transcription disagreements on genuinely independent physical groups, with joint multiplicity, rate-based effects, and Monte Carlo uncertainty.",
+  "reproduce": {
+    "runtime_commit": "3453d4843b35ae736505897894239511bc0046e4",
+    "setup": "Use pinned data at runtime commit. Extract prev.py and run.py to /tmp/nov29-edge, then run PYTHONPATH=. python3 /tmp/nov29-edge/run.py. prev.py is the utility prefix of the P-L2-057 pilot; the script uses public practice data and does not access hidden pages.",
+    "scripts": {
+      "prev.py": "import collections,json,random,re\nfrom pathlib import Path\nfrom vs import corpus,ivtff,path\nPAIRS=[('y','q'),('r','a'),('y','sh'),('y','a'),('n','ch'),('n','q')]\nDRAWS=199;B=5999;MARK='drawbreakmarker';DRAW=object()\n\ndef getpages(trans,space,barrier):\n ids={p.id for p in corpus.split_pages('practice',trans)[1]}\n original=ivtff.clean_text\n def marked(text,uncertain_space='split',**kwargs):\n  assert MARK not in text.lower()\n  text=re.sub(r'<[-~]>',f'.{MARK}.',text)\n  return original(text,uncertain_space,**kwargs)\n try:\n  if barrier:ivtff.clean_text=marked\n  pages=ivtff.parse(path('data','raw',corpus.TRANSLITERATIONS[trans]),uncertain_space=space)\n finally:ivtff.clean_text=original\n out=[];breaks=0;lines_breaks=0\n for p in pages:\n  if p.id not in ids:continue\n  lines=[]\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   words=ln.words[:]\n   if MARK in words:\n    breaks+=words.count(MARK);lines_breaks+=1\n    while words and words[0]==MARK:words.pop(0)\n    while words and words[-1]==MARK:words.pop()\n   z=[DRAW if w==MARK else None if ivtff.uncertain(w) else tuple(ivtff.segment(w)) for w in words]\n   if len(z)>1:lines.append(z)\n  out.append((p.id,lines))\n assert {i for i,_ in out}==ids\n return out,breaks,lines_breaks\n\ndef count(lines,shuffle,rng):\n a=[x[:] for x in lines];groups=collections.defaultdict(list)\n if shuffle:\n  for j,l in enumerate(a):\n   slots=[k for k,w in enumerate(l) if w is not DRAW];seg=0\n   for k,w in enumerate(l):\n    if w is DRAW:seg+=1;continue\n    if w is not None:\n     pos=0 if k==slots[0] else 2 if k==slots[-1] else 1\n     groups[(j,seg,len(w),pos)].append((j,k))\n  for inds in groups.values():\n   vals=[a[j][k] for j,k in inds];rng.shuffle(vals)\n   for (j,k),w in zip(inds,vals):a[j][k]=w\n c=collections.Counter()\n for ln in a:\n  for x,y in zip(ln,ln[1:]):\n   if isinstance(x,tuple) and isinstance(y,tuple):c[x[-1],y[0]]+=1\n return c\n\ndef quantile(xs,q):\n xs=sorted(xs);x=q*(len(xs)-1);lo=int(x);hi=min(lo+1,len(xs)-1);return xs[lo]+(x-lo)*(xs[hi]-xs[lo])\n",
+      "run.py": "exec(open('/tmp/nov29-edge/prev.py').read())\nfrom statistics import mean\nSEED=704426\nkey=lambda p:(p.meta.get('Q'),p.meta.get('B'))\ntr,ev=corpus.split_pages('practice'); blocked={key(p) for p in ev};groups=sorted({key(p) for p in tr if all(key(p)) and key(p) not in blocked});random.Random(SEED).shuffle(groups);selected=set(groups[:len(groups)//2]);ids={p.id for p in tr if key(p) in selected};pagegroup={p.id:key(p) for p in tr}\n\ndef getpages2(trans,space):\n original=ivtff.clean_text\n def marked(text,uncertain_space='split',**kwargs):\n  assert MARK not in text.lower();return original(re.sub(r'<[-~]>',f'.{MARK}.',text),uncertain_space,**kwargs)\n try:\n  ivtff.clean_text=marked\n  pages=ivtff.parse(path('data','raw',corpus.TRANSLITERATIONS[trans]),uncertain_space=space)\n finally:ivtff.clean_text=original\n out=[];breaks=0\n for p in pages:\n  if p.id not in ids:continue\n  lines=[]\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   words=ln.words[:];breaks+=words.count(MARK)\n   while words and words[0]==MARK:words.pop(0)\n   while words and words[-1]==MARK:words.pop()\n   z=[DRAW if w==MARK else None if ivtff.uncertain(w) else tuple(ivtff.segment(w)) for w in words]\n   if len(z)>1:lines.append(z)\n  out.append((p.id,lines))\n return out,breaks\nresult={'selection':{'chosen_groups':sorted(selected),'candidate_groups':len(groups),'seed':SEED,'practice_training_only':True,'groups_with_any_practice_evaluation_page_excluded':True,'pairs':PAIRS,'draws':199,'bootstrap':5999},'conditions':{},'paired':{}}\nfor trans in ('zl','it'):\n for space in ('split','join'):\n  pages,breaks=getpages2(trans,space);by=[]\n  for i,(pid,lines) in enumerate(pages):\n   rng=random.Random(4823+i*100003);obs=count(lines,False,rng);null=collections.Counter()\n   for _ in range(DRAWS):null.update(count(lines,True,rng))\n   by.append({'page':pid,'group':pagegroup[pid],'effects':[obs[k]-null[k]/DRAWS for k in PAIRS],'observed':[obs[k] for k in PAIRS]})\n  grp=collections.defaultdict(list)\n  for x in by:grp[tuple(x['group'])].append(x)\n  g=list(grp.values());rng=random.Random(99218);indices=[[rng.randrange(len(g)) for _ in g] for _ in range(B)];table=[]\n  for j,pair in enumerate(PAIRS):\n   total=sum(x['effects'][j] for x in by);sims=[sum(x['effects'][j] for i in draw for x in g[i]) for draw in indices]\n   table.append({'pair':pair,'effect':total,'bonferroni6_ci':[quantile(sims,.05/12),quantile(sims,1-.05/12)]})\n  result['conditions'][trans+'_'+space]={'pages':len(by),'groups':len(g),'drawing_markers':breaks,'pairs':table,'page_values':by}\nfor trans in ('zl','it'):\n a=result['conditions'][trans+'_split']['page_values'];b=result['conditions'][trans+'_join']['page_values'];assert [x['page'] for x in a]==[x['page'] for x in b]\n grp=collections.defaultdict(list)\n for x,y in zip(a,b):grp[tuple(x['group'])].append([j-i for i,j in zip(x['effects'],y['effects'])])\n g=list(grp.values());rng=random.Random(99218);draws=[[rng.randrange(len(g)) for _ in g] for _ in range(B)];arr=[]\n for j,pair in enumerate(PAIRS):\n  sims=[sum(x[j] for i in ix for x in g[i]) for ix in draws]\n  arr.append({'pair':pair,'difference':sum(x[j] for v in g for x in v),'ci95':[quantile(sims,.025),quantile(sims,.975)]})\n result['paired'][trans]=arr\nprint(json.dumps(result,indent=2))\n"
+    },
+    "output": {
+      "selection": {
+        "chosen_groups": [
+          [
+            "B",
+            "1"
+          ],
+          [
+            "C",
+            "1"
+          ],
+          [
+            "C",
+            "2"
+          ],
+          [
+            "D",
+            "1"
+          ],
+          [
+            "D",
+            "2"
+          ],
+          [
+            "G",
+            "1"
+          ],
+          [
+            "L",
+            "1"
+          ],
+          [
+            "M",
+            "1"
+          ],
+          [
+            "O",
+            "1"
+          ],
+          [
+            "Q",
+            "1"
+          ],
+          [
+            "S",
+            "2"
+          ],
+          [
+            "T",
+            "3"
+          ]
+        ],
+        "candidate_groups": 25,
+        "seed": 704426,
+        "practice_training_only": true,
+        "groups_with_any_practice_evaluation_page_excluded": true,
+        "pairs": [
+          [
+            "y",
+            "q"
+          ],
+          [
+            "r",
+            "a"
+          ],
+          [
+            "y",
+            "sh"
+          ],
+          [
+            "y",
+            "a"
+          ],
+          [
+            "n",
+            "ch"
+          ],
+          [
+            "n",
+            "q"
+          ]
+        ],
+        "draws": 199,
+        "bootstrap": 5999
+      },
+      "conditions": {
+        "zl_split": {
+          "pages": 48,
+          "groups": 12,
+          "drawing_markers": 228,
+          "pairs": [
+            {
+              "pair": [
+                "y",
+                "q"
+              ],
+              "effect": 76.97487437185929,
+              "bonferroni6_ci": [
+                3.0343383584589625,
+                206.3699748743718
+              ]
+            },
+            {
+              "pair": [
+                "r",
+                "a"
+              ],
+              "effect": 23.90452261306533,
+              "bonferroni6_ci": [
+                -1.2311557788944723,
+                73.32219430485762
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "sh"
+              ],
+              "effect": -43.663316582914575,
+              "bonferroni6_ci": [
+                -98.64832495812395,
+                -11.87412060301508
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "a"
+              ],
+              "effect": -32.28140703517588,
+              "bonferroni6_ci": [
+                -99.2966499162479,
+                -1.5777638190954792
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "ch"
+              ],
+              "effect": 22.748743718592966,
+              "bonferroni6_ci": [
+                -1.4925460636515906,
+                64.29175041876047
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "q"
+              ],
+              "effect": -24.36683417085427,
+              "bonferroni6_ci": [
+                -71.91021775544387,
+                5.372026800670015
+              ]
+            }
+          ],
+          "page_values": [
+            {
+              "page": "f9r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.34170854271356776,
+                0.0,
+                -0.44221105527638194,
+                0.0,
+                -0.6432160804020102,
+                -0.44221105527638194
+              ],
+              "observed": [
+                1,
+                1,
+                0,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f9v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1356783919597988,
+                0.0,
+                0.21105527638190957,
+                0.0,
+                -0.38693467336683396,
+                0.1959798994974875
+              ],
+              "observed": [
+                2,
+                0,
+                1,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f16r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.36180904522613044,
+                0.0,
+                -0.5025125628140703,
+                -0.5276381909547738,
+                0.6884422110552764,
+                -0.2964824120603015
+              ],
+              "observed": [
+                4,
+                0,
+                5,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f16v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.8391959798994977,
+                0.0,
+                -0.1457286432160804,
+                0.0,
+                -0.4572864321608039,
+                -0.38190954773869346
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f17r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.09045226130653283,
+                0.0,
+                -0.37185929648241206,
+                0.0,
+                0.48743718592964824,
+                -0.48743718592964824
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f17v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.48743718592964824,
+                0.0,
+                -0.5376884422110553,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                1,
+                1,
+                0,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f18r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.49246231155778897,
+                0.0,
+                -0.1758793969849246,
+                0.0,
+                -0.31155778894472363,
+                0.457286432160804
+              ],
+              "observed": [
+                1,
+                0,
+                1,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f18v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                1.5577889447236188,
+                0.0,
+                -0.21608040201005024,
+                0.0,
+                -0.11557788944723618,
+                -0.015075376884422065
+              ],
+              "observed": [
+                12,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f23r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                -0.9346733668341709,
+                -0.3015075376884422,
+                -0.15577889447236182,
+                0.0,
+                0.1758793969849246,
+                0.5175879396984925
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f23v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.542713567839196,
+                -0.4271356783919598,
+                0.0,
+                -0.035175879396984744
+              ],
+              "observed": [
+                2,
+                1,
+                1,
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "page": "f24r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.49246231155778886,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f24v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.4974874371859297,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f25r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                -0.33165829145728654,
+                0.0,
+                -0.3065326633165828,
+                0.0,
+                0.7487437185929648,
+                0.23115577889447225
+              ],
+              "observed": [
+                1,
+                0,
+                3,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f25v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.09045226130653283,
+                0.0,
+                0.4321608040201005,
+                0.0,
+                -0.48241206030150763,
+                1.3165829145728642
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                3
+              ]
+            },
+            {
+              "page": "f26r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.6582914572864322,
+                -0.5175879396984924,
+                -0.507537688442211,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f26v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.5728643216080398,
+                0.0,
+                0.6683417085427137,
+                0.0,
+                -0.07537688442211055,
+                -0.6231155778894473
+              ],
+              "observed": [
+                8,
+                1,
+                4,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f31r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                -0.316582914572864,
+                0.0,
+                -0.8844221105527637,
+                -0.5477386934673367,
+                -0.01005025125628145,
+                -0.13567839195979903
+              ],
+              "observed": [
+                10,
+                2,
+                3,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f31v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.442211055276382,
+                1.4824120603015074,
+                -1.9748743718592965,
+                -2.6834170854271355,
+                0.9195979899497488,
+                0.0
+              ],
+              "observed": [
+                4,
+                5,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f32r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.512562814070352,
+                0.0,
+                -1.020100502512563,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f32v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.5125628140703518,
+                0.0,
+                0.0,
+                0.0,
+                1.5527638190954773,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                4,
+                2
+              ]
+            },
+            {
+              "page": "f49r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.4623115577889445,
+                0.0,
+                -0.39698492462311563,
+                0.0,
+                0.4974874371859297,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                4,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f49v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.4974874371859297,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                9,
+                2
+              ]
+            },
+            {
+              "page": "f56r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.2160804020100504,
+                0.0,
+                0.0,
+                -0.47738693467336685,
+                -0.22613065326633167,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                1,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f56v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.5929648241206031,
+                0.0,
+                -0.8944723618090452,
+                0.0,
+                -0.6934673366834172,
+                0.0
+              ],
+              "observed": [
+                4,
+                1,
+                0,
+                0,
+                3,
+                1
+              ]
+            },
+            {
+              "page": "f73r",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f73v",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f75r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                9.145728643216074,
+                0.4572864321608039,
+                -3.839195979899497,
+                0.0,
+                7.653266331658292,
+                -2.8442211055276383
+              ],
+              "observed": [
+                86,
+                4,
+                8,
+                0,
+                21,
+                2
+              ]
+            },
+            {
+              "page": "f75v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                13.91959798994975,
+                -0.4472361809045226,
+                -3.834170854271357,
+                0.0,
+                1.020100502512563,
+                -5.798994974874372
+              ],
+              "observed": [
+                72,
+                0,
+                3,
+                0,
+                5,
+                2
+              ]
+            },
+            {
+              "page": "f84r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                10.457286432160807,
+                2.2160804020100504,
+                -9.894472361809044,
+                -2.4773869346733672,
+                1.0603015075376883,
+                -3.050251256281407
+              ],
+              "observed": [
+                58,
+                5,
+                9,
+                3,
+                5,
+                1
+              ]
+            },
+            {
+              "page": "f84v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                1.7487437185929622,
+                1.120603015075377,
+                -2.1457286432160814,
+                -1.829145728643216,
+                -0.8442211055276383,
+                -0.12562814070351758
+              ],
+              "observed": [
+                42,
+                2,
+                14,
+                1,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f87r",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.6030150753768844,
+                0.0,
+                -0.0201005025125629,
+                0.0,
+                -0.48743718592964824,
+                0.8894472361809045
+              ],
+              "observed": [
+                2,
+                0,
+                2,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f87v",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                -0.32663316582914576,
+                -0.4623115577889447,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90r1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.33668341708542693,
+                0.0,
+                -0.4572864321608041,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f90r2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.4522613065326633,
+                -0.05025125628140703
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f90v2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.1507537688442211,
+                0.0,
+                -0.9296482412060302,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90v1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.8542713567839195,
+                0.0,
+                -0.31658291457286447,
+                0.0,
+                0.0,
+                0.2613065326633166
+              ],
+              "observed": [
+                2,
+                1,
+                2,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f93r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.25628140703517577,
+                0.0,
+                -1.015075376884422,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f93v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.5125628140703515,
+                0.0,
+                -0.8592964824120602,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f96r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.557788944723618,
+                0.0,
+                -0.4321608040201004,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                3,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f96v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                1,
+                0,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f100r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                -0.7437185929648242,
+                -0.5276381909547738,
+                -0.306532663316583,
+                0.7889447236180904,
+                0.5879396984924623,
+                -0.7788944723618091
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                1,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f100v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.170854271356784,
+                -0.5075376884422111,
+                -0.16582914572864338,
+                0.7386934673366834,
+                0.0,
+                0.31155778894472363
+              ],
+              "observed": [
+                3,
+                1,
+                2,
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f101r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                2.9045226130653266,
+                4.110552763819095,
+                -5.5628140703517595,
+                -1.4924623115577889,
+                0.44723618090452266,
+                -1.64321608040201
+              ],
+              "observed": [
+                7,
+                6,
+                3,
+                0,
+                5,
+                0
+              ]
+            },
+            {
+              "page": "f101v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                2.708542713567839,
+                0.34170854271356776,
+                -1.9145728643216082,
+                -0.3969849246231156,
+                -1.0954773869346734,
+                0.4924623115577891
+              ],
+              "observed": [
+                8,
+                2,
+                1,
+                0,
+                4,
+                4
+              ]
+            },
+            {
+              "page": "f105r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                7.964824120603016,
+                6.155778894472363,
+                -2.2814070351758797,
+                -7.356783919597991,
+                0.8994974874371859,
+                -1.291457286432161
+              ],
+              "observed": [
+                37,
+                19,
+                4,
+                4,
+                7,
+                3
+              ]
+            },
+            {
+              "page": "f105v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                5.683417085427136,
+                7.5879396984924625,
+                1.4472361809045227,
+                -6.989949748743719,
+                4.226130653266331,
+                -3.7135678391959797
+              ],
+              "observed": [
+                18,
+                31,
+                3,
+                3,
+                18,
+                3
+              ]
+            },
+            {
+              "page": "f114r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                9.487437185929647,
+                0.608040201005025,
+                -2.075376884422111,
+                -4.271356783919598,
+                3.8040201005025125,
+                -5.889447236180903
+              ],
+              "observed": [
+                39,
+                11,
+                3,
+                3,
+                29,
+                13
+              ]
+            },
+            {
+              "page": "f114v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                8.64824120603015,
+                1.9346733668341707,
+                -1.2713567839195976,
+                -3.8140703517587937,
+                3.366834170854272,
+                -1.4371859296482405
+              ],
+              "observed": [
+                46,
+                5,
+                3,
+                1,
+                29,
+                18
+              ]
+            }
+          ]
+        },
+        "zl_join": {
+          "pages": 48,
+          "groups": 12,
+          "drawing_markers": 228,
+          "pairs": [
+            {
+              "pair": [
+                "y",
+                "q"
+              ],
+              "effect": 66.60804020100502,
+              "bonferroni6_ci": [
+                3.6073701842546075,
+                173.63333333333324
+              ]
+            },
+            {
+              "pair": [
+                "r",
+                "a"
+              ],
+              "effect": 17.21105527638191,
+              "bonferroni6_ci": [
+                -0.36180904522613067,
+                51.326884422110545
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "sh"
+              ],
+              "effect": -37.10050251256281,
+              "bonferroni6_ci": [
+                -80.01725293132328,
+                -11.075000000000006
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "a"
+              ],
+              "effect": -23.236180904522612,
+              "bonferroni6_ci": [
+                -74.30950586264657,
+                0.0
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "ch"
+              ],
+              "effect": 16.78391959798995,
+              "bonferroni6_ci": [
+                -3.6439698492462282,
+                45.980778894472344
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "q"
+              ],
+              "effect": -26.100502512562812,
+              "bonferroni6_ci": [
+                -75.90628140703518,
+                3.3873115577889403
+              ]
+            }
+          ],
+          "page_values": [
+            {
+              "page": "f9r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.22613065326633164,
+                0.0,
+                -0.5025125628140703,
+                0.0,
+                -0.6532663316582914,
+                -0.5276381909547738
+              ],
+              "observed": [
+                1,
+                1,
+                0,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f9v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1356783919597988,
+                0.0,
+                0.21105527638190957,
+                0.0,
+                -0.38693467336683396,
+                0.1959798994974875
+              ],
+              "observed": [
+                2,
+                0,
+                1,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f16r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.1356783919597988,
+                0.0,
+                -0.6633165829145726,
+                0.0,
+                0.6231155778894473,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                5,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f16v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.6934673366834172,
+                0.0,
+                -0.32663316582914576,
+                0.0,
+                -0.7236180904522609,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f17r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.22110552763819102,
+                0.0,
+                -0.36683417085427134,
+                0.0,
+                0.4321608040201005,
+                -0.5326633165829145
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f17v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.5125628140703518,
+                0.0,
+                -0.457286432160804,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f18r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.14070351758793964,
+                0.0,
+                -0.3517587939698492,
+                0.5276381909547738
+              ],
+              "observed": [
+                1,
+                0,
+                1,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f18v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                1.5577889447236188,
+                0.0,
+                -0.21608040201005024,
+                0.0,
+                -0.11557788944723618,
+                -0.015075376884422065
+              ],
+              "observed": [
+                12,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f23r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                -1.3718592964824121,
+                -0.18090452261306533,
+                0.0,
+                0.0,
+                0.29648241206030157,
+                0.5226130653266332
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f23v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                -0.03015075376884413
+              ],
+              "observed": [
+                2,
+                1,
+                1,
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "page": "f24r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.5929648241206029,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f24v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.5427135678391959,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f25r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                -0.27638190954773867,
+                0.0,
+                -0.44723618090452266,
+                0.0,
+                0.829145728643216,
+                0.20603015075376874
+              ],
+              "observed": [
+                1,
+                0,
+                3,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f25v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.7487437185929648,
+                0.0,
+                0.0,
+                0.0,
+                -0.03015075376884413,
+                0.6482412060301508
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                3
+              ]
+            },
+            {
+              "page": "f26r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.6482412060301508,
+                0.0,
+                -0.507537688442211,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f26v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.40703517587939686,
+                0.0,
+                0.5075376884422109,
+                0.0,
+                0.25125628140703515,
+                -0.49246231155778897
+              ],
+              "observed": [
+                8,
+                1,
+                4,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f31r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.010050251256281229,
+                0.0,
+                0.6281407035175879,
+                -0.5175879396984925,
+                -0.05025125628140703,
+                -0.34170854271356776
+              ],
+              "observed": [
+                10,
+                1,
+                3,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f31v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.3618090452261304,
+                1.5125628140703518,
+                -2.190954773869347,
+                -2.336683417085427,
+                1.3467336683417086,
+                0.0
+              ],
+              "observed": [
+                4,
+                3,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f32r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.4924623115577891,
+                0.0,
+                -0.4723618090452261,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f32v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.6281407035175879,
+                0.0,
+                0.0,
+                0.0,
+                0.9949748743718594,
+                -0.33668341708542693
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                4,
+                2
+              ]
+            },
+            {
+              "page": "f49r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.43718592964824143,
+                0.0,
+                0.010050251256281229,
+                0.0,
+                0.4623115577889445,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                4,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f49v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.48241206030150785,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                9,
+                2
+              ]
+            },
+            {
+              "page": "f56r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.20100502512562812,
+                0.0,
+                0.0,
+                0.0,
+                -0.4824120603015075,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                1,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f56v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.8190954773869348,
+                0.0,
+                -0.47738693467336685,
+                0.0,
+                0.5276381909547738,
+                0.0
+              ],
+              "observed": [
+                4,
+                1,
+                0,
+                0,
+                3,
+                1
+              ]
+            },
+            {
+              "page": "f73r",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f73v",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f75r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                8.281407035175874,
+                0.42713567839195976,
+                -3.442211055276381,
+                0.0,
+                7.0452261306532655,
+                -3.5477386934673367
+              ],
+              "observed": [
+                86,
+                2,
+                7,
+                0,
+                21,
+                2
+              ]
+            },
+            {
+              "page": "f75v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                11.974874371859293,
+                -0.5276381909547738,
+                -1.8140703517587937,
+                0.0,
+                1.0854271356783918,
+                -5.839195979899498
+              ],
+              "observed": [
+                71,
+                0,
+                3,
+                0,
+                5,
+                2
+              ]
+            },
+            {
+              "page": "f84r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                8.698492462311556,
+                1.763819095477387,
+                -8.386934673366834,
+                -2.14070351758794,
+                0.7788944723618094,
+                -2.758793969849246
+              ],
+              "observed": [
+                55,
+                3,
+                8,
+                3,
+                5,
+                1
+              ]
+            },
+            {
+              "page": "f84v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                0.6130653266331691,
+                1.120603015075377,
+                -1.7738693467336688,
+                -1.1809045226130652,
+                -0.26633165829145744,
+                0.06030150753768848
+              ],
+              "observed": [
+                42,
+                2,
+                14,
+                1,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f87r",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.2814070351758793,
+                0.0,
+                -0.14070351758793986,
+                0.0,
+                -0.5577889447236182,
+                0.5577889447236182
+              ],
+              "observed": [
+                2,
+                0,
+                2,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f87v",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.49246231155778897,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90r1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.27135678391959805,
+                0.0,
+                -0.5477386934673367,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f90r2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.4522613065326633,
+                -0.05025125628140703
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f90v2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.1507537688442211,
+                0.0,
+                -0.9296482412060302,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90v1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.8542713567839195,
+                0.0,
+                -0.31658291457286447,
+                0.0,
+                0.0,
+                0.2613065326633166
+              ],
+              "observed": [
+                2,
+                1,
+                2,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f93r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.27638190954773867,
+                0.0,
+                -0.46733668341708545,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f93v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.5125628140703515,
+                0.0,
+                -0.8592964824120602,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f96r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.557788944723618,
+                0.0,
+                -0.4321608040201004,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                3,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f96v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                1,
+                0,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f100r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                -0.4924623115577891,
+                -0.5477386934673367,
+                -0.3216080402010051,
+                0.5276381909547738,
+                0.6683417085427135,
+                -0.678391959798995
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                1,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f100v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.170854271356784,
+                -0.5075376884422111,
+                -0.16582914572864338,
+                0.7386934673366834,
+                0.0,
+                0.31155778894472363
+              ],
+              "observed": [
+                3,
+                1,
+                2,
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f101r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                3.0653266331658293,
+                2.85929648241206,
+                -5.231155778894472,
+                -1.0050251256281406,
+                -0.4170854271356781,
+                -1.7336683417085428
+              ],
+              "observed": [
+                7,
+                5,
+                3,
+                0,
+                5,
+                0
+              ]
+            },
+            {
+              "page": "f101v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                2.326633165829146,
+                -0.08040201005025116,
+                -1.4170854271356785,
+                -0.3165829145728643,
+                -1.507537688442211,
+                0.5477386934673367
+              ],
+              "observed": [
+                8,
+                1,
+                1,
+                0,
+                4,
+                4
+              ]
+            },
+            {
+              "page": "f105r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                5.236180904522612,
+                2.457286432160805,
+                -2.5276381909547743,
+                -3.914572864321608,
+                0.2361809045226133,
+                -1.2964824120603016
+              ],
+              "observed": [
+                35,
+                13,
+                4,
+                4,
+                7,
+                3
+              ]
+            },
+            {
+              "page": "f105v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                4.0452261306532655,
+                6.693467336683415,
+                0.8492462311557789,
+                -6.874371859296483,
+                4.175879396984925,
+                -3.5276381909547743
+              ],
+              "observed": [
+                17,
+                31,
+                3,
+                3,
+                18,
+                3
+              ]
+            },
+            {
+              "page": "f114r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                9.829145728643216,
+                0.6482412060301508,
+                -1.2864321608040203,
+                -3.8542713567839195,
+                0.673366834170853,
+                -6.4321608040201
+              ],
+              "observed": [
+                38,
+                5,
+                3,
+                3,
+                27,
+                13
+              ]
+            },
+            {
+              "page": "f114v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                7.557788944723619,
+                1.5728643216080402,
+                -1.3015075376884422,
+                -2.3618090452261304,
+                1.4723618090452248,
+                -1.7989949748743719
+              ],
+              "observed": [
+                45,
+                4,
+                3,
+                1,
+                29,
+                18
+              ]
+            }
+          ]
+        },
+        "it_split": {
+          "pages": 48,
+          "groups": 12,
+          "drawing_markers": 238,
+          "pairs": [
+            {
+              "pair": [
+                "y",
+                "q"
+              ],
+              "effect": 82.56281407035176,
+              "bonferroni6_ci": [
+                4.1345477386934695,
+                222.12395309882746
+              ]
+            },
+            {
+              "pair": [
+                "r",
+                "a"
+              ],
+              "effect": 20.030150753768847,
+              "bonferroni6_ci": [
+                -1.1256281407035176,
+                64.98199329983247
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "sh"
+              ],
+              "effect": -46.08040201005025,
+              "bonferroni6_ci": [
+                -108.28232830820771,
+                -13.918886097152438
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "a"
+              ],
+              "effect": -29.979899497487438,
+              "bonferroni6_ci": [
+                -97.83484087102177,
+                -0.20603015075376885
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "ch"
+              ],
+              "effect": 20.296482412060303,
+              "bonferroni6_ci": [
+                -3.954815745393634,
+                57.04526800670017
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "q"
+              ],
+              "effect": -27.246231155778894,
+              "bonferroni6_ci": [
+                -82.4504606365159,
+                4.824246231155778
+              ]
+            }
+          ],
+          "page_values": [
+            {
+              "page": "f9r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1557788944723617,
+                0.0,
+                -0.47738693467336685,
+                0.0,
+                -0.6934673366834172,
+                -0.507537688442211
+              ],
+              "observed": [
+                1,
+                1,
+                0,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f9v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1306532663316582,
+                0.0,
+                0.1306532663316583,
+                0.0,
+                -0.4120603015075375,
+                0.34170854271356776
+              ],
+              "observed": [
+                2,
+                0,
+                1,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f16r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.0402010050251258,
+                0.0,
+                -0.6432160804020102,
+                0.0,
+                0.6884422110552764,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                5,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f16v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.6482412060301508,
+                0.0,
+                -0.3417085427135678,
+                0.0,
+                -0.824120603015075,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f17r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.045226130653266416,
+                0.0,
+                -0.7738693467336684,
+                0.0,
+                0.5778894472361809,
+                -0.5175879396984925
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f17v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.7035175879396984,
+                0.0,
+                -0.507537688442211,
+                0.0,
+                -0.3316582914572863,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f18r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.20100502512562812,
+                0.0,
+                -0.38190954773869357,
+                0.48743718592964824
+              ],
+              "observed": [
+                1,
+                0,
+                1,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f18v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                1.3618090452261313,
+                0.0,
+                -0.5829145728643216,
+                0.0,
+                -0.10050251256281408,
+                -0.015075376884422065
+              ],
+              "observed": [
+                12,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f23r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                -0.8693467336683418,
+                -0.25125628140703515,
+                -0.18592964824120603,
+                0.0,
+                0.06030150753768848,
+                0.5276381909547738
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f23v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.07035175879396993
+              ],
+              "observed": [
+                2,
+                1,
+                1,
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "page": "f24r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.4623115577889447,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f24v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.48743718592964824,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f25r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                -0.21105527638190957,
+                0.0,
+                -0.6934673366834172,
+                0.0,
+                0.8190954773869348,
+                0.2160804020100502
+              ],
+              "observed": [
+                1,
+                0,
+                3,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f25v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.7638190954773871,
+                0.0,
+                0.0,
+                0.0,
+                -0.05025125628140703,
+                0.7236180904522613
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                3
+              ]
+            },
+            {
+              "page": "f26r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -1.1959798994974875,
+                0.2562814070351759,
+                -0.5678391959798995,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f26v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.2864321608040203,
+                0.0,
+                0.5879396984924625,
+                0.0,
+                0.4974874371859297,
+                -0.2814070351758794
+              ],
+              "observed": [
+                8,
+                1,
+                4,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f31r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                -0.13567839195979836,
+                0.0,
+                -0.3015075376884422,
+                -1.015075376884422,
+                -0.12562814070351758,
+                -0.08542713567839177
+              ],
+              "observed": [
+                9,
+                3,
+                3,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f31v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.5879396984924625,
+                1.0653266331658293,
+                -1.592964824120603,
+                -3.698492462311558,
+                1.8391959798994977,
+                0.0
+              ],
+              "observed": [
+                4,
+                4,
+                0,
+                1,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f32r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.0201005025125629,
+                0.0,
+                -0.5276381909547738,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f32v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.5175879396984925,
+                0.0,
+                0.0,
+                0.0,
+                1.1356783919597988,
+                0.015075376884422065
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                4,
+                2
+              ]
+            },
+            {
+              "page": "f49r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.5175879396984921,
+                0.0,
+                -0.07035175879396949,
+                0.0,
+                -0.03015075376884413,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                4,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f49v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                -0.20603015075376885,
+                0.030150753768843686,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                9,
+                2
+              ]
+            },
+            {
+              "page": "f56r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.170854271356784,
+                0.0,
+                0.507537688442211,
+                0.0,
+                -0.21105527638190955,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                1,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f56v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.7035175879396984,
+                0.0,
+                -1.035175879396985,
+                0.0,
+                -0.7336683417085426,
+                0.0
+              ],
+              "observed": [
+                4,
+                1,
+                0,
+                0,
+                3,
+                1
+              ]
+            },
+            {
+              "page": "f73r",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f73v",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f75r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                8.482412060301513,
+                0.5025125628140703,
+                -4.738693467336683,
+                0.0,
+                7.71859296482412,
+                -2.849246231155779
+              ],
+              "observed": [
+                86,
+                4,
+                8,
+                0,
+                21,
+                2
+              ]
+            },
+            {
+              "page": "f75v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                14.180904522613062,
+                -0.5376884422110553,
+                -5.080402010050252,
+                0.0,
+                1.341708542713568,
+                -5.562814070351759
+              ],
+              "observed": [
+                72,
+                0,
+                3,
+                0,
+                5,
+                2
+              ]
+            },
+            {
+              "page": "f84r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                12.758793969849243,
+                2.180904522613065,
+                -10.422110552763819,
+                -1.5879396984924625,
+                0.7989949748743719,
+                -3.301507537688442
+              ],
+              "observed": [
+                57,
+                5,
+                9,
+                4,
+                5,
+                1
+              ]
+            },
+            {
+              "page": "f84v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                2.0753768844221128,
+                0.507537688442211,
+                -2.1055276381909565,
+                -0.8241206030150754,
+                -0.5527638190954773,
+                -0.20603015075376874
+              ],
+              "observed": [
+                42,
+                1,
+                14,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f87r",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.25125628140703515,
+                0.0,
+                -1.221105527638191,
+                0.0,
+                -0.5226130653266332,
+                0.5226130653266332
+              ],
+              "observed": [
+                2,
+                0,
+                2,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f87v",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                -0.37185929648241206,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90r1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.3467336683417086,
+                0.0,
+                -0.5175879396984925,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f90r2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.5276381909547738,
+                -0.0402010050251258
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f90v2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.6432160804020102,
+                0.0,
+                -1.0402010050251256,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90v1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.829145728643216,
+                0.0,
+                -0.36180904522613044,
+                0.0,
+                0.0,
+                0.16582914572864327
+              ],
+              "observed": [
+                2,
+                2,
+                3,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f93r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.22613065326633164,
+                0.0,
+                -0.4020100502512563,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f93v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.5125628140703515,
+                0.0,
+                -0.8592964824120602,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                6,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f96r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.557788944723618,
+                0.0,
+                -0.4321608040201004,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                3,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f96v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                2,
+                0,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f100r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.26633165829145744,
+                -0.48743718592964824,
+                -1.0251256281407035,
+                0.0,
+                0.5979899497487438,
+                -1.221105527638191
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f100v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.170854271356784,
+                -0.5075376884422111,
+                0.48241206030150763,
+                0.7386934673366834,
+                0.0,
+                0.31155778894472363
+              ],
+              "observed": [
+                3,
+                1,
+                2,
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f101r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                1.9949748743718594,
+                3.442211055276382,
+                -4.728643216080402,
+                -0.8190954773869347,
+                0.38190954773869334,
+                -0.49246231155778897
+              ],
+              "observed": [
+                6,
+                6,
+                2,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f101v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                1.2613065326633164,
+                -0.3718592964824121,
+                -1.8743718592964824,
+                -0.20603015075376885,
+                -0.8090452261306531,
+                0.16582914572864338
+              ],
+              "observed": [
+                8,
+                1,
+                1,
+                0,
+                5,
+                3
+              ]
+            },
+            {
+              "page": "f105r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                8.964824120603016,
+                3.190954773869347,
+                -1.773869346733668,
+                -6.005025125628141,
+                -0.47236180904522573,
+                -3.2713567839195976
+              ],
+              "observed": [
+                37,
+                15,
+                4,
+                4,
+                7,
+                2
+              ]
+            },
+            {
+              "page": "f105v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                5.522613065326633,
+                9.1356783919598,
+                1.6984924623115578,
+                -8.537688442211055,
+                3.125628140703517,
+                -3.582914572864322
+              ],
+              "observed": [
+                18,
+                31,
+                3,
+                3,
+                18,
+                3
+              ]
+            },
+            {
+              "page": "f114r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                10.904522613065328,
+                -0.06030150753768826,
+                -1.683417085427136,
+                -4.894472361809045,
+                3.3065326633165846,
+                -6.361809045226131
+              ],
+              "observed": [
+                39,
+                6,
+                3,
+                2,
+                29,
+                12
+              ]
+            },
+            {
+              "page": "f114v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                9.587939698492463,
+                2.592964824120603,
+                -1.6030150753768844,
+                -3.1809045226130657,
+                3.6683417085427124,
+                -2.497487437185928
+              ],
+              "observed": [
+                46,
+                6,
+                4,
+                1,
+                29,
+                18
+              ]
+            }
+          ]
+        },
+        "it_join": {
+          "pages": 48,
+          "groups": 12,
+          "drawing_markers": 238,
+          "pairs": [
+            {
+              "pair": [
+                "y",
+                "q"
+              ],
+              "effect": 82.56281407035176,
+              "bonferroni6_ci": [
+                4.1345477386934695,
+                222.12395309882746
+              ]
+            },
+            {
+              "pair": [
+                "r",
+                "a"
+              ],
+              "effect": 20.030150753768847,
+              "bonferroni6_ci": [
+                -1.1256281407035176,
+                64.98199329983247
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "sh"
+              ],
+              "effect": -46.08040201005025,
+              "bonferroni6_ci": [
+                -108.28232830820771,
+                -13.918886097152438
+              ]
+            },
+            {
+              "pair": [
+                "y",
+                "a"
+              ],
+              "effect": -29.979899497487438,
+              "bonferroni6_ci": [
+                -97.83484087102177,
+                -0.20603015075376885
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "ch"
+              ],
+              "effect": 20.296482412060303,
+              "bonferroni6_ci": [
+                -3.954815745393634,
+                57.04526800670017
+              ]
+            },
+            {
+              "pair": [
+                "n",
+                "q"
+              ],
+              "effect": -27.246231155778894,
+              "bonferroni6_ci": [
+                -82.4504606365159,
+                4.824246231155778
+              ]
+            }
+          ],
+          "page_values": [
+            {
+              "page": "f9r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1557788944723617,
+                0.0,
+                -0.47738693467336685,
+                0.0,
+                -0.6934673366834172,
+                -0.507537688442211
+              ],
+              "observed": [
+                1,
+                1,
+                0,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f9v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                -0.1306532663316582,
+                0.0,
+                0.1306532663316583,
+                0.0,
+                -0.4120603015075375,
+                0.34170854271356776
+              ],
+              "observed": [
+                2,
+                0,
+                1,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f16r",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.0402010050251258,
+                0.0,
+                -0.6432160804020102,
+                0.0,
+                0.6884422110552764,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                5,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f16v",
+              "group": [
+                "B",
+                "1"
+              ],
+              "effects": [
+                0.6482412060301508,
+                0.0,
+                -0.3417085427135678,
+                0.0,
+                -0.824120603015075,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f17r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.045226130653266416,
+                0.0,
+                -0.7738693467336684,
+                0.0,
+                0.5778894472361809,
+                -0.5175879396984925
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f17v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.7035175879396984,
+                0.0,
+                -0.507537688442211,
+                0.0,
+                -0.3316582914572863,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f18r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.20100502512562812,
+                0.0,
+                -0.38190954773869357,
+                0.48743718592964824
+              ],
+              "observed": [
+                1,
+                0,
+                1,
+                0,
+                1,
+                1
+              ]
+            },
+            {
+              "page": "f18v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                1.3618090452261313,
+                0.0,
+                -0.5829145728643216,
+                0.0,
+                -0.10050251256281408,
+                -0.015075376884422065
+              ],
+              "observed": [
+                12,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f23r",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                -0.8693467336683418,
+                -0.25125628140703515,
+                -0.18592964824120603,
+                0.0,
+                0.06030150753768848,
+                0.5276381909547738
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f23v",
+              "group": [
+                "C",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.07035175879396993
+              ],
+              "observed": [
+                2,
+                1,
+                1,
+                0,
+                0,
+                2
+              ]
+            },
+            {
+              "page": "f24r",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.4623115577889447,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f24v",
+              "group": [
+                "C",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -0.48743718592964824,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f25r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                -0.21105527638190957,
+                0.0,
+                -0.6934673366834172,
+                0.0,
+                0.8190954773869348,
+                0.2160804020100502
+              ],
+              "observed": [
+                1,
+                0,
+                3,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f25v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.7638190954773871,
+                0.0,
+                0.0,
+                0.0,
+                -0.05025125628140703,
+                0.7236180904522613
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                1,
+                3
+              ]
+            },
+            {
+              "page": "f26r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                -1.1959798994974875,
+                0.2562814070351759,
+                -0.5678391959798995,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f26v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.2864321608040203,
+                0.0,
+                0.5879396984924625,
+                0.0,
+                0.4974874371859297,
+                -0.2814070351758794
+              ],
+              "observed": [
+                8,
+                1,
+                4,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f31r",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                -0.13567839195979836,
+                0.0,
+                -0.3015075376884422,
+                -1.015075376884422,
+                -0.12562814070351758,
+                -0.08542713567839177
+              ],
+              "observed": [
+                9,
+                3,
+                3,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f31v",
+              "group": [
+                "D",
+                "2"
+              ],
+              "effects": [
+                1.5879396984924625,
+                1.0653266331658293,
+                -1.592964824120603,
+                -3.698492462311558,
+                1.8391959798994977,
+                0.0
+              ],
+              "observed": [
+                4,
+                4,
+                0,
+                1,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f32r",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.0201005025125629,
+                0.0,
+                -0.5276381909547738,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f32v",
+              "group": [
+                "D",
+                "1"
+              ],
+              "effects": [
+                0.5175879396984925,
+                0.0,
+                0.0,
+                0.0,
+                1.1356783919597988,
+                0.015075376884422065
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                4,
+                2
+              ]
+            },
+            {
+              "page": "f49r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.5175879396984921,
+                0.0,
+                -0.07035175879396949,
+                0.0,
+                -0.03015075376884413,
+                0.0
+              ],
+              "observed": [
+                7,
+                0,
+                4,
+                0,
+                3,
+                0
+              ]
+            },
+            {
+              "page": "f49v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                -0.20603015075376885,
+                0.030150753768843686,
+                0.0
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                9,
+                2
+              ]
+            },
+            {
+              "page": "f56r",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.170854271356784,
+                0.0,
+                0.507537688442211,
+                0.0,
+                -0.21105527638190955,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                1,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f56v",
+              "group": [
+                "G",
+                "1"
+              ],
+              "effects": [
+                0.7035175879396984,
+                0.0,
+                -1.035175879396985,
+                0.0,
+                -0.7336683417085426,
+                0.0
+              ],
+              "observed": [
+                4,
+                1,
+                0,
+                0,
+                3,
+                1
+              ]
+            },
+            {
+              "page": "f73r",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f73v",
+              "group": [
+                "L",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f75r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                8.482412060301513,
+                0.5025125628140703,
+                -4.738693467336683,
+                0.0,
+                7.71859296482412,
+                -2.849246231155779
+              ],
+              "observed": [
+                86,
+                4,
+                8,
+                0,
+                21,
+                2
+              ]
+            },
+            {
+              "page": "f75v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                14.180904522613062,
+                -0.5376884422110553,
+                -5.080402010050252,
+                0.0,
+                1.341708542713568,
+                -5.562814070351759
+              ],
+              "observed": [
+                72,
+                0,
+                3,
+                0,
+                5,
+                2
+              ]
+            },
+            {
+              "page": "f84r",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                12.758793969849243,
+                2.180904522613065,
+                -10.422110552763819,
+                -1.5879396984924625,
+                0.7989949748743719,
+                -3.301507537688442
+              ],
+              "observed": [
+                57,
+                5,
+                9,
+                4,
+                5,
+                1
+              ]
+            },
+            {
+              "page": "f84v",
+              "group": [
+                "M",
+                "1"
+              ],
+              "effects": [
+                2.0753768844221128,
+                0.507537688442211,
+                -2.1055276381909565,
+                -0.8241206030150754,
+                -0.5527638190954773,
+                -0.20603015075376874
+              ],
+              "observed": [
+                42,
+                1,
+                14,
+                0,
+                2,
+                2
+              ]
+            },
+            {
+              "page": "f87r",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.25125628140703515,
+                0.0,
+                -1.221105527638191,
+                0.0,
+                -0.5226130653266332,
+                0.5226130653266332
+              ],
+              "observed": [
+                2,
+                0,
+                2,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f87v",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                -0.37185929648241206,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90r1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.3467336683417086,
+                0.0,
+                -0.5175879396984925,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f90r2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.5276381909547738,
+                -0.0402010050251258
+              ],
+              "observed": [
+                1,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f90v2",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                0.6432160804020102,
+                0.0,
+                -1.0402010050251256,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                4,
+                0,
+                0,
+                0,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f90v1",
+              "group": [
+                "O",
+                "1"
+              ],
+              "effects": [
+                -0.829145728643216,
+                0.0,
+                -0.36180904522613044,
+                0.0,
+                0.0,
+                0.16582914572864327
+              ],
+              "observed": [
+                2,
+                2,
+                3,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f93r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.22613065326633164,
+                0.0,
+                -0.4020100502512563,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                3,
+                0,
+                0,
+                0,
+                1,
+                2
+              ]
+            },
+            {
+              "page": "f93v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.5125628140703515,
+                0.0,
+                -0.8592964824120602,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                6,
+                0,
+                0,
+                0,
+                0,
+                1
+              ]
+            },
+            {
+              "page": "f96r",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                -0.557788944723618,
+                0.0,
+                -0.4321608040201004,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                2,
+                0,
+                3,
+                0,
+                1,
+                0
+              ]
+            },
+            {
+              "page": "f96v",
+              "group": [
+                "Q",
+                "1"
+              ],
+              "effects": [
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0
+              ],
+              "observed": [
+                0,
+                2,
+                0,
+                1,
+                0,
+                0
+              ]
+            },
+            {
+              "page": "f100r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.26633165829145744,
+                -0.48743718592964824,
+                -1.0251256281407035,
+                0.0,
+                0.5979899497487438,
+                -1.221105527638191
+              ],
+              "observed": [
+                4,
+                0,
+                1,
+                0,
+                2,
+                0
+              ]
+            },
+            {
+              "page": "f100v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                0.170854271356784,
+                -0.5075376884422111,
+                0.48241206030150763,
+                0.7386934673366834,
+                0.0,
+                0.31155778894472363
+              ],
+              "observed": [
+                3,
+                1,
+                2,
+                1,
+                2,
+                1
+              ]
+            },
+            {
+              "page": "f101r",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                1.9949748743718594,
+                3.442211055276382,
+                -4.728643216080402,
+                -0.8190954773869347,
+                0.38190954773869334,
+                -0.49246231155778897
+              ],
+              "observed": [
+                6,
+                6,
+                2,
+                0,
+                4,
+                0
+              ]
+            },
+            {
+              "page": "f101v",
+              "group": [
+                "S",
+                "2"
+              ],
+              "effects": [
+                1.2613065326633164,
+                -0.3718592964824121,
+                -1.8743718592964824,
+                -0.20603015075376885,
+                -0.8090452261306531,
+                0.16582914572864338
+              ],
+              "observed": [
+                8,
+                1,
+                1,
+                0,
+                5,
+                3
+              ]
+            },
+            {
+              "page": "f105r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                8.964824120603016,
+                3.190954773869347,
+                -1.773869346733668,
+                -6.005025125628141,
+                -0.47236180904522573,
+                -3.2713567839195976
+              ],
+              "observed": [
+                37,
+                15,
+                4,
+                4,
+                7,
+                2
+              ]
+            },
+            {
+              "page": "f105v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                5.522613065326633,
+                9.1356783919598,
+                1.6984924623115578,
+                -8.537688442211055,
+                3.125628140703517,
+                -3.582914572864322
+              ],
+              "observed": [
+                18,
+                31,
+                3,
+                3,
+                18,
+                3
+              ]
+            },
+            {
+              "page": "f114r",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                10.904522613065328,
+                -0.06030150753768826,
+                -1.683417085427136,
+                -4.894472361809045,
+                3.3065326633165846,
+                -6.361809045226131
+              ],
+              "observed": [
+                39,
+                6,
+                3,
+                2,
+                29,
+                12
+              ]
+            },
+            {
+              "page": "f114v",
+              "group": [
+                "T",
+                "3"
+              ],
+              "effects": [
+                9.587939698492463,
+                2.592964824120603,
+                -1.6030150753768844,
+                -3.1809045226130657,
+                3.6683417085427124,
+                -2.497487437185928
+              ],
+              "observed": [
+                46,
+                6,
+                4,
+                1,
+                29,
+                18
+              ]
+            }
+          ]
+        }
+      },
+      "paired": {
+        "zl": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "difference": -10.366834170854272,
+            "ci95": [
+              -26.060804020100502,
+              1.7087939698492498
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "difference": -6.693467336683418,
+            "ci95": [
+              -17.236180904522616,
+              0.47738693467336696
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "difference": 6.562814070351759,
+            "ci95": [
+              -0.17160804020100465,
+              15.939698492462309
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "difference": 9.045226130653267,
+            "ci95": [
+              2.1856783919597995,
+              19.819597989949752
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "difference": -5.9648241206030175,
+            "ci95": [
+              -18.587939698492466,
+              2.3218592964824123
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "difference": -1.7336683417085446,
+            "ci95": [
+              -4.5025125628140685,
+              0.8040201005025103
+            ]
+          }
+        ],
+        "it": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "difference": 0.0,
+            "ci95": [
+              0.0,
+              0.0
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
