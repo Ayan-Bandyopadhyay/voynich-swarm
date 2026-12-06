@@ -1,0 +1,1115 @@
+{
+  "title": "Test fuller surrounding context for exact recovery of unseen word forms",
+  "statement": "The two glyphs flanking a missing word altered most candidate rankings in the public cohort and produced only one exact recovery overall, equal to a shuffled comparison. Test fuller neighboring words or phrase-level context with a frozen capacity budget and the same unseen-form cohort.",
+  "program": "J",
+  "check": "Freeze a contextual model and a capacity-matched control before fitting. Train on physical-sheet-disjoint folds, keep the same public sample, and give context from outside the target only. Compare exact top-1 and top-10 with the position-only and joint glyph permutation comparators. Retain the target-derived oracle runs as a separate calibration.",
+  "on_path": true,
+  "hard": true,
+  "completed_experiment": {
+    "assigned_step": "M-J",
+    "source": "This independent follow-up extends the position-only arm at https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1620, based on the open B12 question in https://zenodo.org/records/23987153.",
+    "inputs_and_split": "Use the identical 160 eligible public unseen targets per physical-sheet fold and 800 targets per transcription. Verify each sample SHA-256 against the position-only baseline; apply the same limits of 2–12 EVA characters and exclude all fully observed training spellings before counting the ten guesses. Neighbor clues are read only from the directly preceding and directly following word on the same line. Uncertain neighbors and line edges give missing cues. All occurrences stay in the denominator.",
+    "model": "Use the same pinned position-conditioned bigram KN within-word probabilities and end-of-word cost. Replace the first-character distribution by the training-estimated distribution conditioned on the previous word's last glyph, smoothed with 32 prior observations from the original distribution. Reweight the end cost by the probability of the following word's first glyph given the candidate's last glyph; smooth with the training phase marginal. All estimates come from the training sheets. Neither true target length nor any target skeleton enters any run.",
+    "null": "Permute the two neighboring glyphs as a joint pair within witness, held fold, line-position phase and readable-neighbor availability pattern. Use a fixed seeded cycle within each group. This preserves the paired cue inventory and missingness without using the target itself. The shuffle can also reduce local section or page association and therefore serves as a ranking comparator, not a pure causal test.",
+    "results_in_brief": "All three runs generated ten exact-ranked unseen candidates for every evaluation item and no search was capped. No top-1 success occurred. ZL top-10 gives 0/800 with position only, 0/800 with real neighbors and 1/800 with permuted neighbors. IT gives 0/800, 1/800 and 0/800. At least one neighbor was readable for 798 ZL and 797 IT items, and the real-neighbor candidate list changed in exactly that many items. Both neighbors were readable for 503 and 502 targets.",
+    "interpretation": "The supplied observed boundary glyphs visibly affect ranking but do not produce a repeatable exact-spelling gain in these two transcriptions. ZL and IT are related readings of one manuscript. The negative result concerns this specific local glyph-evidence model and frozen cohort.",
+    "physical_map": "https://raw.githubusercontent.com/johnpippett/voynich/b6e1d9100100d0d52b29819e7e1d3c7d769e84c6/data/bifolio_manifest.json",
+    "results": {
+      "manifest_sha256": "998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72",
+      "smoothing": 32,
+      "witnesses": {
+        "zl": {
+          "source_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+          "totals": {
+            "position": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 286,
+              "top1": 0,
+              "top10": 0
+            },
+            "observed_neighbors": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 314,
+              "top1": 0,
+              "top10": 0
+            },
+            "permuted_neighbors": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 314,
+              "top1": 0,
+              "top10": 1
+            }
+          },
+          "per_fold": [
+            {
+              "fold": 0,
+              "sample_key_sha256": "1a6a709e2939d14289efe306303576e93eae60e32932a39649ba7034807e2b36",
+              "contexts": {
+                "has_left": 137,
+                "has_right": 117,
+                "has_either": 160,
+                "has_both": 94,
+                "permuted_changed": 138
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 266,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 299,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 299,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 1,
+              "sample_key_sha256": "0d787ab3e0c355e179a9f76d4a95b4bfb8ba17ffa18c070d2b62bb1f0d2bfded",
+              "contexts": {
+                "has_left": 124,
+                "has_right": 128,
+                "has_either": 159,
+                "has_both": 93,
+                "permuted_changed": 142
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 265,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 298,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 298,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 2,
+              "sample_key_sha256": "8bfa3cbe53ec9ef4ac1374215726759bca3c77e59daa25609c0b39f5ae0cf80e",
+              "contexts": {
+                "has_left": 134,
+                "has_right": 134,
+                "has_either": 160,
+                "has_both": 108,
+                "permuted_changed": 136
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 284,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 306,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 306,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 3,
+              "sample_key_sha256": "f5c12e63a3234f7bf9f23d830a3a8c33d6f983168ea35bac701bfc468c4b3b78",
+              "contexts": {
+                "has_left": 127,
+                "has_right": 131,
+                "has_either": 160,
+                "has_both": 98,
+                "permuted_changed": 145
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 271,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 294,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 294,
+                  "top1": 0,
+                  "top10": 1
+                }
+              }
+            },
+            {
+              "fold": 4,
+              "sample_key_sha256": "228af08fd63da429e0f61978397b6d97bd3161f54440b03a1727e0b855145859",
+              "contexts": {
+                "has_left": 130,
+                "has_right": 139,
+                "has_either": 159,
+                "has_both": 110,
+                "permuted_changed": 146
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 286,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 314,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 314,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            }
+          ],
+          "paired": {
+            "real_only_hits": 0,
+            "shuffled_only_hits": 1,
+            "changed_real_vs_position_lists": 798,
+            "changed_real_vs_shuffled_lists": 706
+          }
+        },
+        "it": {
+          "source_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+          "totals": {
+            "position": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 297,
+              "top1": 0,
+              "top10": 0
+            },
+            "observed_neighbors": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 319,
+              "top1": 0,
+              "top10": 1
+            },
+            "permuted_neighbors": {
+              "sample": 800,
+              "cap_hits": 0,
+              "complete_top10": 800,
+              "maximum_expanded": 319,
+              "top1": 0,
+              "top10": 0
+            }
+          },
+          "per_fold": [
+            {
+              "fold": 0,
+              "sample_key_sha256": "fd4f5a8be5718974779c1bf52824fff915ea48d926aeb14dfe55e1b64c7a6000",
+              "contexts": {
+                "has_left": 140,
+                "has_right": 120,
+                "has_either": 160,
+                "has_both": 100,
+                "permuted_changed": 142
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 267,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 303,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 303,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 1,
+              "sample_key_sha256": "6a13705c7a9b21596f4963808126739f63a70526fe5962e04db80e9de07b7440",
+              "contexts": {
+                "has_left": 122,
+                "has_right": 129,
+                "has_either": 159,
+                "has_both": 92,
+                "permuted_changed": 141
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 272,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 282,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 282,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 2,
+              "sample_key_sha256": "b21da35a7f9a2fed9804ffe0a8bf384758195361ba8332d1636c536a9d29691c",
+              "contexts": {
+                "has_left": 131,
+                "has_right": 129,
+                "has_either": 159,
+                "has_both": 101,
+                "permuted_changed": 147
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 283,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 312,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 312,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 3,
+              "sample_key_sha256": "2f48aaff286d78ca3693c8a88fc06012a3d2dbda2ed20911a9af9f9ea47f0c04",
+              "contexts": {
+                "has_left": 129,
+                "has_right": 136,
+                "has_either": 160,
+                "has_both": 105,
+                "permuted_changed": 148
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 266,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 292,
+                  "top1": 0,
+                  "top10": 1
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 292,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            },
+            {
+              "fold": 4,
+              "sample_key_sha256": "3ad314583f3d0240ed31bc1042cf446e853b6c639a546501c2db7aff3836fc64",
+              "contexts": {
+                "has_left": 135,
+                "has_right": 128,
+                "has_either": 159,
+                "has_both": 104,
+                "permuted_changed": 145
+              },
+              "scores": {
+                "position": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 297,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "observed_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 319,
+                  "top1": 0,
+                  "top10": 0
+                },
+                "permuted_neighbors": {
+                  "sample": 160,
+                  "cap_hits": 0,
+                  "complete_top10": 160,
+                  "maximum_expanded": 319,
+                  "top1": 0,
+                  "top10": 0
+                }
+              }
+            }
+          ],
+          "paired": {
+            "real_only_hits": 1,
+            "shuffled_only_hits": 0,
+            "changed_real_vs_position_lists": 797,
+            "changed_real_vs_shuffled_lists": 721
+          }
+        }
+      }
+    },
+    "reproducibility": {
+      "context_python": "\"\"\"Adjacency-only follow-up on the same public reconstruction cohort.\"\"\"\nimport hashlib\nimport json\nimport math\nimport random\nimport re\nimport sys\nfrom collections import Counter, defaultdict\nfrom pathlib import Path\n\nfrom vs import corpus, ivtff, lm\n\nfrom reconstruct import (\n    ALPHABET,\n    END,\n    FOLDS,\n    MAX_LEN,\n    N_PER_FOLD,\n    TOP_K,\n    char_costs,\n    checks as retrieval_checks,\n    digest,\n    records,\n    retrieve,\n)\n\nASCII_WORD = re.compile(r\"[a-z]+\")\nDECAY = 32\nSCALE = 1_000_000\nMODES = (\"position\", \"observed_neighbors\", \"permuted_neighbors\")\n\n\ndef available(word):\n    return word is not None and ASCII_WORD.fullmatch(word) is not None\n\n\ndef neighbors(transcription):\n    path = Path(\"data/raw\") / corpus.TRANSLITERATIONS[transcription]\n    result = {}\n    for page in ivtff.parse(path):\n        for line in page.lines:\n            if line.unit != \"P\":\n                continue\n            for i in range(len(line.words)):\n                left = line.words[i - 1] if i else None\n                right = line.words[i + 1] if i + 1 < len(line.words) else None\n                result[line.id, i] = (\n                    left[-1] if available(left) else None,\n                    right[0] if available(right) else None,\n                )\n    return result\n\n\ndef estimate(train, adjacent):\n    opening = defaultdict(Counter)\n    closing = defaultdict(Counter)\n    following_marginal = defaultdict(Counter)\n    for locus, index, phase, word in train:\n        left, right = adjacent[locus, index]\n        if left is not None:\n            opening[phase, left][word[0]] += 1\n        if right is not None:\n            closing[phase, word[-1]][right] += 1\n            following_marginal[phase][right] += 1\n    return opening, closing, following_marginal\n\n\ndef contextual_costs(base, statistics, phase, left, right):\n    opening, closing, marginal = statistics\n    adjusted = dict(base)\n    if left is not None:\n        counts = opening.get((phase, left), {})\n        if counts:\n            amount = sum(counts.values())\n            probability = {c: 2 ** (-base[lm.BOS][c] / SCALE) for c in ALPHABET}\n            adjusted[lm.BOS] = dict(base[lm.BOS])\n            for c, p in probability.items():\n                smooth = (counts.get(c, 0) + DECAY * p) / (amount + DECAY)\n                adjusted[lm.BOS][c] = round(-math.log2(smooth) * SCALE)\n    if right is not None:\n        anywhere = marginal.get(phase, {})\n        ambient = (anywhere.get(right, 0) + 1) / (sum(anywhere.values()) + len(ALPHABET))\n        for c in ALPHABET:\n            counts = closing.get((phase, c), {})\n            probability = (counts.get(right, 0) + DECAY * ambient) / (sum(counts.values()) + DECAY)\n            adjusted[c] = dict(base[c])\n            adjusted[c][END] += round(-math.log2(probability) * SCALE)\n    return adjusted\n\n\ndef permute_context(test, neighbor_map, witness, fold):\n    by_phase = defaultdict(list)\n    for locus, index, phase, _ in test:\n        key = (locus, index)\n        mask = tuple(char is not None for char in neighbor_map[key])\n        by_phase[phase, mask].append(key)\n    result = {}\n    for (phase, mask), keys in by_phase.items():\n        seed = int.from_bytes(digest(f\"adjacent-null-v1:{witness}:{fold}:{phase}:{mask}\")[:8], \"big\")\n        random.Random(seed).shuffle(keys)\n        rotated = keys[1:] + keys[:1]\n        for target, donor in zip(keys, rotated, strict=True):\n            result[target] = neighbor_map[donor]\n            assert tuple(char is not None for char in result[target]) == mask\n        assert Counter(result[key] for key in keys) == Counter(neighbor_map[key] for key in keys)\n    return result\n\n\ndef run(witness, manifest, original):\n    groups, _, witness_hash = records(witness, manifest)\n    neighbor_map = neighbors(witness)\n    totals = defaultdict(Counter)\n    per_fold = []\n    paired = Counter()\n    for held in range(FOLDS):\n        train = [row for i, group in enumerate(groups) if i != held for row in group]\n        known = {row[3] for row in train}\n        eligible = [row for row in groups[held] if row[3] not in known and len(row[3]) <= MAX_LEN]\n        eligible.sort(key=lambda row: digest(f\"oracle-sample-v1:{row[0]}:{row[1]}\"))\n        test = eligible[:N_PER_FOLD]\n        sample_keys = [[locus, slot] for locus, slot, _, _ in test]\n        key_sha = hashlib.sha256(json.dumps(sample_keys, separators=(\",\", \":\")).encode()).hexdigest()\n        assert key_sha == original[\"folds\"][held][\"sample_key_sha256\"]\n        phase_words = defaultdict(list)\n        for _, _, phase, word in train:\n            phase_words[phase].append(word)\n        base = {phase: char_costs(words, ALPHABET) for phase, words in phase_words.items()}\n        statistics = estimate(train, neighbor_map)\n        permuted = permute_context(test, neighbor_map, witness, held)\n        cache = {}\n        scores = defaultdict(Counter)\n        avail_counts = Counter()\n        for locus, slot, phase, word in test:\n            observed = neighbor_map[locus, slot]\n            decoy = permuted[locus, slot]\n            avail_counts[\"has_left\"] += observed[0] is not None\n            avail_counts[\"has_right\"] += observed[1] is not None\n            avail_counts[\"has_either\"] += any(c is not None for c in observed)\n            avail_counts[\"has_both\"] += all(c is not None for c in observed)\n            avail_counts[\"permuted_changed\"] += observed != decoy\n            decisions = []\n            for mode, context in zip(MODES, ((None, None), observed, decoy), strict=True):\n                key = (phase, context)\n                if key not in cache:\n                    adjusted = contextual_costs(base[phase], statistics, phase, *context)\n                    cache[key] = retrieve(adjusted, known, ALPHABET, 2, MAX_LEN, None)\n                options, exact, expanded = cache[key]\n                candidate_words = [candidate for _, candidate in options]\n                assert word not in known and not any(candidate in known for candidate in candidate_words)\n                t = scores[mode]\n                t[\"sample\"] += 1\n                t[\"cap_hits\"] += int(not exact)\n                t[\"complete_top10\"] += int(len(candidate_words) == TOP_K)\n                t[\"maximum_expanded\"] = max(t[\"maximum_expanded\"], expanded)\n                t[\"top1\"] += int(bool(candidate_words) and word == candidate_words[0])\n                t[\"top10\"] += int(word in candidate_words)\n                decisions.append((word in candidate_words, tuple(candidate_words)))\n            paired[\"real_only_hits\"] += decisions[1][0] and not decisions[0][0]\n            paired[\"shuffled_only_hits\"] += decisions[2][0] and not decisions[1][0]\n            paired[\"changed_real_vs_position_lists\"] += decisions[0][1] != decisions[1][1]\n            paired[\"changed_real_vs_shuffled_lists\"] += decisions[1][1] != decisions[2][1]\n        for m, t in scores.items():\n            previous = totals[m][\"maximum_expanded\"]\n            totals[m].update(t)\n            totals[m][\"maximum_expanded\"] = max(previous, t[\"maximum_expanded\"])\n        assert scores[\"position\"][\"top10\"] == original[\"folds\"][held][\"conditions\"][\"position\"][\"top10\"]\n        per_fold.append({\"fold\": held, \"sample_key_sha256\": key_sha, \"contexts\": avail_counts, \"scores\": dict(scores)})\n    return {\"source_sha256\": witness_hash, \"totals\": totals, \"per_fold\": per_fold, \"paired\": paired}\n\n\ndef main(manifest_file, baseline_file):\n    retrieval_checks()\n    manifest = json.loads(manifest_file.read_text())\n    sheet_map = {row[\"page_name\"]: str(row[\"representative_numeric_folio\"]) for row in manifest[\"page_records\"]}\n    baseline = json.loads(baseline_file.read_text())\n    assert baseline[\"manifest_sha256\"] == hashlib.sha256(manifest_file.read_bytes()).hexdigest()\n    result = {}\n    for witness in (\"zl\", \"it\"):\n        result[witness] = run(witness, sheet_map, baseline[\"witnesses\"][witness])\n    return {\"manifest_sha256\": baseline[\"manifest_sha256\"], \"smoothing\": DECAY, \"witnesses\": result}\n\n\nif __name__ == \"__main__\":\n    print(json.dumps(main(Path(sys.argv[1]), Path(sys.argv[2])), indent=2))\n",
+      "baseline_python": "\"\"\"Public held-out word-form reconstruction with explicit target-derived cues.\"\"\"\nimport hashlib\nimport heapq\nimport itertools\nimport json\nimport math\nimport re\nimport sys\nfrom collections import Counter, defaultdict\nfrom functools import lru_cache\nfrom pathlib import Path\n\nfrom vs import corpus, ivtff, lm\n\nALPHABET = \"abcdefghijklmnopqrstuvwxyz\"\nVOWELS = \"aeioy\"\nSALT = \"m-j-altinkaynak-skeleton-physical-v1\"\nFOLDS = 5\nN_PER_FOLD = 160\nMAX_LEN = 12\nTOP_K = 10\nCAP = 30000\nEND = lm.WB\nV_TRANS = str.maketrans(\"\", \"\", VOWELS)\nCERTAIN = re.compile(r\"[a-z]{2,}\")\nMODES = (\"position\", \"position_length\", \"position_skeleton\", \"position_length_skeleton\")\n\n\ndef digest(text):\n    return hashlib.sha256(text.encode(\"utf-8\")).digest()\n\n\ndef held_fold(sheet):\n    return int.from_bytes(digest(f\"{SALT}:{sheet}\")[:8], \"big\") % FOLDS\n\n\ndef records(transcription, manifest):\n    source = Path(\"data/raw\") / corpus.TRANSLITERATIONS[transcription]\n    sheets = {}\n    groups = [[] for _ in range(FOLDS)]\n    for page in ivtff.parse(source):\n        sheet = manifest.get(page.id)\n        if sheet is None:\n            continue\n        fold = held_fold(sheet)\n        sheets[sheet] = fold\n        for line in page.lines:\n            if line.unit != \"P\":\n                continue\n            for i, word in enumerate(line.words):\n                if not CERTAIN.fullmatch(word):\n                    continue\n                if len(line.words) == 1:\n                    phase = \"single\"\n                elif i == 0:\n                    phase = \"first\"\n                elif i + 1 == len(line.words):\n                    phase = \"last\"\n                else:\n                    phase = \"middle\"\n                groups[fold].append((line.id, i, phase, word))\n    return groups, Counter(sheets.values()), hashlib.sha256(source.read_bytes()).hexdigest()\n\n\ndef char_costs(words, alphabet):\n    model = lm.KN((list(word) + [END] for word in words), order=2, vocab=tuple(alphabet) + (END,))\n    return {\n        previous: {letter: round(-math.log2(model.prob(letter, (previous,))) * 1_000_000)\n                   for letter in alphabet + END}\n        for previous in (lm.BOS, *alphabet)\n    }\n\n\ndef retrieve(costs, known, alphabet, low, high, skeleton, k=TOP_K, cap=CAP):\n    \"\"\"Exact k shortest valid unseen paths, unless fixed expansion cap is hit.\"\"\"\n    if skeleton is None:\n        required = 0\n    else:\n        required = len(skeleton)\n\n    @lru_cache(maxsize=None)\n    def next_options(cursor):\n        if skeleton is None:\n            return tuple((char, cursor) for char in alphabet)\n        vowels = tuple((char, cursor) for char in alphabet if char in VOWELS)\n        if cursor == required or skeleton[cursor] not in alphabet:\n            return vowels\n        return vowels + ((skeleton[cursor], cursor + 1),)\n\n    @lru_cache(maxsize=None)\n    def bound(previous, depth, cursor):\n        if depth + required - cursor > high:\n            return math.inf\n        least = costs[previous][END] if depth >= low and cursor == required else math.inf\n        if depth < high:\n            for char, following in next_options(cursor):\n                value = costs[previous][char] + bound(char, depth + 1, following)\n                least = min(least, value)\n        return least\n\n    initial_bound = bound(lm.BOS, 0, 0)\n    if initial_bound == math.inf:\n        return [], True, 0\n    heap = [(initial_bound, \"\", False, 0, 0)]\n    outputs = []\n    expanded = 0\n    while heap and len(outputs) < k:\n        priority, word, done, cost, cursor = heapq.heappop(heap)\n        if done:\n            outputs.append((priority, word))\n            continue\n        if expanded >= cap:\n            return outputs, False, expanded\n        expanded += 1\n        depth = len(word)\n        previous = word[-1] if word else lm.BOS\n        if depth >= low and cursor == required and word not in known:\n            total = cost + costs[previous][END]\n            heapq.heappush(heap, (total, word, True, total, cursor))\n        if depth < high:\n            for char, following in next_options(cursor):\n                suffix = bound(char, depth + 1, following)\n                if suffix < math.inf:\n                    extension = cost + costs[previous][char]\n                    heapq.heappush(heap, (extension + suffix, word + char, False, extension, following))\n    return outputs, True, expanded\n\n\ndef checks():\n    alphabet = \"abt\"\n    costs = char_costs([\"ba\", \"tab\", \"ata\", \"ba\", \"bb\", \"at\", \"ta\"], alphabet)\n    known = {\"ab\", \"bba\", \"tt\", \"aa\"}\n    for low, high, skeleton in [\n        (2, 4, None), (3, 3, None), (2, 4, \"bt\"), (2, 4, \"bb\"),\n        (3, 3, \"bt\"), (2, 4, \"\"), (3, 4, \"bbt\"), (2, 4, \"cc\"),\n    ]:\n        expected = []\n        for n in range(low, high + 1):\n            for chars in itertools.product(alphabet, repeat=n):\n                word = \"\".join(chars)\n                if word in known or (skeleton is not None and word.translate(V_TRANS) != skeleton):\n                    continue\n                full = (lm.BOS, *word, END)\n                score = sum(costs[a][b] for a, b in zip(full, full[1:]))\n                expected.append((score, word))\n        actual, exact, _ = retrieve(costs, known, alphabet, low, high, skeleton)\n        assert exact and actual == sorted(expected)[:TOP_K], (low, high, skeleton, actual, expected)\n    _, exact, _ = retrieve(costs, known, alphabet, 2, 4, None, cap=1)\n    assert not exact\n\n\ndef assess(transcription, manifest):\n    groups, sheet_counts, file_hash = records(transcription, manifest)\n    summaries, totals = [], defaultdict(Counter)\n    paired = Counter()\n    strata = defaultdict(Counter)\n    for held in range(FOLDS):\n        train = [row for i, group in enumerate(groups) if i != held for row in group]\n        known = {row[3] for row in train}\n        eligible = [row for row in groups[held] if row[3] not in known and len(row[3]) <= MAX_LEN]\n        eligible.sort(key=lambda row: digest(f\"oracle-sample-v1:{row[0]}:{row[1]}\"))\n        test = eligible[:N_PER_FOLD]\n        train_by_phase = defaultdict(list)\n        for _, _, phase, word in train:\n            train_by_phase[phase].append(word)\n        costs_by_phase = {phase: char_costs(words, ALPHABET) for phase, words in train_by_phase.items()}\n        cache = {}\n        scores = defaultdict(Counter)\n        sample_keys = []\n        for locus, slot, phase, word in test:\n            sample_keys.append([locus, slot])\n            skeleton = word.translate(V_TRANS)\n            stratum = 'zero_deleted' if skeleton == word else 'all_deleted' if not skeleton else 'some_deleted'\n            strata[stratum]['sample'] += 1\n            cue_sets = ((2, MAX_LEN, None), (len(word), len(word), None), (2, MAX_LEN, skeleton), (len(word), len(word), skeleton))\n            hit = {}\n            for mode, cues in zip(MODES, cue_sets, strict=True):\n                key = (phase, *cues)\n                if key not in cache:\n                    cache[key] = retrieve(costs_by_phase[phase], known, ALPHABET, *cues)\n                options, exact, expanded = cache[key]\n                candidate_words = [candidate for _, candidate in options]\n                assert word not in known and len(candidate_words) <= TOP_K\n                assert not any(candidate in known for candidate in candidate_words)\n                scores[mode][\"sample\"] += 1\n                scores[mode][\"cap_hits\"] += int(not exact)\n                scores[mode][\"complete_top_10\"] += int(len(options) == TOP_K)\n                scores[mode][\"expanded_sum_per_occurrence\"] += expanded\n                scores[mode][\"maximum_expanded\"] = max(scores[mode][\"maximum_expanded\"], expanded)\n                if candidate_words:\n                    scores[mode][\"top1\"] += int(word == candidate_words[0])\n                scores[mode][\"top10\"] += int(word in candidate_words)\n                hit[mode] = word in candidate_words\n                strata[stratum][mode + '_top10'] += int(hit[mode])\n            for first, second in itertools.combinations(MODES, 2):\n                result = f\"{first}:{second}:{int(hit[first])}{int(hit[second])}\"\n                paired[result] += 1\n        for mode, values in scores.items():\n            previous = totals[mode][\"maximum_expanded\"]\n            totals[mode].update(values)\n            totals[mode][\"maximum_expanded\"] = max(previous, values[\"maximum_expanded\"])\n        summaries.append({\n            \"fold\": held,\n            \"sheets\": sheet_counts[held],\n            \"train_occurrences\": len(train),\n            \"train_unique_spellings\": len(known),\n            \"eligible_occurrences\": len(eligible),\n            \"sample\": len(test),\n            \"sample_key_sha256\": hashlib.sha256(json.dumps(sample_keys, separators=(\",\", \":\")).encode()).hexdigest(),\n            \"conditions\": scores,\n        })\n    return {\"source_sha256\": file_hash, \"folds\": summaries, \"totals\": totals, \"paired_top10\": paired, \"strata_by_deletion\": strata}\n\n\ndef main(manifest_file):\n    checks()\n    raw = manifest_file.read_bytes()\n    manifest = json.loads(raw)\n    sheet_map = {row[\"page_name\"]: str(row[\"representative_numeric_folio\"]) for row in manifest[\"page_records\"]}\n    return {\n        \"manifest_sha256\": hashlib.sha256(raw).hexdigest(),\n        \"settings\": {\"folds\": FOLDS, \"n_per_fold\": N_PER_FOLD, \"max_len\": MAX_LEN, \"top_k\": TOP_K, \"cap\": CAP, \"order\": 2},\n        \"witnesses\": {which: assess(which, sheet_map) for which in (\"zl\", \"it\")},\n    }\n\n\nif __name__ == \"__main__\":\n    print(json.dumps(main(Path(sys.argv[1])), indent=2))\n",
+      "baseline_sample_and_counts": {
+        "manifest_sha256": "998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72",
+        "settings": {
+          "folds": 5,
+          "n_per_fold": 160,
+          "max_len": 12,
+          "top_k": 10,
+          "cap": 30000,
+          "order": 2
+        },
+        "witnesses": {
+          "zl": {
+            "source_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+            "folds": [
+              {
+                "fold": 0,
+                "sheets": 12,
+                "train_occurrences": 25871,
+                "train_unique_spellings": 6005,
+                "eligible_occurrences": 1038,
+                "sample": 160,
+                "sample_key_sha256": "1a6a709e2939d14289efe306303576e93eae60e32932a39649ba7034807e2b36",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 38480,
+                    "maximum_expanded": 266,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 27913,
+                    "maximum_expanded": 241,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7265,
+                    "maximum_expanded": 83,
+                    "top1": 18,
+                    "top10": 90
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 152,
+                    "expanded_sum_per_occurrence": 7026,
+                    "maximum_expanded": 86,
+                    "top1": 62,
+                    "top10": 133
+                  }
+                }
+              },
+              {
+                "fold": 1,
+                "sheets": 11,
+                "train_occurrences": 26108,
+                "train_unique_spellings": 5733,
+                "eligible_occurrences": 1349,
+                "sample": 160,
+                "sample_key_sha256": "0d787ab3e0c355e179a9f76d4a95b4bfb8ba17ffa18c070d2b62bb1f0d2bfded",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 40000,
+                    "maximum_expanded": 265,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 26476,
+                    "maximum_expanded": 231,
+                    "top1": 1,
+                    "top10": 4
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7039,
+                    "maximum_expanded": 82,
+                    "top1": 29,
+                    "top10": 83
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 158,
+                    "expanded_sum_per_occurrence": 7517,
+                    "maximum_expanded": 109,
+                    "top1": 61,
+                    "top10": 123
+                  }
+                }
+              },
+              {
+                "fold": 2,
+                "sheets": 7,
+                "train_occurrences": 30562,
+                "train_unique_spellings": 6461,
+                "eligible_occurrences": 555,
+                "sample": 160,
+                "sample_key_sha256": "8bfa3cbe53ec9ef4ac1374215726759bca3c77e59daa25609c0b39f5ae0cf80e",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 41730,
+                    "maximum_expanded": 284,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 29986,
+                    "maximum_expanded": 274,
+                    "top1": 0,
+                    "top10": 2
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7219,
+                    "maximum_expanded": 79,
+                    "top1": 26,
+                    "top10": 80
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 158,
+                    "expanded_sum_per_occurrence": 7380,
+                    "maximum_expanded": 79,
+                    "top1": 55,
+                    "top10": 115
+                  }
+                }
+              },
+              {
+                "fold": 3,
+                "sheets": 11,
+                "train_occurrences": 24443,
+                "train_unique_spellings": 5827,
+                "eligible_occurrences": 1248,
+                "sample": 160,
+                "sample_key_sha256": "f5c12e63a3234f7bf9f23d830a3a8c33d6f983168ea35bac701bfc468c4b3b78",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 39461,
+                    "maximum_expanded": 271,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 26311,
+                    "maximum_expanded": 277,
+                    "top1": 0,
+                    "top10": 4
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 6819,
+                    "maximum_expanded": 80,
+                    "top1": 22,
+                    "top10": 79
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 158,
+                    "expanded_sum_per_occurrence": 7418,
+                    "maximum_expanded": 81,
+                    "top1": 48,
+                    "top10": 124
+                  }
+                }
+              },
+              {
+                "fold": 4,
+                "sheets": 11,
+                "train_occurrences": 27892,
+                "train_unique_spellings": 5965,
+                "eligible_occurrences": 1071,
+                "sample": 160,
+                "sample_key_sha256": "228af08fd63da429e0f61978397b6d97bd3161f54440b03a1727e0b855145859",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 42968,
+                    "maximum_expanded": 286,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 29359,
+                    "maximum_expanded": 267,
+                    "top1": 0,
+                    "top10": 1
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7043,
+                    "maximum_expanded": 80,
+                    "top1": 24,
+                    "top10": 75
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 157,
+                    "expanded_sum_per_occurrence": 7453,
+                    "maximum_expanded": 81,
+                    "top1": 51,
+                    "top10": 110
+                  }
+                }
+              }
+            ],
+            "totals": {
+              "position": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 202639,
+                "maximum_expanded": 286,
+                "top1": 0,
+                "top10": 0
+              },
+              "position_length": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 140045,
+                "maximum_expanded": 277,
+                "top1": 1,
+                "top10": 11
+              },
+              "position_skeleton": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 35385,
+                "maximum_expanded": 83,
+                "top1": 119,
+                "top10": 407
+              },
+              "position_length_skeleton": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 783,
+                "expanded_sum_per_occurrence": 36794,
+                "maximum_expanded": 109,
+                "top1": 277,
+                "top10": 605
+              }
+            },
+            "paired_top10": {
+              "position:position_length:00": 789,
+              "position:position_skeleton:01": 407,
+              "position:position_length_skeleton:01": 605,
+              "position_length:position_skeleton:01": 396,
+              "position_length:position_length_skeleton:01": 594,
+              "position_skeleton:position_length_skeleton:11": 407,
+              "position:position_skeleton:00": 393,
+              "position_length:position_skeleton:00": 393,
+              "position_skeleton:position_length_skeleton:01": 198,
+              "position:position_length_skeleton:00": 195,
+              "position_length:position_length_skeleton:00": 195,
+              "position_skeleton:position_length_skeleton:00": 195,
+              "position:position_length:01": 11,
+              "position_length:position_skeleton:11": 11,
+              "position_length:position_length_skeleton:11": 11
+            },
+            "strata_by_deletion": {
+              "some_deleted": {
+                "sample": 782,
+                "position_top10": 0,
+                "position_length_top10": 10,
+                "position_skeleton_top10": 394,
+                "position_length_skeleton_top10": 587
+              },
+              "zero_deleted": {
+                "sample": 17,
+                "position_top10": 0,
+                "position_length_top10": 0,
+                "position_skeleton_top10": 12,
+                "position_length_skeleton_top10": 17
+              },
+              "all_deleted": {
+                "sample": 1,
+                "position_top10": 0,
+                "position_length_top10": 1,
+                "position_skeleton_top10": 1,
+                "position_length_skeleton_top10": 1
+              }
+            }
+          },
+          "it": {
+            "source_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+            "folds": [
+              {
+                "fold": 0,
+                "sheets": 12,
+                "train_occurrences": 25978,
+                "train_unique_spellings": 6058,
+                "eligible_occurrences": 1050,
+                "sample": 160,
+                "sample_key_sha256": "fd4f5a8be5718974779c1bf52824fff915ea48d926aeb14dfe55e1b64c7a6000",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 38096,
+                    "maximum_expanded": 267,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 27732,
+                    "maximum_expanded": 266,
+                    "top1": 0,
+                    "top10": 3
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7174,
+                    "maximum_expanded": 78,
+                    "top1": 18,
+                    "top10": 82
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 152,
+                    "expanded_sum_per_occurrence": 6784,
+                    "maximum_expanded": 91,
+                    "top1": 44,
+                    "top10": 128
+                  }
+                }
+              },
+              {
+                "fold": 1,
+                "sheets": 11,
+                "train_occurrences": 26238,
+                "train_unique_spellings": 5804,
+                "eligible_occurrences": 1332,
+                "sample": 160,
+                "sample_key_sha256": "6a13705c7a9b21596f4963808126739f63a70526fe5962e04db80e9de07b7440",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 39898,
+                    "maximum_expanded": 272,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 25519,
+                    "maximum_expanded": 234,
+                    "top1": 0,
+                    "top10": 3
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 6887,
+                    "maximum_expanded": 90,
+                    "top1": 23,
+                    "top10": 72
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 159,
+                    "expanded_sum_per_occurrence": 7463,
+                    "maximum_expanded": 109,
+                    "top1": 49,
+                    "top10": 119
+                  }
+                }
+              },
+              {
+                "fold": 2,
+                "sheets": 7,
+                "train_occurrences": 30699,
+                "train_unique_spellings": 6494,
+                "eligible_occurrences": 578,
+                "sample": 160,
+                "sample_key_sha256": "b21da35a7f9a2fed9804ffe0a8bf384758195361ba8332d1636c536a9d29691c",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 40580,
+                    "maximum_expanded": 283,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 30355,
+                    "maximum_expanded": 301,
+                    "top1": 0,
+                    "top10": 1
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 6984,
+                    "maximum_expanded": 81,
+                    "top1": 19,
+                    "top10": 65
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7517,
+                    "maximum_expanded": 89,
+                    "top1": 36,
+                    "top10": 112
+                  }
+                }
+              },
+              {
+                "fold": 3,
+                "sheets": 11,
+                "train_occurrences": 24489,
+                "train_unique_spellings": 5884,
+                "eligible_occurrences": 1248,
+                "sample": 160,
+                "sample_key_sha256": "2f48aaff286d78ca3693c8a88fc06012a3d2dbda2ed20911a9af9f9ea47f0c04",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 39863,
+                    "maximum_expanded": 266,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 26675,
+                    "maximum_expanded": 276,
+                    "top1": 0,
+                    "top10": 4
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 6792,
+                    "maximum_expanded": 77,
+                    "top1": 21,
+                    "top10": 85
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 158,
+                    "expanded_sum_per_occurrence": 7357,
+                    "maximum_expanded": 81,
+                    "top1": 55,
+                    "top10": 126
+                  }
+                }
+              },
+              {
+                "fold": 4,
+                "sheets": 11,
+                "train_occurrences": 27992,
+                "train_unique_spellings": 6033,
+                "eligible_occurrences": 1053,
+                "sample": 160,
+                "sample_key_sha256": "3ad314583f3d0240ed31bc1042cf446e853b6c639a546501c2db7aff3836fc64",
+                "conditions": {
+                  "position": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 41179,
+                    "maximum_expanded": 297,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_length": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 28531,
+                    "maximum_expanded": 281,
+                    "top1": 0,
+                    "top10": 0
+                  },
+                  "position_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 160,
+                    "expanded_sum_per_occurrence": 7020,
+                    "maximum_expanded": 78,
+                    "top1": 23,
+                    "top10": 75
+                  },
+                  "position_length_skeleton": {
+                    "sample": 160,
+                    "cap_hits": 0,
+                    "complete_top_10": 158,
+                    "expanded_sum_per_occurrence": 7556,
+                    "maximum_expanded": 100,
+                    "top1": 52,
+                    "top10": 107
+                  }
+                }
+              }
+            ],
+            "totals": {
+              "position": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 199616,
+                "maximum_expanded": 297,
+                "top1": 0,
+                "top10": 0
+              },
+              "position_length": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 138812,
+                "maximum_expanded": 301,
+                "top1": 0,
+                "top10": 11
+              },
+              "position_skeleton": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 800,
+                "expanded_sum_per_occurrence": 34857,
+                "maximum_expanded": 90,
+                "top1": 104,
+                "top10": 379
+              },
+              "position_length_skeleton": {
+                "sample": 800,
+                "cap_hits": 0,
+                "complete_top_10": 787,
+                "expanded_sum_per_occurrence": 36677,
+                "maximum_expanded": 109,
+                "top1": 236,
+                "top10": 592
+              }
+            },
+            "paired_top10": {
+              "position:position_length:00": 789,
+              "position:position_skeleton:00": 421,
+              "position:position_length_skeleton:01": 592,
+              "position_length:position_skeleton:00": 421,
+              "position_length:position_length_skeleton:01": 581,
+              "position_skeleton:position_length_skeleton:01": 213,
+              "position:position_length_skeleton:00": 208,
+              "position_length:position_length_skeleton:00": 208,
+              "position_skeleton:position_length_skeleton:00": 208,
+              "position:position_skeleton:01": 379,
+              "position_length:position_skeleton:01": 368,
+              "position_skeleton:position_length_skeleton:11": 379,
+              "position:position_length:01": 11,
+              "position_length:position_skeleton:11": 11,
+              "position_length:position_length_skeleton:11": 11
+            },
+            "strata_by_deletion": {
+              "some_deleted": {
+                "sample": 789,
+                "position_top10": 0,
+                "position_length_top10": 9,
+                "position_skeleton_top10": 374,
+                "position_length_skeleton_top10": 581
+              },
+              "zero_deleted": {
+                "sample": 11,
+                "position_top10": 0,
+                "position_length_top10": 2,
+                "position_skeleton_top10": 5,
+                "position_length_skeleton_top10": 11
+              }
+            }
+          }
+        }
+      },
+      "run": "Save the embedded baseline as reconstruct.py and context code as context_only.py. Save the baseline sample and counts as results.json. Run PYTHONPATH=. python3 -B /path/to/context_only.py /path/to/bifolio_manifest.json /path/to/results.json from the repository root. The program checks exact search on toy examples and sample identity in every fold."
+    }
+  }
+}
