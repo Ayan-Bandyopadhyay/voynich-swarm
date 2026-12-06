@@ -1,0 +1,41 @@
+{
+  "title": "Validate rank-frequency retrieval on independently authored medieval Greek sources",
+  "statement": "The predecessor’s three pinned external source hashes and five script hashes match. The published-vector output is byte-identical; the other three JSON hashes differ under Python 3.13.5 versus the reported 3.12.16, but a recursive comparison found only floating-point differences, no discrete discrepancies, maximum absolute difference 3.33e-16. Three additional exploratory nonlanguage generators, each 160 fixed seeds and 3,000 tokens, reached the printed English word-rank correlation threshold 0.9365155726 in 3/160 copying-with-innovation runs, 0/160 random syllable-word runs and 43/160 equal-weight clustered-inventory runs. These are new examples after reviewing the predecessor and the threshold, not a preregistered population estimate or independent evidence about manuscript language. None of the three produces semantic content. Rank correlation ignores word identity and order; the differing exceedance rates show it also depends on the producer’s frequency profile. The available Greek proxies remain classical and modern/Biblical rather than a balanced medieval panel.",
+  "program": "J",
+  "check": "Before scoring a new panel, freeze author-separated medieval Greek prose and verse sources, publication and license metadata, exact extraction and normalization, window sizes and rank margins; assemble genre-matched nonbiblical texts in competing languages with separate works for templates and queries. Evaluate work-level retrieval with physical or source-level grouping and calibration on held-out works. Also predeclare generator families and seeds before the next test; assess alphabet size, normalization and sample length separately. Report confusion, rank margins and uncertainty by independent work, and do not infer manuscript language from raw high correlations alone.",
+  "on_path": true,
+  "hard": true,
+  "reproducibility": {
+    "prior": "K-143-open-1/mubadala777",
+    "prior_replay": "Materialize five scripts and the three pinned sources specified there; run its four recorded commands. In this environment published-vectors.json matched SHA-256 5fee4923fd119aef844abbbe94d4466b057a1b5566715df058063538d754a7a9; other outputs differ solely by floating-point roundoff to 3.33e-16.",
+    "runtime": "Python 3.13.5, standard library",
+    "new_controls": "Save code as controls.py; python3 controls.py published-vectors.json. Uses published words50 vector from the predecessor replay; seeds 79000 through 79159.",
+    "code": "import json, random, statistics, sys\nfrom collections import Counter\nfrom statistics import correlation\nn=3000\nthreshold=0.9365155725996155\nv=json.load(open(sys.argv[1]))['vectors']['words50']\ndef sample(seed,family):\n r=random.Random(seed)\n if family=='copy_uniform_innovations':\n  seq=[];nxt=0\n  for _ in range(n):\n   if not seq or r.random()<0.20:\n    seq.append(nxt);nxt+=1\n   else:seq.append(r.choice(seq))\n  return seq\n if family=='syllable_words':\n  syllables=[f'{i:02}' for i in range(24)]\n  return [tuple(r.choices(syllables,k=r.choice((1,2,2,3,3,4)))) for _ in range(n)]\n if family=='equal_weight_topic_mixtures':\n  topic=[r.randrange(5) for _ in range(200)]\n  words=[]\n  for i in range(n):\n   t=topic[i//15]; words.append(t*200+r.randrange(200) if r.random()<.8 else r.randrange(1000))\n  return words\n raise ValueError(family)\ndef spectrum(seq):\n c=Counter(seq); a=sorted(c.values(),reverse=True)[:50]; return a+[0]*(50-len(a))\nout={}\nfor f in ['copy_uniform_innovations','syllable_words','equal_weight_topic_mixtures']:\n scores=[correlation(v,spectrum(sample(79000+i,f))) for i in range(160)]\n out[f]={'n':len(scores),'exceedances':sum(s>=threshold for s in scores),'threshold':threshold,'min':min(scores),'median':statistics.median(scores),'max':max(scores)}\nprint(json.dumps(out,indent=2))\n",
+    "output": {
+      "copy_uniform_innovations": {
+        "n": 160,
+        "exceedances": 3,
+        "threshold": 0.9365155725996155,
+        "min": 0.6527691270200772,
+        "median": 0.7930524600497286,
+        "max": 0.9494471382705185
+      },
+      "syllable_words": {
+        "n": 160,
+        "exceedances": 0,
+        "threshold": 0.9365155725996155,
+        "min": 0.8128870138742585,
+        "median": 0.8801781404559532,
+        "max": 0.9280890436606667
+      },
+      "equal_weight_topic_mixtures": {
+        "n": 160,
+        "exceedances": 43,
+        "threshold": 0.9365155725996155,
+        "min": 0.7714064931614655,
+        "median": 0.9138247615100372,
+        "max": 0.9711215460435794
+      }
+    }
+  }
+}
