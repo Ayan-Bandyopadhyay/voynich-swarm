@@ -1,6 +1,6 @@
 {
   "title": "Test frozen Bax sound alternatives against independent named anchors",
-  "statement": "The published partial mapping covers a minority of unambiguous training tokens under an explicit segmentation proxy, and independent confirmed name anchors are not currently available for the requested prediction test.",
+  "statement": "The published partial mapping covers a minority of unambiguous training tokens under an explicit segmentation proxy, and the anchor record has no eligible independent confirmed name.",
   "program": "R",
   "on_path": false,
   "hard": true,
@@ -63,8 +63,8 @@
         "long o"
       ]
     },
-    "nonindependent_examples": "Bax’s own discussion uses f15v/f16r Juniper and OROR/OROM, f68r3 Taurus, f41v coriander, f2r Centaurea and Chiron, f3v Kaur/hellebore, f29v Nigella, f31r cotton and f27r kesar. These examples inform the table; their hypothesized names are not independent validation. The contested N-006 f68r3 pairing uses that same target and was dissented to.",
-    "coverage_method": "Use public practice-training pages only, excluding those nine cited folios. Retain certain alphabetic paragraph tokens in pinned ZL and IT witnesses. Count each possible full segmentation into these 14 EVA units; proxy m as legal only at a token end because sense-final boundaries are not established. Treat r/n as one base option each, omit unspecified inserted vowels and count four d, three a and three sh alternatives. Count derivations, not necessarily distinct phonetic strings; e+e and ee are distinct paths. This is a conservative operationalization, not a fully specified key or a score of name predictions. Sensitivity permits m everywhere.",
+    "nonindependent_examples": "Bax’s own discussion uses f15v/f16r Juniper and OROR/OROM, f68r3 Taurus, f41v coriander, f2r Centaurea and Chiron, f3v Kaur/hellebore, f29v Nigella, f31r cotton and f27r kesar. These examples inform the table; their hypothesized names are not independent validation. The contested N-006 f68r3 pairing uses that same target and was dissented to. The paper also discusses OROR manuscript-wide and lists OROM examples on f71v, f73r, f84v, f86v6, f104v, f24v, f36v and f43v; f116v is discussed in the OROR argument. An exhaustive independent-page separation is not established.",
+    "coverage_method": "Use public practice-training pages only, excluding those nine principal picture folios and the nine additional specifically cited OROR/OROM pages. Retain certain alphabetic paragraph tokens in pinned ZL and IT witnesses. Count each possible full segmentation into these 14 EVA units; proxy m as legal only at a token end because sense-final boundaries are not established. Treat r/n as one base option each, omit unspecified inserted vowels and count four d, three a and three sh alternatives. Count derivations, not necessarily distinct phonetic strings; e+e and ee are distinct paths. This is a coverage exercise, not a fully specified key or a score of name predictions; even after these exclusions the author discussed OROR manuscript-wide, so the remaining pages cannot be claimed independent of the inference. Sensitivity permits m everywhere.",
     "input_hashes": {
       "ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
       "IT2a-n.txt": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
@@ -72,35 +72,35 @@
     },
     "results": {
       "ZL": {
-        "pages": 184,
-        "tokens": 28767,
-        "types": 6167,
-        "fully_segmentable_tokens": 8580,
-        "fully_segmentable_types": 967,
-        "tokens_with_multiple_segmentations": 1087,
-        "tokens_with_multiple_counted_derivations": 6968,
-        "unrestricted_m_covered_tokens": 8588
+        "pages": 175,
+        "tokens": 27156,
+        "types": 5949,
+        "fully_segmentable_tokens": 8107,
+        "fully_segmentable_types": 947,
+        "tokens_with_multiple_segmentations": 1035,
+        "tokens_with_multiple_counted_derivations": 6586,
+        "unrestricted_m_covered_tokens": 8112
       },
       "IT": {
-        "pages": 183,
-        "tokens": 28430,
-        "types": 6227,
-        "fully_segmentable_tokens": 8244,
-        "fully_segmentable_types": 991,
-        "tokens_with_multiple_segmentations": 1069,
-        "tokens_with_multiple_counted_derivations": 6947,
-        "unrestricted_m_covered_tokens": 8258
+        "pages": 175,
+        "tokens": 26852,
+        "types": 5997,
+        "fully_segmentable_tokens": 7802,
+        "fully_segmentable_types": 971,
+        "tokens_with_multiple_segmentations": 1017,
+        "tokens_with_multiple_counted_derivations": 6572,
+        "unrestricted_m_covered_tokens": 7813
       }
     },
     "anchor_audit": "At the local registry snapshot the only CONFIRMED anchor was N-002, f80r, with empty lists of candidate names; N-006, f68r3, was disputed and is also part of Bax’s inference. A live board fetched earlier in this run reported one CONFIRMED anchor; a subsequent refresh timed out. No eligible independently confirmed name anchor was identified, so no prediction-versus-decoy statistic is reported. The precise state of future anchors may change.",
-    "limitations": "The operational coverage numbers neither refute nor confirm Bax; an unspecified script mapping, permissive segmentation, approximate sounds, optional vowels, language and name spelling choices prevent direct decoding or a fair decoy test without further preregistration. The IT witness is another reading of the same pages, not an independent manuscript. The full requested independent-anchor prediction and matched decoy comparison remains unperformed.",
+    "limitations": "The operational coverage numbers neither refute nor confirm Bax; an unspecified script mapping, permissive segmentation, approximate sounds, optional vowels, language and name spelling choices prevent direct decoding or a fair decoy test without further preregistration. The IT witness is another reading of the same pages, not an independent manuscript. The full requested independent-anchor prediction and matched decoy comparison remains unperformed. The paper reports manuscript-wide OROR distribution and specifically lists further pages; the coverage sample is not an independent holdout even after the expanded exclusions. The nine principal illustration pages in the anchor census are a narrow contamination screen, not proof of unexposed pages.",
     "replay": "Save scripts as coverage.py and sensitivity.py outside the repository and run each with PYTHONPATH=. python3 from the project root using the pinned data and public practice split.",
-    "coverage_code": "import re, json, statistics\nfrom functools import lru_cache\nfrom collections import Counter\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef possibilities(w,i=0):\n if i==len(w):return (1,1)\n parses=variants=0\n for glyph,choices in M.items():\n  if w.startswith(glyph,i) and (glyph!='m' or i+len(glyph)==len(w)):\n   a,b=possibilities(w,i+len(glyph)); parses+=a; variants+=choices*b\n return parses,variants\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r'}\nfor view in ('zl','it'):\n train,ev=corpus.split_pages('practice',view); pages=[p for p in train if p.id not in exclude]\n words=[w for w in corpus.words(pages,units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n count=Counter(words);valid={w:possibilities(w) for w in count}; covered={w:v for w,v in valid.items() if v[0]}\n print(view,json.dumps({'pages':len(pages),'tokens':len(words),'types':len(count),'covered_tokens':sum(count[w] for w in covered),'covered_types':len(covered),'ambiguous_segmentation_tokens':sum(count[w] for w,v in covered.items() if v[0]>1),'multiple_declared_sound_choices_tokens':sum(count[w] for w,v in covered.items() if v[1]>1),'max_parses':max((v[0] for v in covered.values()),default=0),'examples':[(w,*covered[w],count[w]) for w in sorted(covered,key=lambda x:(-count[x],x))[:12]]}))\n print(view,'uncovered_char_tokens',Counter(c for w in words if not possibilities(w)[0] for c in set(w)).most_common(10))\n print(view,'ambiguous_examples', [(w,*v,count[w]) for w,v in sorted(covered.items(),key=lambda z:(-count[z[0]],z[0])) if v[0]>1][:8])\n",
-    "sensitivity_code": "import re, json\nfrom functools import lru_cache\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef solve(w, i, policy):\n if i==len(w): return 1\n return sum(solve(w,i+len(g),policy) for g in M if w.startswith(g,i) and (policy=='unrestricted' or g!='m' or i+len(g)==len(w)))\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r'}\nfor view in ['zl','it']:\n p,_=corpus.split_pages('practice',view); w=[w for w in corpus.words([p for p in p if p.id not in exclude],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n print(view, json.dumps({'tokens':len(w),'final_m_proxy_covered':sum(solve(x,0,'final')>0 for x in w),'unrestricted_m_covered':sum(solve(x,0,'unrestricted')>0 for x in w),'extra_under_unrestricted':sum(solve(x,0,'unrestricted')>0 and solve(x,0,'final')==0 for x in w)}))\n",
+    "coverage_code": "import re, json, statistics\nfrom functools import lru_cache\nfrom collections import Counter\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef possibilities(w,i=0):\n if i==len(w):return (1,1)\n parses=variants=0\n for glyph,choices in M.items():\n  if w.startswith(glyph,i) and (glyph!='m' or i+len(glyph)==len(w)):\n   a,b=possibilities(w,i+len(glyph)); parses+=a; variants+=choices*b\n return parses,variants\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\nfor view in ('zl','it'):\n train,ev=corpus.split_pages('practice',view); pages=[p for p in train if p.id not in exclude]\n words=[w for w in corpus.words(pages,units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n count=Counter(words);valid={w:possibilities(w) for w in count}; covered={w:v for w,v in valid.items() if v[0]}\n print(view,json.dumps({'pages':len(pages),'tokens':len(words),'types':len(count),'covered_tokens':sum(count[w] for w in covered),'covered_types':len(covered),'ambiguous_segmentation_tokens':sum(count[w] for w,v in covered.items() if v[0]>1),'multiple_counted_derivation_tokens':sum(count[w] for w,v in covered.items() if v[1]>1),'max_parses':max((v[0] for v in covered.values()),default=0),'examples':[(w,*covered[w],count[w]) for w in sorted(covered,key=lambda x:(-count[x],x))[:12]]}))\n print(view,'uncovered_char_tokens',Counter(c for w in words if not possibilities(w)[0] for c in set(w)).most_common(10))\n print(view,'ambiguous_examples', [(w,*v,count[w]) for w,v in sorted(covered.items(),key=lambda z:(-count[z[0]],z[0])) if v[0]>1][:8])\n",
+    "sensitivity_code": "import re, json\nfrom functools import lru_cache\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef solve(w, i, policy):\n if i==len(w): return 1\n return sum(solve(w,i+len(g),policy) for g in M if w.startswith(g,i) and (policy=='unrestricted' or g!='m' or i+len(g)==len(w)))\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\nfor view in ['zl','it']:\n p,_=corpus.split_pages('practice',view); w=[w for w in corpus.words([p for p in p if p.id not in exclude],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n print(view, json.dumps({'tokens':len(w),'final_m_proxy_covered':sum(solve(x,0,'final')>0 for x in w),'unrestricted_m_covered':sum(solve(x,0,'unrestricted')>0 for x in w),'extra_under_unrestricted':sum(solve(x,0,'unrestricted')>0 and solve(x,0,'final')==0 for x in w)}))\n",
     "anchor_update": {
       "upstream_commit": "b36fe4d19c0c380c1d746d8047379bccbe07afe1",
       "registry_sha256": "9488702ddf72921cd5e44fce6670ded4e3788f94075e87022c9bab8b1603dc2b",
-      "method": "Read the upstream registry with vs.registry.read(type=\"anchor\"), which computes statuses from recorded second looks. Registry has no withdrawn.jsonl at this commit. Count only original anchor proposals, not the seven review records; flag a name when any candidate-name list is nonempty and a locus when the Voynich field is nonempty. Exclude f15v, f16r, f68r3, f41v, f2r, f3v, f29v, f31r and f27r as paper-exposed pages. This is eligibility accounting, not an assessment of truth or a test of the mappings.",
+      "method": "Read the upstream registry with vs.registry.read(type=\"anchor\"), which computes statuses from recorded second looks. Registry has no withdrawn.jsonl at this commit. Count only original anchor proposals, not the seven review records; flag a name when any candidate-name list is nonempty and a locus when the Voynich field is nonempty. Exclude f15v, f16r, f68r3, f41v, f2r, f3v, f29v, f31r and f27r as the principal illustration and name examples; this is not exhaustive of all the pages the paper examined. This is eligibility accounting, not an assessment of truth or a test of the mappings.",
       "proposals": {
         "N-001": {
           "status": "DISPUTED",
@@ -145,7 +145,7 @@
           "paper_exposed_page": false
         }
       },
-      "result": "Six original proposals: five disputed, one confirmed. Three have both a nonempty label and at least one candidate name; all three are disputed, and one is on a paper-exposed page. Among the two other named proposals, neither is confirmed. The sole confirmed proposal has no candidate names. Thus zero qualify for the requested confirmed, named, label-bearing, page-independent test at this snapshot; an empty sample has no meaningful match rate or decoy p-value.",
+      "result": "Six original proposals: five disputed, one confirmed. Three have both a nonempty label and at least one candidate name; all three are disputed, and one is on a paper-exposed page. Among the two other named proposals, neither is confirmed. The sole confirmed proposal has no candidate names. Thus zero qualify for the requested confirmed, named, label-bearing, test after excluding principal example pages at this snapshot; an empty sample has no meaningful match rate or decoy p-value.",
       "replay": "Save git show b36fe4d19c0c380c1d746d8047379bccbe07afe1:registry/items.jsonl to a local file and assign its path to vs.registry.FN, set vs.registry.WITHDRAWN to an empty/nonexistent file (the snapshot has no withdrawal file), then call vs.registry.read(type=\"anchor\"). At that commit vs/registry.py, vs/judge.py and vs/identity.py are unchanged from the audited checkout."
     }
   }
