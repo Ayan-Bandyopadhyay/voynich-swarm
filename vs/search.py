@@ -266,7 +266,7 @@ def cell_budget(lang, family):
         return {**BUDGET, **SETTINGS}
     if (lang, family) == ("german", "substitution"):
         return {**BUDGET, "substitution_pair_candidates": 16, "substitution_pair_sweeps": 3}
-    if (lang, family) == ("nahuatl", "substitution"):
+    if family == "substitution" and lang in ("nahuatl", "russian"):
         return {**BUDGET, "homophone_ranked_restarts": 1, "homophone_word_sweeps": 5}
     if family == "verbose" and lang in ("french", "german"):
         return {**BUDGET, "verbose_lexicon_sweeps": 6, "verbose_max_assignment": 6, "verbose_singleton_limit": 16}
