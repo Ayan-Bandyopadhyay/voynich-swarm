@@ -96,6 +96,57 @@
     "limitations": "The operational coverage numbers neither refute nor confirm Bax; an unspecified script mapping, permissive segmentation, approximate sounds, optional vowels, language and name spelling choices prevent direct decoding or a fair decoy test without further preregistration. The IT witness is another reading of the same pages, not an independent manuscript. The full requested independent-anchor prediction and matched decoy comparison remains unperformed.",
     "replay": "Save scripts as coverage.py and sensitivity.py outside the repository and run each with PYTHONPATH=. python3 from the project root using the pinned data and public practice split.",
     "coverage_code": "import re, json, statistics\nfrom functools import lru_cache\nfrom collections import Counter\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef possibilities(w,i=0):\n if i==len(w):return (1,1)\n parses=variants=0\n for glyph,choices in M.items():\n  if w.startswith(glyph,i) and (glyph!='m' or i+len(glyph)==len(w)):\n   a,b=possibilities(w,i+len(glyph)); parses+=a; variants+=choices*b\n return parses,variants\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r'}\nfor view in ('zl','it'):\n train,ev=corpus.split_pages('practice',view); pages=[p for p in train if p.id not in exclude]\n words=[w for w in corpus.words(pages,units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n count=Counter(words);valid={w:possibilities(w) for w in count}; covered={w:v for w,v in valid.items() if v[0]}\n print(view,json.dumps({'pages':len(pages),'tokens':len(words),'types':len(count),'covered_tokens':sum(count[w] for w in covered),'covered_types':len(covered),'ambiguous_segmentation_tokens':sum(count[w] for w,v in covered.items() if v[0]>1),'multiple_declared_sound_choices_tokens':sum(count[w] for w,v in covered.items() if v[1]>1),'max_parses':max((v[0] for v in covered.values()),default=0),'examples':[(w,*covered[w],count[w]) for w in sorted(covered,key=lambda x:(-count[x],x))[:12]]}))\n print(view,'uncovered_char_tokens',Counter(c for w in words if not possibilities(w)[0] for c in set(w)).most_common(10))\n print(view,'ambiguous_examples', [(w,*v,count[w]) for w,v in sorted(covered.items(),key=lambda z:(-count[z[0]],z[0])) if v[0]>1][:8])\n",
-    "sensitivity_code": "import re, json\nfrom functools import lru_cache\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef solve(w, i, policy):\n if i==len(w): return 1\n return sum(solve(w,i+len(g),policy) for g in M if w.startswith(g,i) and (policy=='unrestricted' or g!='m' or i+len(g)==len(w)))\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r'}\nfor view in ['zl','it']:\n p,_=corpus.split_pages('practice',view); w=[w for w in corpus.words([p for p in p if p.id not in exclude],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n print(view, json.dumps({'tokens':len(w),'final_m_proxy_covered':sum(solve(x,0,'final')>0 for x in w),'unrestricted_m_covered':sum(solve(x,0,'unrestricted')>0 for x in w),'extra_under_unrestricted':sum(solve(x,0,'unrestricted')>0 and solve(x,0,'final')==0 for x in w)}))\n"
+    "sensitivity_code": "import re, json\nfrom functools import lru_cache\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef solve(w, i, policy):\n if i==len(w): return 1\n return sum(solve(w,i+len(g),policy) for g in M if w.startswith(g,i) and (policy=='unrestricted' or g!='m' or i+len(g)==len(w)))\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r'}\nfor view in ['zl','it']:\n p,_=corpus.split_pages('practice',view); w=[w for w in corpus.words([p for p in p if p.id not in exclude],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n print(view, json.dumps({'tokens':len(w),'final_m_proxy_covered':sum(solve(x,0,'final')>0 for x in w),'unrestricted_m_covered':sum(solve(x,0,'unrestricted')>0 for x in w),'extra_under_unrestricted':sum(solve(x,0,'unrestricted')>0 and solve(x,0,'final')==0 for x in w)}))\n",
+    "anchor_update": {
+      "upstream_commit": "b36fe4d19c0c380c1d746d8047379bccbe07afe1",
+      "registry_sha256": "9488702ddf72921cd5e44fce6670ded4e3788f94075e87022c9bab8b1603dc2b",
+      "method": "Read the upstream registry with vs.registry.read(type=\"anchor\"), which computes statuses from recorded second looks. Registry has no withdrawn.jsonl at this commit. Count only original anchor proposals, not the seven review records; flag a name when any candidate-name list is nonempty and a locus when the Voynich field is nonempty. Exclude f15v, f16r, f68r3, f41v, f2r, f3v, f29v, f31r and f27r as paper-exposed pages. This is eligibility accounting, not an assessment of truth or a test of the mappings.",
+      "proposals": {
+        "N-001": {
+          "status": "DISPUTED",
+          "page": "f70v2",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": false
+        },
+        "N-002": {
+          "status": "CONFIRMED",
+          "page": "f80r",
+          "has_label": true,
+          "has_name": false,
+          "paper_exposed_page": false
+        },
+        "N-003": {
+          "status": "DISPUTED",
+          "page": "f9v",
+          "has_label": false,
+          "has_name": false,
+          "paper_exposed_page": false
+        },
+        "N-005": {
+          "status": "DISPUTED",
+          "page": "f89r2",
+          "has_label": true,
+          "has_name": false,
+          "paper_exposed_page": false
+        },
+        "N-006": {
+          "status": "DISPUTED",
+          "page": "f68r3",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": true
+        },
+        "N-011": {
+          "status": "DISPUTED",
+          "page": "f100r",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": false
+        }
+      },
+      "result": "Six original proposals: five disputed, one confirmed. Three have both a nonempty label and at least one candidate name; all three are disputed, and one is on a paper-exposed page. Among the two other named proposals, neither is confirmed. The sole confirmed proposal has no candidate names. Thus zero qualify for the requested confirmed, named, label-bearing, page-independent test at this snapshot; an empty sample has no meaningful match rate or decoy p-value.",
+      "replay": "Save git show b36fe4d19c0c380c1d746d8047379bccbe07afe1:registry/items.jsonl to a local file and assign its path to vs.registry.FN, set vs.registry.WITHDRAWN to an empty/nonexistent file (the snapshot has no withdrawal file), then call vs.registry.read(type=\"anchor\"). At that commit vs/registry.py, vs/judge.py and vs/identity.py are unchanged from the audited checkout."
+    }
   }
 }
