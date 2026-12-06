@@ -1,0 +1,743 @@
+{
+  "title": "Separate Cuva information loss from changes in glyph unit counts",
+  "program": "L2",
+  "on_path": true,
+  "hard": false,
+  "statement": "The K-079-open-1 public practice pilot uses the pinned official EVA-to-Cuva rules and Bitrans 1.5 rule priority. It pairs 652 paragraph loci across the two independent readings on 34 evaluation panels. Training uses 104 panels outside evaluation sheets and 1,997 common paragraph loci. Each comparison holds the eligible raw tokens constant across encodings, with the same hard-separator support across comma treatments. The split sample contains 5,398 ZL and 5,350 IT words in 26 physical clusters each. Cuva reduces mean output units per word by 0.331 in ZL and 0.334 in IT relative to EVA-basic. Public held-out two-context cross entropy rises by 0.109 bits per predicted unit in ZL (paired 95% cluster interval 0.078 to 0.140) and 0.110 in IT (0.080 to 0.140). Using the same original EVA character count as the denominator, the Cuva deltas are −0.029 bits in ZL (−0.038 to −0.021) and −0.026 in IT (−0.035 to −0.018). Predictions include word-end markers. Observable collisions affect 4.56% of ZL and 4.92% of IT word tokens on split. The representation is lossy, so the per-input reductions describe the cost of predicting the transformed data. Within the retained ZL sample all 337 hard blocks with commas give equal Cuva outputs whether conversion precedes or follows joining. IT has no admitted comma blocks. A deliberately simpler local greedy parser differs on one retained IT training word and on zero evaluation words, while a synthetic overlap distinguishes the two parsers. The report preserves empirical entropy values, word-length dispersion, cluster intervals, and collision sources alongside the primary predictive result.",
+  "check": "Replay the exact candidate with both witnesses and verify that all matched modes use their common raw input support. Then freeze a lossless Cuva comparison on separate public physical groups. Encode the conditional identity of each source word within its Cuva collision class using a model fitted only on training groups. Add that identity cost to the Cuva rate on the same evaluation tokens and report predictive bits per original EVA character and physical-cluster intervals. Also compare a reversible compound inventory with Cuva's output-unit counts wherever feasible.",
+  "sources": [
+    "https://www.voynich.nu/extra/sp_analysis.html#Cuva",
+    "https://www.voynich.nu/software/bitrans/Eva-Cuva.bit",
+    "https://www.voynich.nu/software/bitrans/Bitrans_manual.pdf"
+  ],
+  "reproduce": {
+    "runtime_commit": "3686b66c9742098f1e153d8c89e237a5ba79104d",
+    "setup": "Extract reproduce.code as reproduce.py. From the repository root with pinned ZL3b-n.txt and IT2a-n.txt in data/raw, download Eva-Cuva.bit from sources. Run PYTHONPATH=. python3 /path/to/reproduce.py /path/to/Eva-Cuva.bit > result.json. The runner verifies all three input hashes and tests rule priority on synthetic overlaps.",
+    "plan_fixed_utc": "2026-11-29T12:39:35Z",
+    "plan_sha256": "a0461276eaf239ff1ab7013983c434178b689e12fd0797d37d2e13adaa39cd75",
+    "plan": "K-079-open-1 public practice entropy protocol fixed before outcome calculation.\n\nUse pinned ZL and IT independent readings. Select exact common paragraph loci on public practice evaluation and public training pages. Remove from training any page sharing the evaluation's ZL quire and bifolio tags, with numeric leaf fallback when tags are absent. The manuscript's sealed evaluation remains untouched. ZL/IT differences retain their separate word readings. Compare within each witness on the exact same eligible input fragments.\n\nRead the pinned official Eva-Cuva.bit file. Use Bitrans 1.5 global descending input width with file-order ties and left-to-right nonoverlapping substitutions per rule. Outputs are uppercase and cannot retrigger rules. A Cuva output symbol is one output character, including both symbols of outputs such as TS for cth. EVA-basic uses the project's existing longest-compound segmentation. Keep literal raw EVA as a reference.\n\nStrip markup, preserve drawing interruptions, use the first alternate reading, and treat a dot as a hard separator and each comma as uncertain. Analyze split commas, join-before-conversion, and the diagnostic join-after-fragment-conversion. Keep the same hard-separator blocks in all modes. Every fragment and joined token in a kept block must be readable basic lowercase EVA and completely convertible to Cuva. Report rejections. Genuine ligature braces are layout marks and uncertain plus rare glyph markers remain blockers.\n\nFit within-word next-unit character models with up to two previous units, beginning and end markers, and fixed additive smoothing 0.5 for each eligible output unit including end and unknown. For each representation report empirical unigram and two-context conditional entropy and public held-out cross entropy in bits per predicted output unit and in bits per original input EVA character. End predictions incur a cost, and word boundaries and input character denominators are fixed within each policy across encodings. Report word-length means and standard deviations measured in output units. Report observed Cuva collisions among original word types and the token fraction belonging to mixed-spelling classes. These dimensions describe representations, including information loss from mappings such as a/u and i/n, and cannot determine a unique inventory.\n\nUse 2,000 paired bootstrap draws of full physical clusters (quire and bifolio tags) with fixed seed 7901 to compare Cuva minus EVA-basic for both held-out rate normalizations and mean unit lengths. Record all cluster counts and shared locus support. Also audit the number of eligible input words whose official output changes under ordinary leftmost-greedy replacement, using only a predeclared comparator to the official conversion.\n",
+    "code": "\"\"\"Compare published Cuva against EVA-basic on the open public practice split.\"\"\"\nfrom collections import Counter, defaultdict\nfrom functools import lru_cache\nfrom hashlib import sha256\nimport json\nfrom math import log2, sqrt\nfrom pathlib import Path\nimport random\nimport re\nimport statistics\nimport sys\n\nfrom vs import corpus, ivtff\n\nRULE_HASH = \"0a2b693cdd76cc28fe81c44927456e81fe48d12d01c6c7aefaa23ae1bdc1fdb6\"\nRAW = {\n    \"zl\": (\"ZL3b-n.txt\", \"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"),\n    \"it\": (\"IT2a-n.txt\", \"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\"),\n}\nMODES = (\"split\", \"join_before\", \"join_after\")\nENCODINGS = (\"raw\", \"eva_basic\", \"cuva\")\nEVA = re.compile(r\"[a-z]+\")\nOUT = re.compile(r\"[A-Z]+\")\nSTART, END, UNK = \"^\", \"$\", \"?\"\n\n\ndef rules(path):\n    data = path.read_bytes()\n    assert sha256(data).hexdigest() == RULE_HASH\n    rows = []\n    for line in data.decode().splitlines():\n        fields = line.split()\n        if len(fields) == 2 and EVA.fullmatch(fields[0]) and OUT.fullmatch(fields[1]):\n            rows.append(tuple(fields))\n    assert len(rows) == 37\n    return sorted(rows, key=lambda item: -len(item[0]))\n\n\ndef converters(substitutions):\n    @lru_cache(maxsize=None)\n    def official(word):\n        for source, target in substitutions:\n            word = word.replace(source, target)\n        return word\n\n    @lru_cache(maxsize=None)\n    def local(word):\n        at = 0\n        output = []\n        while at < len(word):\n            found = next(((a, b) for a, b in substitutions if word.startswith(a, at)), None)\n            if found is None:\n                output.append(word[at])\n                at += 1\n            else:\n                a, b = found\n                output.append(b)\n                at += len(a)\n        return \"\".join(output)\n\n    assert official(\"iiiin\") == \"INN\" and local(\"iiiin\") == \"MN\"\n    assert official(\"cth\") == \"TS\" and official(\"iiii\") == \"MI\"\n    return official, local\n\n\ndef sheet(page):\n    codes = page.meta.get(\"Q\"), page.meta.get(\"B\")\n    return \":\".join(codes) if all(codes) else re.sub(r\"[rv].*$\", \"\", page.id)\n\n\ndef lines(source, pages):\n    filename, expected = RAW[source]\n    raw = Path(\"data/raw\", filename).read_bytes()\n    assert sha256(raw).hexdigest() == expected\n    result = {}\n    for line in raw.decode().splitlines():\n        match = ivtff.LINE_RE.fullmatch(line)\n        if match:\n            page, number, _, kind, _, body = match.groups()\n            if page in pages and kind == \"P\":\n                key = (page, int(number))\n                assert key not in result\n                result[key] = body\n    return result\n\n\ndef blocks(body):\n    body = re.sub(r\"<![^>]*>|<[%$]>\", \"\", body)\n    body = re.sub(r\"<[-~]>\", \".\", body)\n    body = re.sub(r\"<[^>]*>\", \"\", body)\n    body = re.sub(r\"\\[([^:\\]]*)(?::[^\\]]*)?\\]\", r\"\\1\", body)\n    body = re.sub(r\"@\\d+;\", \"?\", body)\n    body = re.sub(r\"[{}!'\\s]\", \"\", body).lower()\n    return [tuple(fragment for fragment in block.split(\",\") if fragment)\n            for block in body.split(\".\") if block.strip(\",\")]\n\n\ndef encode_word(word, official):\n    return {\"raw\": tuple(word), \"eva_basic\": tuple(ivtff.segment(word, \"eva-basic\")), \"cuva\": tuple(official(word))}\n\n\ndef encoded_rows(data, common, page_clusters, official, greedy):\n    support = Counter()\n    rows = {mode: defaultdict(list) for mode in MODES}\n    for key in sorted(common):\n        cluster = page_clusters[key[0]]\n        for parts in blocks(data[key]):\n            support[\"all_blocks\"] += 1\n            if not all(EVA.fullmatch(fragment) for fragment in parts):\n                support[\"unreadable_blocks\"] += 1\n                continue\n            joined = \"\".join(parts)\n            partial = [encode_word(fragment, official) for fragment in parts]\n            merged = encode_word(joined, official)\n            staged = {name: tuple(unit for variants in partial for unit in variants[name]) for name in ENCODINGS}\n            if not all(OUT.fullmatch(\"\".join(d[\"cuva\"])) for d in (*partial, merged)):\n                support[\"unsupported_rule_blocks\"] += 1\n                continue\n            support[\"eligible_blocks\"] += 1\n            support[\"comma_blocks_admitted\"] += len(parts) > 1\n            support[\"split_words_with_alternate_priority\"] += sum(\n                \"\".join(variants[\"cuva\"]) != greedy(word) for word, variants in zip(parts, partial, strict=True)\n            )\n            support[\"join_stage_changes_cuva\"] += staged[\"cuva\"] != merged[\"cuva\"]\n            for word, variants in zip(parts, partial, strict=True):\n                rows[\"split\"][cluster].append((word, variants))\n            rows[\"join_before\"][cluster].append((joined, merged))\n            rows[\"join_after\"][cluster].append((joined, staged))\n    return rows, support\n\n\ndef events(units):\n    tape = (START, START) + units + (END,)\n    return zip(zip(tape, tape[1:]), tape[2:])\n\n\ndef fit(training_rows, encoding):\n    contexts = defaultdict(Counter)\n    alphabet = {END, UNK}\n    for _, variants in training_rows:\n        units = variants[encoding]\n        alphabet.update(units)\n        for context, unit in events(units):\n            contexts[context][unit] += 1\n    totals = {key: counts.total() for key, counts in contexts.items()}\n    return contexts, totals, alphabet\n\n\ndef score_group(rows, encoding, model):\n    contexts, totals, alphabet = model\n    bits, slots, chars, units, second = 0., 0, 0, 0, 0\n    symbols = Counter()\n    empirical = defaultdict(Counter)\n    spellings = defaultdict(set)\n    for word, views in rows:\n        symbols.update(views[encoding])\n        spellings[views[encoding]].add(word)\n        length = len(views[encoding])\n        slots += 1\n        chars += len(word)\n        units += length\n        second += length * length\n        for context, unit in events(views[encoding]):\n            empirical[context][unit] += 1\n        model_units = tuple(unit if unit in alphabet else UNK for unit in views[encoding])\n        for context, unit in events(model_units):\n            count = contexts.get(context, {}).get(unit, 0)\n            bits -= log2((count + 0.5) / (totals.get(context, 0) + 0.5 * len(alphabet)))\n    return (bits, slots, chars, units, second), symbols, empirical, spellings\n\n\ndef entropy_counts(counter):\n    total = counter.total()\n    return sum(n * log2(total / n) for n in counter.values())\n\n\ndef normalize(stats):\n    bits, words, chars, units, second = stats\n    return bits / (units + words), bits / chars, units / words, sqrt(max(0, second / words - (units / words)**2))\n\n\ndef summarize(blocks):\n    totals = tuple(map(sum, zip(*(item[0] for item in blocks))))\n    symbols = Counter()\n    empirical = defaultdict(Counter)\n    spellings = defaultdict(set)\n    for _, glyph_counts, contexts, words in blocks:\n        symbols.update(glyph_counts)\n        for key, c in contexts.items():\n            empirical[key].update(c)\n        for key, members in words.items():\n            spellings[key].update(members)\n    predictive_units, predictive_chars, mean, sd = normalize(totals)\n    multi = {form for form, raw_types in spellings.items() if len(raw_types) > 1}\n    return {\n        \"tokens\": totals[1], \"original_eva_characters\": totals[2], \"output_units\": totals[3],\n        \"mean_units_per_word\": mean, \"sd_units_per_word\": sd,\n        \"empirical_unigram_bits_per_glyph\": entropy_counts(symbols) / symbols.total(),\n        \"empirical_two_context_bits_per_prediction\": (\n            sum(entropy_counts(c) for c in empirical.values()) / (totals[1] + totals[3])\n        ),\n        \"heldout_bits_per_predicted_unit\": predictive_units, \"heldout_bits_per_input_eva_character\": predictive_chars,\n        \"encoded_forms\": len(spellings), \"original_types\": sum(map(len, spellings.values())),\n        \"encoded_forms_with_multiple_spellings\": len(multi),\n        \"illustrative_collisions\": [sorted(spellings[k]) for k in sorted(multi, key=lambda k: (-len(spellings[k]), k))[:10]],\n    }\n\n\ndef bootstrap(first, second):\n    assert first.keys() == second.keys()\n    rng = random.Random(7901)\n    groups = sorted(first)\n    deltas = [[] for _ in range(3)]\n    for _ in range(2000):\n        sample = rng.choices(groups, k=len(groups))\n        a = normalize(tuple(map(sum, zip(*(first[key][0] for key in sample)))))\n        b = normalize(tuple(map(sum, zip(*(second[key][0] for key in sample)))))\n        for i, (x, y) in enumerate(zip(a[:3], b[:3])):\n            deltas[i].append(y - x)\n    names = (\"bits_per_predicted_unit\", \"bits_per_original_eva_character\", \"mean_units_per_word\")\n    result = {}\n    for name, dist in zip(names, deltas):\n        quantiles = statistics.quantiles(dist, n=40, method=\"inclusive\")\n        result[name] = {\"p025\": quantiles[0], \"p975\": quantiles[-1]}\n    return result\n\n\ndef main(filename):\n    official, greedy = converters(rules(Path(filename)))\n    train, evaluation = corpus.split_pages(\"practice\")\n    evaluation_clusters = {sheet(page) for page in evaluation}\n    keep = [page for page in train if sheet(page) not in evaluation_clusters]\n    report = {\"source\": \"Zandbergen Eva-Cuva.bit, compiled Bitrans 1.5 synthetic checks\",\n              \"cuva_rule_sha256\": RULE_HASH, \"eval_panels\": len(evaluation), \"retained_training_panels\": len(keep),\n              \"allocated_eval_clusters\": len(evaluation_clusters), \"witnesses\": {}}\n    partitions = {}\n    for name, pages in ((\"train\", keep), (\"eval\", evaluation)):\n        clusters = {page.id: sheet(page) for page in pages}\n        by_reading = {source: lines(source, clusters) for source in RAW}\n        common = by_reading[\"zl\"].keys() & by_reading[\"it\"].keys()\n        partitions[name] = {source: encoded_rows(by_reading[source], common, clusters, official, greedy) for source in RAW}\n        report[f\"{name}_common_loci\"] = len(common)\n    for source in RAW:\n        tran, tran_support = partitions[\"train\"][source]\n        ev, support = partitions[\"eval\"][source]\n        result = {\"train_support\": tran_support, \"eval_support\": support, \"modes\": {}}\n        for mode in MODES:\n            training_rows = [row for block in tran[mode].values() for row in block]\n            trained = {encoding: fit(training_rows, encoding) for encoding in ENCODINGS}\n            scores = {\n                encoding: {cluster: score_group(eval_rows, encoding, trained[encoding])\n                           for cluster, eval_rows in ev[mode].items()} for encoding in ENCODINGS\n            }\n            vals = {encoding: summarize(list(blocks.values())) for encoding, blocks in scores.items()}\n            keys = (\"heldout_bits_per_predicted_unit\", \"heldout_bits_per_input_eva_character\", \"mean_units_per_word\")\n            assert len({row[\"tokens\"] for row in vals.values()}) == 1\n            assert len({row[\"original_eva_characters\"] for row in vals.values()}) == 1\n            variants = defaultdict(set)\n            eval_rows = [row for block in ev[mode].values() for row in block]\n            for word, views in eval_rows:\n                variants[views[\"cuva\"]].add(word)\n            result[\"modes\"][mode] = {\n                \"eval_clusters\": len(ev[mode]), \"encoding\": vals,\n                \"cuva_minus_eva_basic\": {key: vals[\"cuva\"][key] - vals[\"eva_basic\"][key] for key in keys},\n                \"cuva_collision_class_token_share\": sum(len(variants[views[\"cuva\"]]) > 1\n                                                        for _, views in eval_rows) / len(eval_rows),\n                \"paired_cluster_intervals\": bootstrap(scores[\"eva_basic\"], scores[\"cuva\"]),\n            }\n        report[\"witnesses\"][source] = result\n    print(json.dumps(report, indent=2, sort_keys=True))\n\n\nif __name__ == \"__main__\":\n    main(sys.argv[1])\n",
+    "output": {
+      "allocated_eval_clusters": 27,
+      "cuva_rule_sha256": "0a2b693cdd76cc28fe81c44927456e81fe48d12d01c6c7aefaa23ae1bdc1fdb6",
+      "eval_common_loci": 652,
+      "eval_panels": 34,
+      "retained_training_panels": 104,
+      "source": "Zandbergen Eva-Cuva.bit, compiled Bitrans 1.5 synthetic checks",
+      "train_common_loci": 1997,
+      "witnesses": {
+        "it": {
+          "eval_support": {
+            "all_blocks": 5399,
+            "comma_blocks_admitted": 0,
+            "eligible_blocks": 5350,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 5,
+            "unsupported_rule_blocks": 44
+          },
+          "modes": {
+            "join_after": {
+              "cuva_collision_class_token_share": 0.0491588785046729,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.026347356170538738,
+                "heldout_bits_per_predicted_unit": 0.11038566449073617,
+                "mean_units_per_word": -0.3338317757009346
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.0858561618991054,
+                  "empirical_unigram_bits_per_glyph": 3.8701932692820344,
+                  "encoded_forms": 1822,
+                  "encoded_forms_with_multiple_spellings": 49,
+                  "heldout_bits_per_input_eva_character": 2.2465911693164915,
+                  "heldout_bits_per_predicted_unit": 2.19433530918098,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ],
+                    [
+                      "ckho",
+                      "kcho"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.110841121495327,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 21993,
+                  "sd_units_per_word": 1.3624655506201904,
+                  "tokens": 5350
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.9765382617115965,
+                  "empirical_unigram_bits_per_glyph": 3.875047728684884,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2729385254870302,
+                  "heldout_bits_per_predicted_unit": 2.083949644690244,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.444672897196262,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 23779,
+                  "sd_units_per_word": 1.538971812216892,
+                  "tokens": 5350
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8249143262456664,
+                  "empirical_unigram_bits_per_glyph": 3.8690412156364737,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.278831258461726,
+                  "heldout_bits_per_predicted_unit": 1.8985165929356247,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.99196261682243,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 26707,
+                  "sd_units_per_word": 1.6701141262992132,
+                  "tokens": 5350
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03527877108272097,
+                  "p975": -0.01845184617231147
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.08006971742179472,
+                  "p975": 0.1397513641420567
+                },
+                "mean_units_per_word": {
+                  "p025": -0.4056596604506136,
+                  "p975": -0.26047531342921076
+                }
+              }
+            },
+            "join_before": {
+              "cuva_collision_class_token_share": 0.0491588785046729,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.026347356170538738,
+                "heldout_bits_per_predicted_unit": 0.11038566449073617,
+                "mean_units_per_word": -0.3338317757009346
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.0858561618991054,
+                  "empirical_unigram_bits_per_glyph": 3.8701932692820344,
+                  "encoded_forms": 1822,
+                  "encoded_forms_with_multiple_spellings": 49,
+                  "heldout_bits_per_input_eva_character": 2.2465911693164915,
+                  "heldout_bits_per_predicted_unit": 2.19433530918098,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ],
+                    [
+                      "ckho",
+                      "kcho"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.110841121495327,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 21993,
+                  "sd_units_per_word": 1.3624655506201904,
+                  "tokens": 5350
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.9765382617115965,
+                  "empirical_unigram_bits_per_glyph": 3.875047728684884,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2729385254870302,
+                  "heldout_bits_per_predicted_unit": 2.083949644690244,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.444672897196262,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 23779,
+                  "sd_units_per_word": 1.538971812216892,
+                  "tokens": 5350
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8249143262456664,
+                  "empirical_unigram_bits_per_glyph": 3.8690412156364737,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.278831258461726,
+                  "heldout_bits_per_predicted_unit": 1.8985165929356247,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.99196261682243,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 26707,
+                  "sd_units_per_word": 1.6701141262992132,
+                  "tokens": 5350
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03527877108272097,
+                  "p975": -0.01845184617231147
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.08006971742179472,
+                  "p975": 0.1397513641420567
+                },
+                "mean_units_per_word": {
+                  "p025": -0.4056596604506136,
+                  "p975": -0.26047531342921076
+                }
+              }
+            },
+            "split": {
+              "cuva_collision_class_token_share": 0.0491588785046729,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.026347356170538738,
+                "heldout_bits_per_predicted_unit": 0.11038566449073617,
+                "mean_units_per_word": -0.3338317757009346
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.0858561618991054,
+                  "empirical_unigram_bits_per_glyph": 3.8701932692820344,
+                  "encoded_forms": 1822,
+                  "encoded_forms_with_multiple_spellings": 49,
+                  "heldout_bits_per_input_eva_character": 2.2465911693164915,
+                  "heldout_bits_per_predicted_unit": 2.19433530918098,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ],
+                    [
+                      "ckho",
+                      "kcho"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.110841121495327,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 21993,
+                  "sd_units_per_word": 1.3624655506201904,
+                  "tokens": 5350
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.9765382617115965,
+                  "empirical_unigram_bits_per_glyph": 3.875047728684884,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2729385254870302,
+                  "heldout_bits_per_predicted_unit": 2.083949644690244,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.444672897196262,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 23779,
+                  "sd_units_per_word": 1.538971812216892,
+                  "tokens": 5350
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8249143262456664,
+                  "empirical_unigram_bits_per_glyph": 3.8690412156364737,
+                  "encoded_forms": 1871,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.278831258461726,
+                  "heldout_bits_per_predicted_unit": 1.8985165929356247,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.99196261682243,
+                  "original_eva_characters": 26707,
+                  "original_types": 1871,
+                  "output_units": 26707,
+                  "sd_units_per_word": 1.6701141262992132,
+                  "tokens": 5350
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03527877108272097,
+                  "p975": -0.01845184617231147
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.08006971742179472,
+                  "p975": 0.1397513641420567
+                },
+                "mean_units_per_word": {
+                  "p025": -0.4056596604506136,
+                  "p975": -0.26047531342921076
+                }
+              }
+            }
+          },
+          "train_support": {
+            "all_blocks": 16587,
+            "comma_blocks_admitted": 0,
+            "eligible_blocks": 16400,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 1,
+            "unreadable_blocks": 44,
+            "unsupported_rule_blocks": 143
+          }
+        },
+        "zl": {
+          "eval_support": {
+            "all_blocks": 5088,
+            "comma_blocks_admitted": 337,
+            "eligible_blocks": 5015,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 23,
+            "unsupported_rule_blocks": 50
+          },
+          "modes": {
+            "join_after": {
+              "cuva_collision_class_token_share": 0.04606181455633101,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.028490592370480794,
+                "heldout_bits_per_predicted_unit": 0.11178059534952167,
+                "mean_units_per_word": -0.3563310069790626
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.100849747039461,
+                  "empirical_unigram_bits_per_glyph": 3.872940469103575,
+                  "encoded_forms": 1938,
+                  "encoded_forms_with_multiple_spellings": 45,
+                  "heldout_bits_per_input_eva_character": 2.246323503245129,
+                  "heldout_bits_per_predicted_unit": 2.217002929460627,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhol",
+                      "qokchol"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.362113659022931,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 21876,
+                  "sd_units_per_word": 1.5097160631287805,
+                  "tokens": 5015
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.9875284528661183,
+                  "empirical_unigram_bits_per_glyph": 3.875798275389177,
+                  "encoded_forms": 1983,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2748140956156098,
+                  "heldout_bits_per_predicted_unit": 2.1052223341111054,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.718444666001994,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 23663,
+                  "sd_units_per_word": 1.6970118520508228,
+                  "tokens": 5015
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8347594954080304,
+                  "empirical_unigram_bits_per_glyph": 3.872283540913899,
+                  "encoded_forms": 1983,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2784433154697803,
+                  "heldout_bits_per_predicted_unit": 1.9163329295695761,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 5.292123629112662,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 26540,
+                  "sd_units_per_word": 1.8253252695481539,
+                  "tokens": 5015
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03771272723262007,
+                  "p975": -0.02048881867496004
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.08083085184693602,
+                  "p975": 0.14332924592921703
+                },
+                "mean_units_per_word": {
+                  "p025": -0.43329811993165335,
+                  "p975": -0.2804977151630509
+                }
+              }
+            },
+            "join_before": {
+              "cuva_collision_class_token_share": 0.04606181455633101,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.028490592370480794,
+                "heldout_bits_per_predicted_unit": 0.11178059534952167,
+                "mean_units_per_word": -0.3563310069790626
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.100849747039461,
+                  "empirical_unigram_bits_per_glyph": 3.872940469103575,
+                  "encoded_forms": 1938,
+                  "encoded_forms_with_multiple_spellings": 45,
+                  "heldout_bits_per_input_eva_character": 2.246323503245129,
+                  "heldout_bits_per_predicted_unit": 2.217002929460627,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhol",
+                      "qokchol"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.362113659022931,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 21876,
+                  "sd_units_per_word": 1.5097160631287805,
+                  "tokens": 5015
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.9875284528661183,
+                  "empirical_unigram_bits_per_glyph": 3.875798275389177,
+                  "encoded_forms": 1983,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2748140956156098,
+                  "heldout_bits_per_predicted_unit": 2.1052223341111054,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.718444666001994,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 23663,
+                  "sd_units_per_word": 1.6970118520508228,
+                  "tokens": 5015
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8347594954080304,
+                  "empirical_unigram_bits_per_glyph": 3.872283540913899,
+                  "encoded_forms": 1983,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.2784433154697803,
+                  "heldout_bits_per_predicted_unit": 1.9163329295695761,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 5.292123629112662,
+                  "original_eva_characters": 26540,
+                  "original_types": 1983,
+                  "output_units": 26540,
+                  "sd_units_per_word": 1.8253252695481539,
+                  "tokens": 5015
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03771272723262007,
+                  "p975": -0.02048881867496004
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.08083085184693602,
+                  "p975": 0.14332924592921703
+                },
+                "mean_units_per_word": {
+                  "p025": -0.43329811993165335,
+                  "p975": -0.2804977151630509
+                }
+              }
+            },
+            "split": {
+              "cuva_collision_class_token_share": 0.045572434234901815,
+              "cuva_minus_eva_basic": {
+                "heldout_bits_per_input_eva_character": -0.028999784408828777,
+                "heldout_bits_per_predicted_unit": 0.10892409335344055,
+                "mean_units_per_word": -0.33104853649499866
+              },
+              "encoding": {
+                "cuva": {
+                  "empirical_two_context_bits_per_prediction": 2.0932446001419733,
+                  "empirical_unigram_bits_per_glyph": 3.872940469103575,
+                  "encoded_forms": 1813,
+                  "encoded_forms_with_multiple_spellings": 44,
+                  "heldout_bits_per_input_eva_character": 2.2629702600605883,
+                  "heldout_bits_per_predicted_unit": 2.202069029185598,
+                  "illustrative_collisions": [
+                    [
+                      "qockhedy",
+                      "qokchedy"
+                    ],
+                    [
+                      "qockhey",
+                      "qokchey"
+                    ],
+                    [
+                      "qockhol",
+                      "qokchol"
+                    ],
+                    [
+                      "qockhor",
+                      "qokchor"
+                    ],
+                    [
+                      "qockhy",
+                      "qokchy"
+                    ],
+                    [
+                      "qocthol",
+                      "qotchol"
+                    ],
+                    [
+                      "qocthy",
+                      "qotchy"
+                    ],
+                    [
+                      "ckhaiin",
+                      "kchaiin"
+                    ],
+                    [
+                      "ckhdy",
+                      "kchdy"
+                    ],
+                    [
+                      "ckhey",
+                      "kchey"
+                    ]
+                  ],
+                  "mean_units_per_word": 4.05261207854761,
+                  "original_eva_characters": 26540,
+                  "original_types": 1857,
+                  "output_units": 21876,
+                  "sd_units_per_word": 1.4371518245284842,
+                  "tokens": 5398
+                },
+                "eva_basic": {
+                  "empirical_two_context_bits_per_prediction": 1.982467842931638,
+                  "empirical_unigram_bits_per_glyph": 3.875798275389177,
+                  "encoded_forms": 1857,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.291970044469417,
+                  "heldout_bits_per_predicted_unit": 2.0931449358321577,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.383660615042609,
+                  "original_eva_characters": 26540,
+                  "original_types": 1857,
+                  "output_units": 23663,
+                  "sd_units_per_word": 1.6174781089086128,
+                  "tokens": 5398
+                },
+                "raw": {
+                  "empirical_two_context_bits_per_prediction": 1.8307497048310988,
+                  "empirical_unigram_bits_per_glyph": 3.872283540913899,
+                  "encoded_forms": 1857,
+                  "encoded_forms_with_multiple_spellings": 0,
+                  "heldout_bits_per_input_eva_character": 2.296161798186907,
+                  "heldout_bits_per_predicted_unit": 1.908076088793303,
+                  "illustrative_collisions": [],
+                  "mean_units_per_word": 4.916635791033716,
+                  "original_eva_characters": 26540,
+                  "original_types": 1857,
+                  "output_units": 26540,
+                  "sd_units_per_word": 1.7632411309929823,
+                  "tokens": 5398
+                }
+              },
+              "eval_clusters": 26,
+              "paired_cluster_intervals": {
+                "bits_per_original_eva_character": {
+                  "p025": -0.03828782117164592,
+                  "p975": -0.02123989298364255
+                },
+                "bits_per_predicted_unit": {
+                  "p025": 0.07848086222173775,
+                  "p975": 0.13996058617318638
+                },
+                "mean_units_per_word": {
+                  "p025": -0.4030953316575744,
+                  "p975": -0.26080852089662504
+                }
+              }
+            }
+          },
+          "train_support": {
+            "all_blocks": 15719,
+            "comma_blocks_admitted": 1034,
+            "eligible_blocks": 15457,
+            "join_stage_changes_cuva": 0,
+            "split_words_with_alternate_priority": 0,
+            "unreadable_blocks": 120,
+            "unsupported_rule_blocks": 142
+          }
+        }
+      }
+    },
+    "output_sha256": "9d35a0670d6a47e916ea54380187d1b4c87441dc08a43c233f4a68f690bef5f1"
+  }
+}
