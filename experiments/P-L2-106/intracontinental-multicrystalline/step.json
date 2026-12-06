@@ -1,0 +1,237 @@
+{
+  "title": "Validate Cuva prefix comparisons with archived inputs and physical reference groups",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "Partial result: the parent Q20 public replay completed with pinned rule and collation hashes; total H(EVA)-H(Cuva) equals H(EVA|Cuva): 0.0234559631 bits in ZL and 0.0240169016 in IT (see attached exact replay output). An independent implementation verifies the identity separately on all six physical groups for both witnesses, with residual below 2e-15 bits. Directly applying the same strict Cuva eligibility rule to four separately authored pinned reference texts excludes approximately 13.1%, 15.9%, 20.3%, and 15.9% of alphabetic tokens in Dante, Villani, Augustine, and Lucanor respectively. The resulting two consecutive 5000-eligible-token blocks have complete-word entropy losses ranging 0.00467 to 0.04759 bits. Erasmus supplies only 3648 eligible words. These blocks are not physical-sheet-disjoint, nor length-matched; the Cuva rules treat Latin letters as if they were EVA glyphs, so this is a filter and collision sensitivity, not a linguistic comparison. The exact historic cleaned streams remain unidentified, and independent physical manuscript group validation remains open.",
+  "check": "Obtain the original cleaned source streams and boundary rules where available, replay all archived first 8000 tokens, then test fixed alphabet and length policies on physical-group-disjoint separately authored texts and production mechanisms. Quantify selection bias and compare alternative reversible recodings.",
+  "method": {
+    "setup": "Use commit 8a69ff47 of the project and pinned data via python3 -m vs fetch. Restore K-110 source: git show d1280c22f6be86c9b074458933a035a2bcf0ada2:experiments/K-110-open-1/mubadala777/step.json > /tmp/voy-k110.json. Decode method.physical_sheet_group_manifest bytes_gzip_base64 using base64 and gzip to /tmp/voy-l2106/collation.json; SHA256 998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72. Fetch official https://www.voynich.nu/software/bitrans/Eva-Cuva.bit to /tmp/voy-l2106/Eva-Cuva.bit; SHA256 0a2b693cdd76cc28fe81c44927456e81fe48d12d01c6c7aefaa23ae1bdc1fdb6. Save scripts as /tmp/voy-l2106/{identity.py,refblocks.py}; run each from repo root with PYTHONPATH=. python3. The parent entropy_controls.py from K-110 scripts was run with 1999 bootstraps and Cuva rules.",
+    "scripts": {
+      "identity.py": "import json,hashlib,collections,math,re\nfrom vs import corpus\nM=json.load(open('/tmp/voy-l2106/collation.json'))\nphysical={x['page_name']:x['group_key'] for x in M['page_records']}\nrules=[]\nfor line in open('/tmp/voy-l2106/Eva-Cuva.bit'):\n t=line.split()\n if len(t)==2 and re.fullmatch('[a-z]+',t[0]) and re.fullmatch('[A-Z]+',t[1]): rules.append(t)\nrules.sort(key=lambda x:-len(x[0]))\ndef transform(w):\n for a,b in rules:w=w.replace(a,b)\n return w\ndef entropy(c):\n n=sum(c.values()); return sum(-v/n*math.log2(v/n) for v in c.values()) if n else 0\nout={}\nfor witness in ['zl','it']:\n sheets=collections.defaultdict(list)\n for p in corpus.pages(witness):\n  if p.meta.get('Q')!='T':continue\n  for l in p.lines:\n   if l.unit!='P':continue\n   for w in l.words:\n    if re.fullmatch('[a-z]+',w) and re.fullmatch('[A-Z]+',transform(w)):sheets[physical[p.id]].append(w)\n res={}\n for sheet,words in sorted(sheets.items()):\n  mapping=collections.defaultdict(collections.Counter)\n  for w in words:mapping[transform(w)][w]+=1\n  a=entropy(collections.Counter(words)); b=entropy({k:sum(v.values()) for k,v in mapping.items()}); c=sum(sum(v.values())/len(words)*entropy(v) for v in mapping.values())\n  res[sheet]={'n':len(words),'entropy_loss':a-b,'conditional_entropy':c,'identity_error':a-b-c,'collision_tokens':sum(sum(v.values()) for v in mapping.values() if len(v)>1)}\n out[witness]=res\nprint(json.dumps(out,indent=2,sort_keys=True))\n",
+      "refblocks.py": "exec(open('/tmp/voy-l2106/identity.py').read().split('out={}')[0])\nfrom vs import refcorpus\nrefs=('it_dante','it_villani','la_augustine','la_erasmus','es_lucanor')\nout={}\nfor ref in refs:\n words=[w for block in refcorpus.blocks_of(ref) for w in block.split() if re.fullmatch('[a-z]+',w)]\n kept=[w for w in words if re.fullmatch('[A-Z]+',transform(w))]\n result=[]\n for start in range(0,len(kept)-4999,5000):\n  if len(result)==2: break\n  sample=kept[start:start+5000]; d=collections.defaultdict(collections.Counter)\n  for w in sample: d[transform(w)][w]+=1\n  raw=entropy(collections.Counter(sample)); encoded=entropy({k:sum(v.values()) for k,v in d.items()}); cond=sum(sum(v.values())/len(sample)*entropy(v) for v in d.values())\n  result.append({'start_in_eligible':start,'n':len(sample),'H_loss':raw-encoded,'conditional':cond,'colliding_tokens':sum(sum(v.values()) for v in d.values() if len(v)>1),'raw_types':len(set(sample))})\n out[ref]={'alphabetic_tokens':len(words),'eligible_tokens':len(kept),'eligible_fraction':len(kept)/len(words) if words else None,'blocks':result}\nprint(json.dumps(out,indent=2,sort_keys=True))\n"
+    }
+  },
+  "results": {
+    "per_sheet": {
+      "it": {
+        "T/1": {
+          "collision_tokens": 28,
+          "conditional_entropy": 0.00955430348804277,
+          "entropy_loss": 0.009554303488043203,
+          "identity_error": 4.3368086899420177e-16,
+          "n": 1496
+        },
+        "T/2": {
+          "collision_tokens": 22,
+          "conditional_entropy": 0.011587485515643106,
+          "entropy_loss": 0.01158748551564237,
+          "identity_error": -7.355227538141662e-16,
+          "n": 1726
+        },
+        "T/3": {
+          "collision_tokens": 24,
+          "conditional_entropy": 0.013512102033757996,
+          "entropy_loss": 0.013512102033757856,
+          "identity_error": -1.4051260155412137e-16,
+          "n": 1563
+        },
+        "T/4": {
+          "collision_tokens": 23,
+          "conditional_entropy": 0.011983133749456623,
+          "entropy_loss": 0.011983133749456698,
+          "identity_error": 7.45931094670027e-17,
+          "n": 1858
+        },
+        "T/5": {
+          "collision_tokens": 55,
+          "conditional_entropy": 0.016598125687401186,
+          "entropy_loss": 0.016598125687401932,
+          "identity_error": 7.4593109467002705e-16,
+          "n": 1743
+        },
+        "T/6": {
+          "collision_tokens": 10,
+          "conditional_entropy": 0.0042721361205422005,
+          "entropy_loss": 0.004272136120542669,
+          "identity_error": 4.683753385137379e-16,
+          "n": 2226
+        }
+      },
+      "zl": {
+        "T/1": {
+          "collision_tokens": 27,
+          "conditional_entropy": 0.008959861360654213,
+          "entropy_loss": 0.008959861360654742,
+          "identity_error": 5.290906601729262e-16,
+          "n": 1511
+        },
+        "T/2": {
+          "collision_tokens": 25,
+          "conditional_entropy": 0.012323550975170265,
+          "entropy_loss": 0.012323550975169795,
+          "identity_error": -4.701100619897147e-16,
+          "n": 1775
+        },
+        "T/3": {
+          "collision_tokens": 25,
+          "conditional_entropy": 0.013431561815694519,
+          "entropy_loss": 0.013431561815693271,
+          "identity_error": -1.2472661792273243e-15,
+          "n": 1594
+        },
+        "T/4": {
+          "collision_tokens": 24,
+          "conditional_entropy": 0.012432456374577967,
+          "entropy_loss": 0.01243245637457946,
+          "identity_error": 1.4918621893400541e-15,
+          "n": 1891
+        },
+        "T/5": {
+          "collision_tokens": 55,
+          "conditional_entropy": 0.016092020261941897,
+          "entropy_loss": 0.016092020261941897,
+          "identity_error": 0.0,
+          "n": 1754
+        },
+        "T/6": {
+          "collision_tokens": 13,
+          "conditional_entropy": 0.0053404539385847796,
+          "entropy_loss": 0.005340453938583067,
+          "identity_error": -1.7121720707891086e-15,
+          "n": 2247
+        }
+      }
+    },
+    "references": {
+      "es_lucanor": {
+        "alphabetic_tokens": 83582,
+        "blocks": [
+          {
+            "H_loss": 0.006115131043074484,
+            "colliding_tokens": 39,
+            "conditional": 0.006115131043074113,
+            "n": 5000,
+            "raw_types": 1142,
+            "start_in_eligible": 0
+          },
+          {
+            "H_loss": 0.004673613110850461,
+            "colliding_tokens": 29,
+            "conditional": 0.004673613110850129,
+            "n": 5000,
+            "raw_types": 937,
+            "start_in_eligible": 5000
+          }
+        ],
+        "eligible_fraction": 0.8414969730324711,
+        "eligible_tokens": 70334
+      },
+      "it_dante": {
+        "alphabetic_tokens": 101987,
+        "blocks": [
+          {
+            "H_loss": 0.04392442968496013,
+            "colliding_tokens": 509,
+            "conditional": 0.04392442968496144,
+            "n": 5000,
+            "raw_types": 1466,
+            "start_in_eligible": 0
+          },
+          {
+            "H_loss": 0.04758848575548491,
+            "colliding_tokens": 623,
+            "conditional": 0.04758848575548494,
+            "n": 5000,
+            "raw_types": 1422,
+            "start_in_eligible": 5000
+          }
+        ],
+        "eligible_fraction": 0.8689048604233873,
+        "eligible_tokens": 88617
+      },
+      "it_villani": {
+        "alphabetic_tokens": 77059,
+        "blocks": [
+          {
+            "H_loss": 0.010351429878351581,
+            "colliding_tokens": 272,
+            "conditional": 0.010351429878351297,
+            "n": 5000,
+            "raw_types": 1398,
+            "start_in_eligible": 0
+          },
+          {
+            "H_loss": 0.007393238382350731,
+            "colliding_tokens": 124,
+            "conditional": 0.007393238382350824,
+            "n": 5000,
+            "raw_types": 1119,
+            "start_in_eligible": 5000
+          }
+        ],
+        "eligible_fraction": 0.8405507468303508,
+        "eligible_tokens": 64772
+      },
+      "la_augustine": {
+        "alphabetic_tokens": 135547,
+        "blocks": [
+          {
+            "H_loss": 0.042116256247261674,
+            "colliding_tokens": 476,
+            "conditional": 0.042116256247262396,
+            "n": 5000,
+            "raw_types": 1813,
+            "start_in_eligible": 0
+          },
+          {
+            "H_loss": 0.04301837796434782,
+            "colliding_tokens": 418,
+            "conditional": 0.043018377964349486,
+            "n": 5000,
+            "raw_types": 1871,
+            "start_in_eligible": 5000
+          }
+        ],
+        "eligible_fraction": 0.7973765557334357,
+        "eligible_tokens": 108082
+      },
+      "la_erasmus": {
+        "alphabetic_tokens": 4895,
+        "blocks": [],
+        "eligible_fraction": 0.7452502553626149,
+        "eligible_tokens": 3648
+      }
+    },
+    "parent_replay_counts": {
+      "zl": {
+        "total": 10893,
+        "uncertain_excluded": 57,
+        "Cuva_unmapped_excluded_from_all_encodings": 64,
+        "retained": 10772
+      },
+      "it": {
+        "total": 10682,
+        "Cuva_unmapped_excluded_from_all_encodings": 61,
+        "uncertain_excluded": 9,
+        "retained": 10612
+      }
+    },
+    "parent_replay_full_sample": {
+      "zl": {
+        "raw_word_types": 2996,
+        "Cuva_word_types": 2942,
+        "tokens_in_collision_classes": 523,
+        "H_raw_minus_H_Cuva_word": 0.02345596308315656,
+        "H_raw_word_given_Cuva_word": 0.023455963083156065
+      },
+      "it": {
+        "raw_word_types": 3038,
+        "Cuva_word_types": 2983,
+        "tokens_in_collision_classes": 534,
+        "H_raw_minus_H_Cuva_word": 0.024016901552197822,
+        "H_raw_word_given_Cuva_word": 0.02401690155219848
+      }
+    }
+  }
+}
