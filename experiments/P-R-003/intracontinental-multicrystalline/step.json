@@ -1,0 +1,193 @@
+{
+  "title": "Test frozen Bax sound alternatives against independent named anchors",
+  "statement": "The published partial mapping covers a minority of parser-filtered alphabetic training tokens under an explicit segmentation proxy, and the anchor record has no eligible independent confirmed name.",
+  "program": "R",
+  "on_path": false,
+  "hard": true,
+  "check": "Register independently confirmed object-name anchors that were not used by Bax, with label loci and candidate names frozen before applying the table. Define a finite vowel-insertion alphabet, phonological normalization, segmentation, fixed target language and unknown-sign policy without inspecting test names. Compare the same scoring rule against frequency- and length-matched decoy mappings, including full multiplicity and exclusion counts. Report the exact anchor eligibility and null uncertainty; do not score Bax’s own Taurus or plant examples as held-out anchors.",
+  "completed_experiment": {
+    "source_title": "A proposed partial decoding of the Voynich script",
+    "source_url": "https://projectavalon.net/lib/Stephen%20Bax%20-%20A%20proposed%20partial%20decoding%20of%20the%20Voynich%20script.pdf",
+    "sha256": "1ae1a2dae7af8f463de8e5b94d8905028f1c555a6ea59c011c4e553375c12c4e",
+    "source_location": "Appendix 1, Figures 36–37, pp. 56–57 (visually inspected). The values below are Bax’s tentative approximate values, not verified decipherments.",
+    "frozen_alternatives": {
+      "k": [
+        "k"
+      ],
+      "y": [
+        "n"
+      ],
+      "d": [
+        "t",
+        "d",
+        "θ",
+        "ð"
+      ],
+      "r": [
+        "r",
+        "r plus unspecified vowel"
+      ],
+      "m": [
+        "r in sense-final or isolate position"
+      ],
+      "n": [
+        "r",
+        "r plus unspecified vowel"
+      ],
+      "sh": [
+        "kʰ",
+        "x",
+        "tʃ"
+      ],
+      "s": [
+        "s"
+      ],
+      "o": [
+        "a"
+      ],
+      "a": [
+        "ə",
+        "u",
+        "wa"
+      ],
+      "in": [
+        "ir"
+      ],
+      "iin": [
+        "ur"
+      ],
+      "e": [
+        "o"
+      ],
+      "ee": [
+        "long o"
+      ]
+    },
+    "nonindependent_examples": "Bax’s own discussion uses f15v/f16r Juniper and OROR/OROM, f68r3 Taurus, f41v coriander, f2r Centaurea and Chiron, f3v Kaur/hellebore, f29v Nigella, f31r cotton and f27r kesar. These examples inform the table; their hypothesized names are not independent validation. The contested N-006 f68r3 pairing uses that same target and was dissented to. The paper also discusses OROR manuscript-wide and lists OROM examples on f71v, f73r, f84v, f86v6, f104v, f24v, f36v and f43v; f116v is discussed in the OROR argument. An exhaustive independent-page separation is not established.",
+    "coverage_method": "Use public practice-training pages only, excluding those nine principal picture folios and the nine additional specifically cited OROR/OROM pages. Retain parser-filtered alphabetic paragraph tokens in pinned ZL and IT witnesses. Here certain=True is a narrow repository predicate excluding only tokens that still contain ? or * after parsing; it does not mean every token or boundary is certain. The default parser resolves bracketed alternative readings by taking the first, splits uncertain comma boundaries, removes ligature braces, and strips other markup before this filter. Count each possible full segmentation into these 14 EVA units; proxy m as legal only at a token end because sense-final boundaries are not established. Treat r/n as one base option each, omit unspecified inserted vowels and count four d, three a and three sh alternatives. Count derivations, not necessarily distinct phonetic strings; e+e and ee are distinct paths. This is a coverage exercise, not a fully specified key or a score of name predictions; even after these exclusions the author discussed OROR manuscript-wide, so the remaining pages cannot be claimed independent of the inference. Sensitivity permits m everywhere.",
+    "input_hashes": {
+      "ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+      "IT2a-n.txt": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+      "registry_items_jsonl": "c12f2c56843c6ea1e7b7a6db6b42f420f193ee35b0888defac5213138cd191fe"
+    },
+    "results": {
+      "ZL": {
+        "pages": 175,
+        "tokens": 27156,
+        "types": 5949,
+        "fully_segmentable_tokens": 8107,
+        "fully_segmentable_types": 947,
+        "tokens_with_multiple_segmentations": 1035,
+        "tokens_with_multiple_counted_derivations": 6586,
+        "unrestricted_m_covered_tokens": 8112
+      },
+      "IT": {
+        "pages": 175,
+        "tokens": 26852,
+        "types": 5997,
+        "fully_segmentable_tokens": 7802,
+        "fully_segmentable_types": 971,
+        "tokens_with_multiple_segmentations": 1017,
+        "tokens_with_multiple_counted_derivations": 6572,
+        "unrestricted_m_covered_tokens": 7813
+      }
+    },
+    "anchor_audit": "At the local registry snapshot the only CONFIRMED anchor was N-002, f80r, with empty lists of candidate names; N-006, f68r3, was disputed and is also part of Bax’s inference. A live board fetched earlier in this run reported one CONFIRMED anchor; a subsequent refresh timed out. No eligible independently confirmed name anchor was identified, so no prediction-versus-decoy statistic is reported. The precise state of future anchors may change.",
+    "limitations": "The operational coverage numbers neither refute nor confirm Bax; an unspecified script mapping, permissive segmentation, approximate sounds, optional vowels, language and name spelling choices prevent direct decoding or a fair decoy test without further preregistration. The IT witness is another reading of the same pages, not an independent manuscript. The full requested independent-anchor prediction and matched decoy comparison remains unperformed. The paper reports manuscript-wide OROR distribution and specifically lists further pages; the coverage sample is not an independent holdout even after the expanded exclusions. The nine principal illustration pages in the anchor census are a narrow contamination screen, not proof of unexposed pages. The repository parser resolves some uncertain readings and boundaries before the certain-token filter, so counts are not restricted to manuscript signs or spaces known to be certain.",
+    "replay": "Save scripts as coverage.py and sensitivity.py outside the repository and run each with PYTHONPATH=. python3 from the project root using the pinned data and public practice split.",
+    "coverage_code": "import re, json, statistics\nfrom functools import lru_cache\nfrom collections import Counter\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef possibilities(w,i=0):\n if i==len(w):return (1,1)\n parses=variants=0\n for glyph,choices in M.items():\n  if w.startswith(glyph,i) and (glyph!='m' or i+len(glyph)==len(w)):\n   a,b=possibilities(w,i+len(glyph)); parses+=a; variants+=choices*b\n return parses,variants\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\nfor view in ('zl','it'):\n train,ev=corpus.split_pages('practice',view); pages=[p for p in train if p.id not in exclude]\n words=[w for w in corpus.words(pages,units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n count=Counter(words);valid={w:possibilities(w) for w in count}; covered={w:v for w,v in valid.items() if v[0]}\n print(view,json.dumps({'pages':len(pages),'tokens':len(words),'types':len(count),'covered_tokens':sum(count[w] for w in covered),'covered_types':len(covered),'ambiguous_segmentation_tokens':sum(count[w] for w,v in covered.items() if v[0]>1),'multiple_counted_derivation_tokens':sum(count[w] for w,v in covered.items() if v[1]>1),'max_parses':max((v[0] for v in covered.values()),default=0),'examples':[(w,*covered[w],count[w]) for w in sorted(covered,key=lambda x:(-count[x],x))[:12]]}))\n print(view,'uncovered_char_tokens',Counter(c for w in words if not possibilities(w)[0] for c in set(w)).most_common(10))\n print(view,'ambiguous_examples', [(w,*v,count[w]) for w,v in sorted(covered.items(),key=lambda z:(-count[z[0]],z[0])) if v[0]>1][:8])\n",
+    "sensitivity_code": "import re, json\nfrom functools import lru_cache\nfrom vs import corpus\nM={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\n@lru_cache(None)\ndef solve(w, i, policy):\n if i==len(w): return 1\n return sum(solve(w,i+len(g),policy) for g in M if w.startswith(g,i) and (policy=='unrestricted' or g!='m' or i+len(g)==len(w)))\nexclude={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\nfor view in ['zl','it']:\n p,_=corpus.split_pages('practice',view); w=[w for w in corpus.words([p for p in p if p.id not in exclude],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n print(view, json.dumps({'tokens':len(w),'final_m_proxy_covered':sum(solve(x,0,'final')>0 for x in w),'unrestricted_m_covered':sum(solve(x,0,'unrestricted')>0 for x in w),'extra_under_unrestricted':sum(solve(x,0,'unrestricted')>0 and solve(x,0,'final')==0 for x in w)}))\n",
+    "anchor_update": {
+      "upstream_commit": "b36fe4d19c0c380c1d746d8047379bccbe07afe1",
+      "registry_sha256": "9488702ddf72921cd5e44fce6670ded4e3788f94075e87022c9bab8b1603dc2b",
+      "method": "Read the upstream registry with vs.registry.read(type=\"anchor\"), which computes statuses from recorded second looks. Registry has no withdrawn.jsonl at this commit. Count only original anchor proposals, not the seven review records; flag a name when any candidate-name list is nonempty and a locus when the Voynich field is nonempty. Exclude f15v, f16r, f68r3, f41v, f2r, f3v, f29v, f31r and f27r as the principal illustration and name examples; this is not exhaustive of all the pages the paper examined. This is eligibility accounting, not an assessment of truth or a test of the mappings. Cross-check the five claimed label strings and locus IDs directly against ZL3b-n.txt; the proposal for N-003 contains no Voynich string. The candidate-name-to-object associations remain disputed where indicated.",
+      "proposals": {
+        "N-001": {
+          "status": "DISPUTED",
+          "page": "f70v2",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": false,
+          "zl_locus": "f70v2.33"
+        },
+        "N-002": {
+          "status": "CONFIRMED",
+          "page": "f80r",
+          "has_label": true,
+          "has_name": false,
+          "paper_exposed_page": false,
+          "zl_locus": "f80r.2"
+        },
+        "N-003": {
+          "status": "DISPUTED",
+          "page": "f9v",
+          "has_label": false,
+          "has_name": false,
+          "paper_exposed_page": false,
+          "zl_locus": null
+        },
+        "N-005": {
+          "status": "DISPUTED",
+          "page": "f89r2",
+          "has_label": true,
+          "has_name": false,
+          "paper_exposed_page": false,
+          "zl_locus": "f89r2.4"
+        },
+        "N-006": {
+          "status": "DISPUTED",
+          "page": "f68r3",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": true,
+          "zl_locus": "f68r3.11"
+        },
+        "N-011": {
+          "status": "DISPUTED",
+          "page": "f100r",
+          "has_label": true,
+          "has_name": true,
+          "paper_exposed_page": false,
+          "zl_locus": "f100r.8"
+        }
+      },
+      "result": "Six original proposals: five disputed, one confirmed. Three have both a nonempty label and at least one candidate name; all three are disputed, and one is on a paper-exposed page. Among the two other named proposals, neither is confirmed. The sole confirmed proposal has no candidate names. Thus zero qualify for the requested confirmed, named, label-bearing, test after excluding principal example pages at this snapshot; an empty sample has no meaningful match rate or decoy p-value.",
+      "replay": "Save git show b36fe4d19c0c380c1d746d8047379bccbe07afe1:registry/items.jsonl to a local file and assign its path to vs.registry.FN, set vs.registry.WITHDRAWN to an empty/nonexistent file (the snapshot has no withdrawal file), then call vs.registry.read(type=\"anchor\"). At that commit vs/registry.py, vs/judge.py and vs/identity.py are unchanged from the audited checkout."
+    },
+    "statistical_review": "The result counts overlapping segmentation and choice derivations, not unique phonetic pronunciations; an e+e path and an ee path can be acoustically indistinguishable. It makes no language, lexical probability, matched-decoy, uncertainty-interval, p-value, or independent predictive claim. The manuscript-wide evidence used by Bax makes independence stronger than an illustration-page exclusion can establish.",
+    "implementation_crosscheck": {
+      "result": "An iterative stack enumeration independently reproduces the dynamic-programming segmentation and derivation counts for 500 deterministic random unique ZL practice-training words of at most 12 characters plus seven adversarial strings, including 12 successive e characters and internal m. This checks only the recurrence under the same assumed mapping, not the historical sound assignments or predictive validity.",
+      "replay": "Save coverage_code as /tmp/bax-coverage.py and the following code as /tmp/bax-brute-check.py; run PYTHONPATH=. python3 /tmp/bax-brute-check.py /tmp/bax-coverage.py from the project root.",
+      "code": "import sys, random, re\nfrom collections import Counter\nfrom vs import corpus\nsys.path.insert(0,'/tmp')\nimport importlib.util\nspec=importlib.util.spec_from_file_location('bax_replay',sys.argv[1])\nfrom contextlib import redirect_stdout\nimport io\nm=importlib.util.module_from_spec(spec)\nwith redirect_stdout(io.StringIO()):spec.loader.exec_module(m)\ndef brute(w):\n stack=[(0,1)]; segmentations=derivations=0\n while stack:\n  pos,prod=stack.pop()\n  if pos==len(w):segmentations+=1;derivations+=prod;continue\n  for g,n in m.M.items():\n   if w[pos:pos+len(g)]==g and (g!='m' or pos+len(g)==len(w)):\n    stack.append((pos+len(g),prod*n))\n return segmentations,derivations\ntrain,_=corpus.split_pages('practice','zl')\nwords=sorted({w for w in corpus.words(train,units=['P'],certain=True) if re.fullmatch('[a-z]+',w) and len(w)<=12})\nr=random.Random(301203);sample=r.sample(words,min(len(words),500))\nfor w in sample: assert brute(w)==m.possibilities(w),(w,brute(w),m.possibilities(w))\nfor w in ['eeeeeeeeeeee','daiin','okeey','shody','m','mm','im']:\n assert brute(w)==m.possibilities(w),(w,brute(w),m.possibilities(w))\nprint('checked',len(sample),'random unique ZL words and 7 adversarial strings; exact segmentation and derivation counts agree')\n"
+    },
+    "segmentation_policy_sensitivity": {
+      "scope": "Same public practice-training corpus and expanded page exclusions as the coverage audit. These are descriptive readings of the same manuscript, not an independent holdout or proof of a historical segmentation. The parser’s narrow certain filter does not reject bracket alternatives or uncertain boundaries that have already been resolved during cleaning.",
+      "policy": "Compare exhaustive enumeration of all allowed segmentations with deterministic left-to-right longest-match segmentation. Ties are ordered lexicographically. If the selected longest unit leads to an unparseable suffix, the greedy policy fails without backtracking. Both policies impose the same token-final m proxy, the same finite sound-option counts, and no unspecified r/n vowels. The rule is a test convention, not a choice supplied by Bax.",
+      "results": {
+        "ZL": {
+          "tokens": 27156,
+          "exhaustive_covered_tokens": 8107,
+          "greedy_covered_tokens": 8107,
+          "exhaustive_covered_types": 947,
+          "greedy_covered_types": 947,
+          "tokens_with_multiple_exhaustive_segmentations": 1035,
+          "exhaustive_multiple_derivations_tokens": 6586,
+          "greedy_multiple_derivations_tokens": 6191
+        },
+        "IT": {
+          "tokens": 26852,
+          "exhaustive_covered_tokens": 7802,
+          "greedy_covered_tokens": 7802,
+          "exhaustive_covered_types": 971,
+          "greedy_covered_types": 971,
+          "tokens_with_multiple_exhaustive_segmentations": 1017,
+          "exhaustive_multiple_derivations_tokens": 6572,
+          "greedy_multiple_derivations_tokens": 6188
+        }
+      },
+      "interpretation": "Both policies happened to cover the same tokens in these two samples, but longest-match removes segmentation paths: e.g. okeey can parse o-k-ee-y or o-k-e-e-y, while greedy retains the former. It reduces the count of tokens with multiple counted derivations by 395 in ZL and 384 in IT. These are derivation counts, not guaranteed distinct phonetic outcomes, and the difference is conditional on the truncated alternative set. Coverage equality is empirical, not a general equivalence proof.",
+      "replay": "Save code as /tmp/bax-greedy-check.py and run PYTHONPATH=. python3 /tmp/bax-greedy-check.py from the project root using the pinned source files and public practice split.",
+      "code": "import json, re\nfrom collections import Counter\nfrom functools import lru_cache\nfrom vs import corpus\nWEIGHTS={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\nGLYPHS=sorted(WEIGHTS,key=lambda s:(-len(s),s))\nEXCLUDED={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\n@lru_cache(None)\ndef exhaustive(w,pos=0):\n if pos==len(w):return (1,1)\n ps=ds=0\n for g,n in WEIGHTS.items():\n  if w.startswith(g,pos) and (g!='m' or pos+len(g)==len(w)):\n   p,d=exhaustive(w,pos+len(g));ps+=p;ds+=n*d\n return ps,ds\n@lru_cache(None)\ndef greedy(w):\n pos=0; derivations=1; seg=[]\n while pos<len(w):\n  g=next((x for x in GLYPHS if w.startswith(x,pos) and (x!='m' or pos+len(x)==len(w))),None)\n  if g is None:return [],0\n  seg.append(g);pos+=len(g);derivations*=WEIGHTS[g]\n return seg,derivations\nfor view in ('zl','it'):\n train,_=corpus.split_pages('practice',view)\n words=[w for w in corpus.words([p for p in train if p.id not in EXCLUDED],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n c=Counter(words); stats=Counter();examples=[]\n for w,n in c.items():\n  p,d=exhaustive(w);s,g=greedy(w)\n  stats['tokens']+=n;stats['types']+=1\n  if p:stats['exhaustive_covered_tokens']+=n;stats['exhaustive_covered_types']+=1\n  if g:stats['greedy_covered_tokens']+=n;stats['greedy_covered_types']+=1\n  if p and not g:stats['lost_under_greedy_tokens']+=n;stats['lost_under_greedy_types']+=1\n  if p>1:stats['segmentation_ambiguous_tokens']+=n;stats['segmentation_ambiguous_types']+=1\n  if d>1:stats['exhaustive_multi_derivation_tokens']+=n\n  if g>1:stats['greedy_multi_derivation_tokens']+=n\n  if p>1 and len(examples)<5:examples.append({'token':w,'n':n,'exhaustive_segmentations':p,'greedy':s,'exhaustive_derivations':d,'greedy_derivations':g})\n print(view,json.dumps(dict(stats),sort_keys=True),'examples',json.dumps(examples))\n"
+    }
+  }
+}
