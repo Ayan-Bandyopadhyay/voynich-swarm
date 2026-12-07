@@ -159,6 +159,35 @@
       "result": "An iterative stack enumeration independently reproduces the dynamic-programming segmentation and derivation counts for 500 deterministic random unique ZL practice-training words of at most 12 characters plus seven adversarial strings, including 12 successive e characters and internal m. This checks only the recurrence under the same assumed mapping, not the historical sound assignments or predictive validity.",
       "replay": "Save coverage_code as /tmp/bax-coverage.py and the following code as /tmp/bax-brute-check.py; run PYTHONPATH=. python3 /tmp/bax-brute-check.py /tmp/bax-coverage.py from the project root.",
       "code": "import sys, random, re\nfrom collections import Counter\nfrom vs import corpus\nsys.path.insert(0,'/tmp')\nimport importlib.util\nspec=importlib.util.spec_from_file_location('bax_replay',sys.argv[1])\nfrom contextlib import redirect_stdout\nimport io\nm=importlib.util.module_from_spec(spec)\nwith redirect_stdout(io.StringIO()):spec.loader.exec_module(m)\ndef brute(w):\n stack=[(0,1)]; segmentations=derivations=0\n while stack:\n  pos,prod=stack.pop()\n  if pos==len(w):segmentations+=1;derivations+=prod;continue\n  for g,n in m.M.items():\n   if w[pos:pos+len(g)]==g and (g!='m' or pos+len(g)==len(w)):\n    stack.append((pos+len(g),prod*n))\n return segmentations,derivations\ntrain,_=corpus.split_pages('practice','zl')\nwords=sorted({w for w in corpus.words(train,units=['P'],certain=True) if re.fullmatch('[a-z]+',w) and len(w)<=12})\nr=random.Random(301203);sample=r.sample(words,min(len(words),500))\nfor w in sample: assert brute(w)==m.possibilities(w),(w,brute(w),m.possibilities(w))\nfor w in ['eeeeeeeeeeee','daiin','okeey','shody','m','mm','im']:\n assert brute(w)==m.possibilities(w),(w,brute(w),m.possibilities(w))\nprint('checked',len(sample),'random unique ZL words and 7 adversarial strings; exact segmentation and derivation counts agree')\n"
+    },
+    "segmentation_policy_sensitivity": {
+      "scope": "Same public practice-training corpus and expanded page exclusions as the coverage audit. These are descriptive readings of the same manuscript, not an independent holdout or proof of a historical segmentation.",
+      "policy": "Compare exhaustive enumeration of all allowed segmentations with deterministic left-to-right longest-match segmentation. Ties are ordered lexicographically. If the selected longest unit leads to an unparseable suffix, the greedy policy fails without backtracking. Both policies impose the same token-final m proxy, the same finite sound-option counts, and no unspecified r/n vowels. The rule is a test convention, not a choice supplied by Bax.",
+      "results": {
+        "ZL": {
+          "tokens": 27156,
+          "exhaustive_covered_tokens": 8107,
+          "greedy_covered_tokens": 8107,
+          "exhaustive_covered_types": 947,
+          "greedy_covered_types": 947,
+          "tokens_with_multiple_exhaustive_segmentations": 1035,
+          "exhaustive_multiple_derivations_tokens": 6586,
+          "greedy_multiple_derivations_tokens": 6191
+        },
+        "IT": {
+          "tokens": 26852,
+          "exhaustive_covered_tokens": 7802,
+          "greedy_covered_tokens": 7802,
+          "exhaustive_covered_types": 971,
+          "greedy_covered_types": 971,
+          "tokens_with_multiple_exhaustive_segmentations": 1017,
+          "exhaustive_multiple_derivations_tokens": 6572,
+          "greedy_multiple_derivations_tokens": 6188
+        }
+      },
+      "interpretation": "Both policies happened to cover the same tokens in these two samples, but longest-match removes segmentation paths: e.g. okeey can parse o-k-ee-y or o-k-e-e-y, while greedy retains the former. It reduces the count of tokens with multiple counted derivations by 395 in ZL and 384 in IT. These are derivation counts, not guaranteed distinct phonetic outcomes, and the difference is conditional on the truncated alternative set. Coverage equality is empirical, not a general equivalence proof.",
+      "replay": "Save code as /tmp/bax-greedy-check.py and run PYTHONPATH=. python3 /tmp/bax-greedy-check.py from the project root using the pinned source files and public practice split.",
+      "code": "import json, re\nfrom collections import Counter\nfrom functools import lru_cache\nfrom vs import corpus\nWEIGHTS={'k':1,'y':1,'d':4,'r':1,'m':1,'n':1,'sh':3,'s':1,'o':1,'a':3,'in':1,'iin':1,'e':1,'ee':1}\nGLYPHS=sorted(WEIGHTS,key=lambda s:(-len(s),s))\nEXCLUDED={'f15v','f16r','f68r3','f41v','f2r','f3v','f29v','f31r','f27r','f116v','f71v','f73r','f84v','f86v6','f104v','f24v','f36v','f43v'}\n@lru_cache(None)\ndef exhaustive(w,pos=0):\n if pos==len(w):return (1,1)\n ps=ds=0\n for g,n in WEIGHTS.items():\n  if w.startswith(g,pos) and (g!='m' or pos+len(g)==len(w)):\n   p,d=exhaustive(w,pos+len(g));ps+=p;ds+=n*d\n return ps,ds\n@lru_cache(None)\ndef greedy(w):\n pos=0; derivations=1; seg=[]\n while pos<len(w):\n  g=next((x for x in GLYPHS if w.startswith(x,pos) and (x!='m' or pos+len(x)==len(w))),None)\n  if g is None:return [],0\n  seg.append(g);pos+=len(g);derivations*=WEIGHTS[g]\n return seg,derivations\nfor view in ('zl','it'):\n train,_=corpus.split_pages('practice',view)\n words=[w for w in corpus.words([p for p in train if p.id not in EXCLUDED],units=['P'],certain=True) if re.fullmatch('[a-z]+',w)]\n c=Counter(words); stats=Counter();examples=[]\n for w,n in c.items():\n  p,d=exhaustive(w);s,g=greedy(w)\n  stats['tokens']+=n;stats['types']+=1\n  if p:stats['exhaustive_covered_tokens']+=n;stats['exhaustive_covered_types']+=1\n  if g:stats['greedy_covered_tokens']+=n;stats['greedy_covered_types']+=1\n  if p and not g:stats['lost_under_greedy_tokens']+=n;stats['lost_under_greedy_types']+=1\n  if p>1:stats['segmentation_ambiguous_tokens']+=n;stats['segmentation_ambiguous_types']+=1\n  if d>1:stats['exhaustive_multi_derivation_tokens']+=n\n  if g>1:stats['greedy_multi_derivation_tokens']+=n\n  if p>1 and len(examples)<5:examples.append({'token':w,'n':n,'exhaustive_segmentations':p,'greedy':s,'exhaustive_derivations':d,'greedy_derivations':g})\n print(view,json.dumps(dict(stats),sort_keys=True),'examples',json.dumps(examples))\n"
     }
   }
 }
