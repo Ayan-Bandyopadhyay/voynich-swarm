@@ -1,0 +1,25 @@
+{
+  "title": "Counting the Voynich Manuscript",
+  "authors": "PROJECT ZERO1",
+  "year": 2026,
+  "url": "https://projectzero1.xsrv.jp/",
+  "summary": "This independent, AI-assisted research project reports statistical comparisons, a local-copy and glyph-continuation generator, and code and results for reproduction. It does not claim decipherment and explicitly notes limitations in model flexibility and earlier evaluation leakage.",
+  "established": [
+    "The project reports 34,859 paragraph words on 206 pages of ZL 3b, excluding labels, and rechecks main effects against Takahashi, First Study Group and Currier transcriptions.",
+    "Against within-page word shuffles, the study reports clustering of identical adjacent words and words one glyph apart; it compares these with period texts, Bible translations and human-produced meaningless texts.",
+    "A fitted generator uses glyph continuations, nearby modified copying and word-edge dependencies. The author reports classifier AUCs around 0.56 for logistic regression and 0.63 for gradient boosting in the specified leak-free evaluation, with stronger classification when more generated training pages are used.",
+    "The report describes earlier evaluation leaks and refits manuscript-derived tables within evaluation folds; the author says these comparisons do not prove meaninglessness and asks whether the generator is too flexible."
+  ],
+  "open": [
+    {
+      "question": "Can the reported joint clustering of identical and one-glyph-different neighbors be reproduced across independent transliterations and matched period texts under a frozen sampling rule?",
+      "front": "L2",
+      "check": "Freeze token cleaning and page sampling; compute both rates and page-shuffle nulls on independent transliterations and independently sourced comparison texts."
+    },
+    {
+      "question": "How well does the published generator transfer to held-out folios after all fitted tables and model choices are isolated from those folios?",
+      "front": "G",
+      "check": "Fit every table and select parameters using training folios only; evaluate fixed manuscript statistics and classifier discrimination on held-out folios with matched baselines."
+    }
+  ]
+}

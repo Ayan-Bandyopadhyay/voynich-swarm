@@ -1,0 +1,195 @@
+{
+  "title": "Match the Sloane and Voynich singleton curves at 4,079 tokens",
+  "program": "J",
+  "hard": false,
+  "on_path": true,
+  "statement": "On the public practice-evaluation split, compare Boxer’s pinned 4,079-token Sloane MS 3188 CSV with the same 615 certain paragraph-line loci in ZL and Takahashi on 31 Voynich pages. Define the running hapax fraction as the number of token types occurring exactly once divided by the number of tokens in the prefix; also report singleton types divided by all types. At 500, 1,000, 2,000 and 4,079 tokens, use 1,000 permutations from seed 20261128 of whole Voynich pages without replacement, truncate at each size, and report median and 2.5th/97.5th percentiles. Apply the analogous permutation to the 98 consecutive CSV blocks starting where the call field is populated, and report the original Sloane sequence too. At 4,079 the Sloane singleton-token fraction is 0.572444 and its singleton-type fraction is 0.860037; permutation cannot change the full-sample values. The ZL median singleton-token fraction is 0.267222 [0.251042,0.282912], IT 0.268938 [0.252758,0.282912]. At 2,000 tokens the corresponding medians are 0.6365 Sloane, 0.3275 ZL, and 0.3310 IT; full curves and type fractions are included. This supports the descriptive difference in these particular samples and definitions. The intervals are block-order sampling ranges, not population confidence intervals; they do not measure uncertainty in the single Sloane manuscript or represent all Enochian texts. Voynich transcription witnesses share the same manuscript, the 31 pages are a selected certain-line subset, blocks may not be independent, and Sloane call blocks are not matched physical pages. Token boundaries and scripts differ; no inference about language, meaning, authorship or all nonlanguage generators follows.",
+  "check": "At the current repository code version verify raw ZL and IT hashes bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc and 7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5, and vs/corpus.py, vs/ivtff.py and vs/split.py hashes f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1, 037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8, ad5dfcfa9596d7bc3c33d2b7e2106fdd7f1eeba4292c8da05e57ad151a37a83d. Download the pinned Sloane CSV to /tmp/sloane.csv, verify its hash inside the script, save pilot_script verbatim to /tmp/sloane_pilot.py, then run PYTHONPATH=. python3 /tmp/sloane_pilot.py and compare results. The code asserts the line intersection, token count and input hash.",
+  "sources": [
+    "https://ceur-ws.org/Vol-3313/paper1.pdf",
+    "https://raw.githubusercontent.com/alexanderboxer/voynich-attack/255bd632e45459230eaf2a994e0557ed6c682869/corpora/enochian/ms3188.csv"
+  ],
+  "pilot_script": "import csv, collections, random, statistics, json, hashlib\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\ndef accepted(l): return l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\nby={};orders={}\nfor t in ('zl','it'):\n p=corpus.split_pages('practice',t)[1];by[t]={l.id:l.words for q in p for l in q.lines if accepted(l)}; orders[t]=[(q.id,[l.id for l in q.lines if l.id in by[t]]) for q in p]\nids=set(by['zl'])&set(by['it']); assert len(ids)==615\npages={t:[[w for i in li if i in ids for w in by[t][i]] for _,li in orders[t] if any(i in ids for i in li)] for t in by}\nassert all(len(v)==31 for v in pages.values())\nraw=open('/tmp/sloane.csv','rb').read(); assert hashlib.sha256(raw).hexdigest()=='006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a'\nrows=list(csv.DictReader(raw.decode().splitlines())); calls=[]\nfor row in rows:\n if row['call'] or not calls:calls.append([])\n calls[-1].extend(row[f'w{i}'].strip().lower() for i in range(1,21) if row[f'w{i}'].strip())\nsloane=sum(calls,[]);assert len(sloane)==4079\nsizes=[500,1000,2000,4079]\ndef stats(seq):\n c=collections.Counter(seq); return {'hapax_token_fraction':sum(v==1 for v in c.values())/len(seq),'hapax_type_fraction':sum(v==1 for v in c.values())/len(c)}\ndef sample(chunks,rng):\n chunks=list(chunks);rng.shuffle(chunks);s=sum(chunks,[]);return {n:stats(s[:n]) for n in sizes}\ndef describe(draws):\n out={}\n for n in sizes:\n  out[n]={}\n  for k in ('hapax_token_fraction','hapax_type_fraction'):\n   a=sorted(v[n][k] for v in draws);out[n][k]=[round(statistics.median(a),6),round(a[24],6),round(a[974],6)]\n return out\nout={'sloane_original':{n:stats(sloane[:n]) for n in sizes},'sloane_calls':len(calls),'voynich_pages':len(pages['zl'])}\nfor label,chunks in [('sloane',calls),*pages.items()]:\n rng=random.Random(20261128);out[label]={'tokens':sum(map(len,chunks)),'permuted_blocks_1000':describe([sample(chunks,rng) for _ in range(1000)])}\nprint(json.dumps(out,indent=2))\n",
+  "pilot_sha256": "e268ad85af1d0909135dcf3be87dc7510146528c82e691273f8d32baabb3faf9",
+  "results": {
+    "sloane_original": {
+      "500": {
+        "hapax_token_fraction": 0.66,
+        "hapax_type_fraction": 0.8549222797927462
+      },
+      "1000": {
+        "hapax_token_fraction": 0.621,
+        "hapax_type_fraction": 0.8518518518518519
+      },
+      "2000": {
+        "hapax_token_fraction": 0.67,
+        "hapax_type_fraction": 0.8752449379490529
+      },
+      "4079": {
+        "hapax_token_fraction": 0.5724442265261094,
+        "hapax_type_fraction": 0.860036832412523
+      }
+    },
+    "sloane_calls": 98,
+    "voynich_pages": 31,
+    "sloane": {
+      "tokens": 4079,
+      "permuted_blocks_1000": {
+        "500": {
+          "hapax_token_fraction": [
+            0.77,
+            0.664,
+            0.854
+          ],
+          "hapax_type_fraction": [
+            0.901621,
+            0.853165,
+            0.940659
+          ]
+        },
+        "1000": {
+          "hapax_token_fraction": [
+            0.701,
+            0.634,
+            0.766
+          ],
+          "hapax_type_fraction": [
+            0.882317,
+            0.854447,
+            0.909091
+          ]
+        },
+        "2000": {
+          "hapax_token_fraction": [
+            0.6365,
+            0.5975,
+            0.68
+          ],
+          "hapax_type_fraction": [
+            0.870288,
+            0.854572,
+            0.886645
+          ]
+        },
+        "4079": {
+          "hapax_token_fraction": [
+            0.572444,
+            0.572444,
+            0.572444
+          ],
+          "hapax_type_fraction": [
+            0.860037,
+            0.860037,
+            0.860037
+          ]
+        }
+      }
+    },
+    "zl": {
+      "tokens": 5185,
+      "permuted_blocks_1000": {
+        "500": {
+          "hapax_token_fraction": [
+            0.468,
+            0.302,
+            0.59
+          ],
+          "hapax_type_fraction": [
+            0.760797,
+            0.65368,
+            0.823362
+          ]
+        },
+        "1000": {
+          "hapax_token_fraction": [
+            0.395,
+            0.3,
+            0.472
+          ],
+          "hapax_type_fraction": [
+            0.73764,
+            0.687356,
+            0.776316
+          ]
+        },
+        "2000": {
+          "hapax_token_fraction": [
+            0.3275,
+            0.281,
+            0.37
+          ],
+          "hapax_type_fraction": [
+            0.724062,
+            0.697917,
+            0.747992
+          ]
+        },
+        "4079": {
+          "hapax_token_fraction": [
+            0.267222,
+            0.251042,
+            0.282912
+          ],
+          "hapax_type_fraction": [
+            0.712577,
+            0.698545,
+            0.723667
+          ]
+        }
+      }
+    },
+    "it": {
+      "tokens": 5106,
+      "permuted_blocks_1000": {
+        "500": {
+          "hapax_token_fraction": [
+            0.48,
+            0.31,
+            0.598
+          ],
+          "hapax_type_fraction": [
+            0.764901,
+            0.65678,
+            0.826203
+          ]
+        },
+        "1000": {
+          "hapax_token_fraction": [
+            0.402,
+            0.304,
+            0.476
+          ],
+          "hapax_type_fraction": [
+            0.73893,
+            0.687356,
+            0.776801
+          ]
+        },
+        "2000": {
+          "hapax_token_fraction": [
+            0.331,
+            0.2845,
+            0.3735
+          ],
+          "hapax_type_fraction": [
+            0.721837,
+            0.693855,
+            0.744048
+          ]
+        },
+        "4079": {
+          "hapax_token_fraction": [
+            0.268938,
+            0.252758,
+            0.282912
+          ],
+          "hapax_type_fraction": [
+            0.70727,
+            0.695387,
+            0.716933
+          ]
+        }
+      }
+    }
+  }
+}

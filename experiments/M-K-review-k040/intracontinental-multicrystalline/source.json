@@ -1,0 +1,13 @@
+{
+  "of": "K-040",
+  "assessment": "agree",
+  "statement": "Stolfi\u2019s page distinguishes distinct spellings from token counts, describes a per-character majority transcription with uncertainty exclusions and Currier-style symbols, proposes a shifted binomial as an approximate type-length fit, and discusses a set-bit position code with an added marker as an illustrative mechanism. Enumerating all 512 integers from 0 to 511 exactly gives the claimed length distribution 1+Binomial(9,1/2), mean 5.5 and maximum 10. Under the page\u2019s zero-based position convention this exact 9-bit population uses positions 0 through 8: digit 8 appears 256 times but digit 9 never appears. The paper separately says about half of its example codes contain each of digits 8 and 9. Enumerating all 1024 10-bit values instead gives 512 containing each and 256 containing both, but its length mean is 6 and maximum 11. The author may intend a different selection of codes; this check identifies an ambiguity in the illustrative example, not evidence against the observed distribution. The cited derived table links on the page currently return HTTP 404, so this review could not independently check the catalogue\u2019s length-11 and length-12 manuscript counts. No manuscript text was refitted or re-counted.",
+  "source": "Jorge Stolfi, On the VMS Word Length Distribution (23 December 2000; page records edit on 28 February 2002), https://mail.voynich.nu/hist/stolfi/word-length-distr.html",
+  "method": "Enumerate every integer in range(2**9) and range(2**10); for each collect positions i whose i-th zero-based bit is set, append one marker, tabulate lengths and membership of positions 8 and 9. These are complete finite example codebooks, not a reconstruction of an arbitrary selected lexicon.",
+  "html_sha256": "d868c629f7dd6c217f62175f9f3ed112024ccf91cc9580315af42a6f84b9a167",
+  "reproduce": {
+    "setup": "Write code to enumerate.py and run python3 enumerate.py.",
+    "code": "from collections import Counter\nfor bits in (9,10):\n codes=[{i for i in range(bits) if x>>i&1} for x in range(2**bits)]\n lengths=Counter(1+len(c) for c in codes)\n print('bits',bits,'codes',len(codes),'mean',sum(k*v for k,v in lengths.items())/len(codes),'max',max(lengths),'digit8',sum(8 in c for c in codes),'digit9',sum(9 in c for c in codes),'both',sum(8 in c and 9 in c for c in codes),'length_counts',sorted(lengths.items()))\n",
+    "output": "9 bits: 512 codes, mean 5.5, max 10, digit8 256, digit9 0, both 0; 10 bits: 1024 codes, mean 6, max 11, digit8 512, digit9 512, both 256."
+  }
+}

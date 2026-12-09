@@ -1,0 +1,74 @@
+{
+  "of": "K-039",
+  "assessment": "agree",
+  "statement": "An independent audit of the author’s public Archetype project archive supports the registry’s annotation-coverage claims. The downloaded archive SHA-256 matches K-039’s recorded 1e79c1…85ba4. Parsing the PostgreSQL COPY rows and joining annotation to image and graph, graph to idiograph and allograph, and graph to hand yields 1,684 distinct linked graphs on 201 of 203 image records. The allograph counts are 854 iin, 32 in, 432 k, 348 sh and 18 unusual forms. All 39 entries in the Pharma hand bin are sh. The three graph-level aspects, components and component-feature tables have zero rows, and the linked annotation display and internal notes contain no populated entries. Thus the dump can identify crop categories and geometry but cannot by itself supply the proposed shape-variant labels for a direct prevalence test. Separately, the version-5 paper matches the recorded SHA-256 f78fe3…085b8 and describes the visible f23v examples and the proposed spacing explanation. These are selected illustrations and a qualitative interpretation, not an independently sampled estimate or a proof of single authorship. This check reproduces database coverage and table counts; it does not retrieve the 1.9 GB image bundle, adjudicate actual glyph shapes, independently classify hands or reproduce the full preprint’s historical analysis. Sources: https://zenodo.org/records/19169450 and https://zenodo.org/records/18827108.",
+  "audit_archive_url": "https://zenodo.org/records/18827108/files/archetype-voynich-palaeography-project.tar.gz?download=1",
+  "audit_archive_sha256": "1e79c1ebcce4aa18a8fa5ad83743e9204eb1b08ea52627264bc08bf036485ba4",
+  "audit_python_sha256": "d86ef157d97081d95a3d003d9e71e7f0fcff55511c6f6cfe949b9ac5916f0cd3",
+  "audit_reproduction": "Download the project archive to /tmp/timm-annot.tar.gz, extract audit_python to /tmp/audit_k039_dump.py, and run python3 /tmp/audit_k039_dump.py. The code checks the archive hash before reading the SQL dump; it does not require the separate image archive.",
+  "audit_results": {
+    "allograph_counts": {
+      "iin": 854,
+      "in": 32,
+      "k": 432,
+      "sh": 348,
+      "weirdos": 18
+    },
+    "feature_table_rows": {
+      "digipal_graph_aspects": 0,
+      "digipal_graphcomponent": 0,
+      "digipal_graphcomponent_features": 0
+    },
+    "hand_categories": {
+      "Balneology": {
+        "iin": 109,
+        "k": 41,
+        "sh": 44
+      },
+      "Cosmological": {
+        "iin": 77,
+        "in": 1,
+        "k": 38,
+        "sh": 16
+      },
+      "Herbal - Scribe 3": {
+        "iin": 48,
+        "k": 14,
+        "sh": 14
+      },
+      "HerbalA": {
+        "iin": 303,
+        "in": 29,
+        "k": 218,
+        "sh": 135,
+        "weirdos": 15
+      },
+      "HerbalB": {
+        "iin": 156,
+        "in": 1,
+        "k": 54,
+        "sh": 38
+      },
+      "Pharma": {
+        "sh": 39
+      },
+      "Scribe 5": {
+        "iin": 37,
+        "in": 1,
+        "k": 14,
+        "sh": 10
+      },
+      "Stars": {
+        "iin": 124,
+        "k": 53,
+        "sh": 52,
+        "weirdos": 3
+      }
+    },
+    "image_records": 203,
+    "linked_annotation_notes": 0,
+    "linked_graphs": 1684,
+    "linked_images": 201
+  },
+  "audit_python": "import collections,hashlib,json,re,tarfile\nf='/tmp/timm-annot.tar.gz';assert hashlib.sha256(open(f,'rb').read()).hexdigest()=='1e79c1ebcce4aa18a8fa5ad83743e9204eb1b08ea52627264bc08bf036485ba4'\nwith tarfile.open(f,'r:gz') as t:s=t.extractfile('digipal_project/archetype.sql').read().decode()\nneeded={'digipal_annotation','digipal_graph','digipal_graph_aspects','digipal_graphcomponent','digipal_graphcomponent_features','digipal_hand','digipal_idiograph','digipal_allograph','digipal_image'}; tables={}\nfor name,cols,block in re.findall(r'^COPY (\\w+) \\(([^\\n]+)\\) FROM stdin;\\n(.*?)^\\\\\\.\\n',s,re.M|re.S):\n if name in needed:\n  cols=[c.strip().strip('\"') for c in cols.split(',')];tables[name]=[dict(zip(cols,line.split('\\t'),strict=True)) for line in block.splitlines()]\nassert set(tables)==needed\nindex=lambda n:{r['id']:r for r in tables[n]}\ng=index('digipal_graph');a=index('digipal_allograph');i=index('digipal_idiograph');h=index('digipal_hand');images=index('digipal_image')\nlinks=[r for r in tables['digipal_annotation'] if r['graph_id'] in g and r['image_id'] in images]\nlinked_graphs={r['graph_id'] for r in links}; linked_images={r['image_id'] for r in links}\ncategory=collections.Counter();groups=collections.defaultdict(collections.Counter)\nfor gid in linked_graphs:\n row=g[gid];name=a[i[row['idiograph_id']]['allograph_id']]['name'];hand=h[row['hand_id']]['label'];category[name]+=1;groups[hand][name]+=1\nnotes=[r for r in links if r['display_note'] not in ('\\\\N','') or r['internal_note'] not in ('\\\\N','')]\nprint(json.dumps({'image_records':len(images),'linked_graphs':len(linked_graphs),'linked_images':len(linked_images),'allograph_counts':dict(category),'hand_categories':{k:dict(v) for k,v in groups.items()},'linked_annotation_notes':len(notes),'feature_table_rows':{n:len(tables[n]) for n in ('digipal_graph_aspects','digipal_graphcomponent','digipal_graphcomponent_features')}},indent=2,sort_keys=True))\n"
+}

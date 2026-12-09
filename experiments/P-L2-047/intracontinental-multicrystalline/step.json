@@ -1,0 +1,234 @@
+{
+  "title": "Full-word transition cards and suffix-order asymmetry",
+  "program": "L2",
+  "hard": false,
+  "on_path": true,
+  "statement": "This public sensitivity test reproduces the P-L2-047 seed-10081 f-number split and raw suffix-class statistic, then substitutes a full-word card process for its class-only Markov control. In each dialect and segmentation, fit the top ten suffix classes and the eligible unequal unordered class pairs with at least 30 training adjacencies using ZL training folios. Draw complete training words conditioned on the previous generated word’s suffix class; the initial word and unseen contexts use the training word pool. Reject any word completing a four-word run present in the public ZL manuscript; after 20 consecutive guard rejections use the pool as backoff. Simulations preserve each evaluation run length but not word lengths, page structure or meaning. With raw EVA, observed A ZL/IT asymmetries are 0.1526/0.1521, the 100 generated means 0.1520/0.1558; B observed 0.1324/0.1226, generated means 0.1162/0.1150. Their respective simulated ranges are [0.1034,0.1970], [0.1172,0.1972], [0.0826,0.1597], [0.0898,0.1477]. Refit the same rule in EVA-basic units: observed A 0.1664/0.1654, generated means 0.1578/0.1536; B observed 0.1331/0.1230, generated means 0.1125/0.1140. Short raw-eligible words can supply a one-unit EVA-basic suffix. Raw A/B shuffle results reproduce the prior pilot. These are ranges from only 100 simulations, not calibrated prediction intervals, and the generator is trained on the same public pages and evaluated on the same sample as the earlier pilot. The learned family definitions change with segmentation, so the measurements are not direct paired tests. The guard covers ZL within-line runs; the witnesses are not independent and no claim of meaning or mechanism follows. Physical-sheet grouping, uncertain-space sensitivity, page structure and genuinely independent samples remain open.",
+  "check": "Verify the code and old split, independently allocate physical groups and freeze classes before evaluating new folios; test uncertain-space handling, full-word and line-position controls, all transliterations and guard coverage, and jointly calibrate multiple statistics before drawing linguistic conclusions.",
+  "reproduce": {
+    "runtime_commit": "9cbf6fa291c7e580c7132b03784cbdc4908ef133",
+    "setup": "Use the pinned project inputs at the runtime commit, save code as run.py and run PYTHONPATH=. python3 run.py. The public ZL manuscript is used only to reject its four-word runs; no hidden split is consulted.",
+    "code": "import re,random,collections,itertools,statistics,json\nfrom vs import corpus,ivtff,redteam\nseed=10081;leaf=lambda p:re.match(r'f\\d+',p.id).group();allp=corpus.pages();ids=sorted({leaf(p) for p in allp});random.Random(seed).shuffle(ids);test=set(ids[:len(ids)//5]);guard=redteam._manuscript_4grams()\ndef suffix(w,mode):return tuple(ivtff.segment(w,mode)[-2:])\ndef runs(pages,dialect):\n out=[]\n for p in pages:\n  if p.language!=dialect:continue\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   r=[]\n   for w in ln.words:\n    if ivtff.uncertain(w) or not w.isalpha() or len(w)<2:\n     if r:out.append(r);r=[]\n    else:r.append(w)\n   if r:out.append(r)\n return out\ndef fit(lines,mode):\n seq=[[suffix(w,mode) for w in line] for line in lines];counts=collections.Counter(x for row in seq for x in row);top=[x for x,_ in counts.most_common(10)];pair=collections.Counter();trans=collections.defaultdict(list);pool=[]\n for words,classes in zip(lines,seq):\n  pool.extend(words)\n  for j,(a,b) in enumerate(zip(classes,classes[1:])):\n   if a!=b and a in top and b in top:pair[tuple(sorted((a,b)))]+=1\n   trans[a].append(words[j+1])\n return top,{k for k,v in pair.items() if v>=30},trans,pool\ndef metric(lines,keep,mode):\n c=collections.Counter((suffix(a,mode),suffix(b,mode)) for l in lines for a,b in zip(l,l[1:]));n=sum(c[a,b]+c[b,a] for a,b in keep)\n return (sum(abs(c[a,b]-c[b,a]) for a,b in keep)/n,n) if n else (None,0)\ndef gen(layout,trans,pool,r,mode):\n out=[];rejected=0\n for line in layout:\n  row=[]\n  for _ in line:\n   options=trans.get(suffix(row[-1],mode),pool) if row else pool\n   for attempt in range(1000):\n    w=r.choice(options if attempt<20 else pool)\n    if len(row)<3 or tuple(row[-3:]+[w]) not in guard:break\n    rejected+=1\n   else:raise ValueError('guard rejection exhausted')\n   row.append(w)\n  out.append(row)\n return out,rejected\nout={'selection':{'old_folio_seed':seed,'test_f_numbers':sorted(test),'guard':'all public ZL manuscript within-line four-word runs','replicates':100,'shuffle_draws':199,'note':'same public split as P-L2-047; no independent allocation'},'results':{}}\nfor mode in ('eva-raw','eva-basic'):\n out['results'][mode]={}\n for dialect in ('A','B'):\n  tr=runs([p for p in allp if leaf(p) not in test],dialect);top,keep,trans,pool=fit(tr,mode)\n  fit_result={'top':['+'.join(x) for x in top],'kept_pair_count':len(keep),'training_runs':len(tr),'witnesses':{}}\n  for witness in ('zl','it'):\n   ev=runs([p for p in corpus.pages(witness) if leaf(p) in test],dialect);ob,n=metric(ev,keep,mode);r=random.Random(seed+11);null=[]\n   for _ in range(199):null.append(metric([r.sample(line,len(line)) for line in ev],keep,mode)[0])\n   r=random.Random(seed+371);vals=[];pair_counts=[];rejections=0\n   for _ in range(100):\n    sim,rejected=gen(ev,trans,pool,r,mode);v,nn=metric(sim,keep,mode);vals.append(v);pair_counts.append(nn);rejections+=rejected\n   fit_result['witnesses'][witness]={'runs':len(ev),'observed':ob,'pairs':n,'shuffle_mean':statistics.mean(null),'shuffle_p_upper':(1+sum(x>=ob for x in null))/200,'word_card_mean':statistics.mean(vals),'word_card_range':[min(vals),max(vals)],'word_card_pairs_mean':statistics.mean(pair_counts),'guard_rejections':rejections}\n  out['results'][mode][dialect]=fit_result\nprint(json.dumps(out,indent=2))\n",
+    "output": {
+      "selection": {
+        "old_folio_seed": 10081,
+        "test_f_numbers": [
+          "f108",
+          "f11",
+          "f111",
+          "f14",
+          "f15",
+          "f24",
+          "f31",
+          "f32",
+          "f39",
+          "f40",
+          "f43",
+          "f5",
+          "f51",
+          "f52",
+          "f58",
+          "f72",
+          "f8",
+          "f80",
+          "f81",
+          "f99"
+        ],
+        "guard": "all public ZL manuscript within-line four-word runs",
+        "replicates": 100,
+        "shuffle_draws": 199,
+        "note": "same public split as P-L2-047; no independent allocation"
+      },
+      "results": {
+        "eva-raw": {
+          "A": {
+            "top": [
+              "i+n",
+              "o+l",
+              "o+r",
+              "h+y",
+              "e+y",
+              "d+y",
+              "a+r",
+              "h+o",
+              "a+l",
+              "k+y"
+            ],
+            "kept_pair_count": 34,
+            "training_runs": 1558,
+            "witnesses": {
+              "zl": {
+                "runs": 416,
+                "observed": 0.1526147278548559,
+                "pairs": 937,
+                "shuffle_mean": 0.13244068557519015,
+                "shuffle_p_upper": 0.18,
+                "word_card_mean": 0.15200072216809582,
+                "word_card_range": [
+                  0.10337972166998012,
+                  0.19695528068506185
+                ],
+                "word_card_pairs_mean": 993.29,
+                "guard_rejections": 5
+              },
+              "it": {
+                "runs": 392,
+                "observed": 0.15208333333333332,
+                "pairs": 960,
+                "shuffle_mean": 0.12727011876284838,
+                "shuffle_p_upper": 0.08,
+                "word_card_mean": 0.1558372182200632,
+                "word_card_range": [
+                  0.11722731906218145,
+                  0.19715447154471544
+                ],
+                "word_card_pairs_mean": 997.45,
+                "guard_rejections": 6
+              }
+            }
+          },
+          "B": {
+            "top": [
+              "d+y",
+              "i+n",
+              "e+y",
+              "a+r",
+              "o+l",
+              "a+l",
+              "h+y",
+              "o+r",
+              "a+m",
+              "k+y"
+            ],
+            "kept_pair_count": 38,
+            "training_runs": 2377,
+            "witnesses": {
+              "zl": {
+                "runs": 574,
+                "observed": 0.13240131578947367,
+                "pairs": 2432,
+                "shuffle_mean": 0.08023174076588963,
+                "shuffle_p_upper": 0.005,
+                "word_card_mean": 0.11624339272816736,
+                "word_card_range": [
+                  0.08256070640176601,
+                  0.15971606033717836
+                ],
+                "word_card_pairs_mean": 2253.66,
+                "guard_rejections": 22
+              },
+              "it": {
+                "runs": 507,
+                "observed": 0.12259615384615384,
+                "pairs": 2496,
+                "shuffle_mean": 0.07931164361325403,
+                "shuffle_p_upper": 0.005,
+                "word_card_mean": 0.1150038048546236,
+                "word_card_range": [
+                  0.08978328173374613,
+                  0.1476976542137272
+                ],
+                "word_card_pairs_mean": 2318.9,
+                "guard_rejections": 32
+              }
+            }
+          }
+        },
+        "eva-basic": {
+          "A": {
+            "top": [
+              "i+n",
+              "o+l",
+              "o+r",
+              "e+y",
+              "d+y",
+              "ch+y",
+              "a+r",
+              "a+l",
+              "k+y",
+              "t+y"
+            ],
+            "kept_pair_count": 28,
+            "training_runs": 1558,
+            "witnesses": {
+              "zl": {
+                "runs": 416,
+                "observed": 0.16644474034620507,
+                "pairs": 751,
+                "shuffle_mean": 0.13431851437728223,
+                "shuffle_p_upper": 0.09,
+                "word_card_mean": 0.15778412969054187,
+                "word_card_range": [
+                  0.11325301204819277,
+                  0.22547770700636943
+                ],
+                "word_card_pairs_mean": 811.81,
+                "guard_rejections": 122
+              },
+              "it": {
+                "runs": 392,
+                "observed": 0.16535433070866143,
+                "pairs": 762,
+                "shuffle_mean": 0.1284841020777,
+                "shuffle_p_upper": 0.03,
+                "word_card_mean": 0.1535752427577896,
+                "word_card_range": [
+                  0.0989010989010989,
+                  0.20367936925098554
+                ],
+                "word_card_pairs_mean": 814.76,
+                "guard_rejections": 48
+              }
+            }
+          },
+          "B": {
+            "top": [
+              "d+y",
+              "i+n",
+              "e+y",
+              "a+r",
+              "o+l",
+              "a+l",
+              "o+r",
+              "a+m",
+              "k+y",
+              "i+r"
+            ],
+            "kept_pair_count": 36,
+            "training_runs": 2377,
+            "witnesses": {
+              "zl": {
+                "runs": 574,
+                "observed": 0.1331153666510976,
+                "pairs": 2141,
+                "shuffle_mean": 0.08008261687877852,
+                "shuffle_p_upper": 0.005,
+                "word_card_mean": 0.11250056829999247,
+                "word_card_range": [
+                  0.07501194457716197,
+                  0.15154487493869545
+                ],
+                "word_card_pairs_mean": 2066.61,
+                "guard_rejections": 20
+              },
+              "it": {
+                "runs": 507,
+                "observed": 0.12295081967213115,
+                "pairs": 2196,
+                "shuffle_mean": 0.07852780900279907,
+                "shuffle_p_upper": 0.005,
+                "word_card_mean": 0.11396882699666172,
+                "word_card_range": [
+                  0.08274894810659186,
+                  0.14797360980207352
+                ],
+                "word_card_pairs_mean": 2123.43,
+                "guard_rejections": 11
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,374 @@
+{
+  "title": "Replicate expanded Hand 1 bench-gallows length matching in independently selected sections",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "P-L2-092 public analysis selects the earliest later same-length word in both witnesses anywhere on each eligible aligned line, without selecting by target glyph. In reserve there are 134 lines on nine herbal sheets, compared with 65 lines in the earlier first-five-slot sensitivity. Both readings have ckh 0 first versus 2 later and cth 1 first versus 7 later; the sheet bootstrap 95% intervals for the first-minus-later difference include zero. Discovery has 270 lines on 18 sheets: ckh 0 versus 4 and cth 0 versus 11 in ZL or 12 in IT. Removing paragraph starts retains the directions. The witnesses are alternate readings of the same pages and the reused reserve is not a fresh held-out replication.",
+  "check": "Reproduce the attached pinned study. Confirm the word alignment and line-start positions against scans on a preselected physical-sheet sample, and repeat in independent source sections and additional sheets. Predefine matching, denominator and paragraph policy. Quantify sparse event uncertainty and clustering; do not treat witness readings as independent copies.",
+  "method": {
+    "inputs": "ZL3b and IT2a fixed SHA-256s and external public bifolio manifest as in K-052-open-2 https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1233; the embedded script validates all three hashes.",
+    "eligibility": "Common Hand 1 P0/P1 loci, equal native token counts, no drawing breaks in either witness, both first slots certain. Keep token positions rather than deleting masked tokens. Select earliest later slot jointly certain and matching each witness first-word EVA-basic glyph length; selection does not use the target glyph. Exactly one comparator per line. Labels and graphics are excluded; paragraphs included with a nonparagraph-start sensitivity. Commas use standard split policy.",
+    "uncertainty": "5,000 sheet-level bootstrap draws per cell with fixed seed 92001. Percentile intervals are descriptive and can include zero; sparse counts make inference fragile. Discovery and reserve use existing public fold hash and are not novel unseen material.",
+    "section_limits": "Reserve is entirely herbal. Discovery pharmaceutical uses three physical sheets with only 1 ckh and 2 cth later hits; text-only has one sheet. These are descriptive, insufficient independent section confirmation.",
+    "reproduction": "Save script as study.py and run PYTHONPATH=/path/to/project python3 study.py /path/to/raw /path/to/bifolio_manifest.json.",
+    "script": "import collections,hashlib,json,random,re,sys\nfrom pathlib import Path\nfrom vs import ivtff\nraw=Path(sys.argv[1]); manifest=Path(sys.argv[2]); OUT={}\nfor name,h in [('ZL3b-n.txt','bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc'),('IT2a-n.txt','7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5')]:assert hashlib.sha256((raw/name).read_bytes()).hexdigest()==h\nassert hashlib.sha256(manifest.read_bytes()).hexdigest()=='998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72'\nm=json.loads(manifest.read_text()); group={r['page_name']:str(r['representative_numeric_folio']) for r in m['page_records']}\ndef sheetfold(s):return int.from_bytes(hashlib.sha256(('voynich-bifolio-408-v3:'+s).encode()).digest()[:8],'big')%10\ndef parse(name):\n path=raw/name; graphics=set()\n for line in path.read_text().splitlines():\n  q=ivtff.LINE_RE.match(line)\n  if q and ('<->' in q.group(6) or '<~>' in q.group(6)):graphics.add(q.group(1)+'.'+q.group(2))\n return {l.id:(p,l) for p in ivtff.parse(path) for l in p.lines if l.unit=='P' and l.subtype in ('0','1')},graphics\nz,zg=parse('ZL3b-n.txt'); t,tg=parse('IT2a-n.txt'); rows=[]; exclusions=collections.Counter()\ndef valid(w):return re.fullmatch('[a-z]+',w) is not None\ndef glen(w):return len(ivtff.segment(w,'eva-basic'))\nfor loc in sorted(z.keys() & t.keys()):\n p,a=z[loc]; q,b=t[loc]\n if p.hand!='1' or q.hand!='1':continue\n if loc in zg or loc in tg:exclusions['graphics']+=1;continue\n if len(a.words)!=len(b.words):exclusions['unequal_slot_counts']+=1;continue\n if not a.words or not valid(a.words[0]) or not valid(b.words[0]):exclusions['first_masked']+=1;continue\n eligible=[i for i in range(1,len(a.words)) if valid(a.words[i]) and valid(b.words[i]) and glen(a.words[i])==glen(a.words[0]) and glen(b.words[i])==glen(b.words[0])]\n if not eligible:exclusions['no_joint_length_match']+=1;continue\n j=eligible[0];sheet=group[p.id]\n rows.append({'locus':loc,'sheet':sheet,'fold':'reserve' if sheetfold(sheet) in (0,1,2) else 'discovery','section':p.section,'paragraph_start':a.para_start or b.para_start,'position':j+1,'zl':(a.words[0],a.words[j]),'it':(b.words[0],b.words[j])})\ndef summarize(rs,view,glyph):\n groups=collections.defaultdict(list)\n for r in rs:\n  first,later=r[view]; groups[r['sheet']].append((int(first.startswith(glyph)),int(later.startswith(glyph))))\n if not groups:return None\n first=sum(a for pairs in groups.values() for a,b in pairs); later=sum(b for pairs in groups.values() for a,b in pairs)\n delta=(first-later)/len(rs)\n rng=random.Random(92001); ss=sorted(groups); vals=[]\n for _ in range(5000):\n  selected=[groups[rng.choice(ss)] for i in ss]; n=sum(map(len,selected)); vals.append(sum(a-b for group in selected for a,b in group)/n)\n vals.sort()\n return {'lines':len(rs),'sheets':len(ss),'first':first,'later':later,'difference_per_100':round(100*delta,3),'sheet_bootstrap_95_per_100':[round(100*vals[124],3),round(100*vals[4874],3)]}\nfor fold in ('discovery','reserve'):\n rs=[r for r in rows if r['fold']==fold]; OUT[fold]={'lines':len(rs),'sheets':len(set(r['sheet'] for r in rs)),'sections':{s:{'lines':sum(r['section']==s for r in rs),'sheets':len({r['sheet'] for r in rs if r['section']==s})} for s in sorted({r['section'] for r in rs})},'all':{},'nonparagraph':{}}\n for sec in OUT[fold]['sections']:\n  subset=[r for r in rs if r['section']==sec]\n  if len({r['sheet'] for r in subset})>=2:\n   OUT[fold]['sections'][sec]['descriptive']={v+'_'+g:summarize(subset,v,g) for v in ('zl','it') for g in ('ckh','cth')}\n for policy,subset in [('all',rs),('nonparagraph',[r for r in rs if not r['paragraph_start']])]:\n  for v in ('zl','it'):\n   for g in ('ckh','cth'):OUT[fold][policy][v+'_'+g]=summarize(subset,v,g)\nOUT['exclusions']=dict(exclusions)\nprint(json.dumps(OUT,indent=2,sort_keys=True))\n"
+  },
+  "results": {
+    "discovery": {
+      "all": {
+        "it_ckh": {
+          "difference_per_100": -1.481,
+          "first": 0,
+          "later": 4,
+          "lines": 270,
+          "sheet_bootstrap_95_per_100": [
+            -2.871,
+            -0.355
+          ],
+          "sheets": 18
+        },
+        "it_cth": {
+          "difference_per_100": -4.444,
+          "first": 0,
+          "later": 12,
+          "lines": 270,
+          "sheet_bootstrap_95_per_100": [
+            -6.637,
+            -2.449
+          ],
+          "sheets": 18
+        },
+        "zl_ckh": {
+          "difference_per_100": -1.481,
+          "first": 0,
+          "later": 4,
+          "lines": 270,
+          "sheet_bootstrap_95_per_100": [
+            -2.871,
+            -0.355
+          ],
+          "sheets": 18
+        },
+        "zl_cth": {
+          "difference_per_100": -4.074,
+          "first": 0,
+          "later": 11,
+          "lines": 270,
+          "sheet_bootstrap_95_per_100": [
+            -6.28,
+            -2.174
+          ],
+          "sheets": 18
+        }
+      },
+      "lines": 270,
+      "nonparagraph": {
+        "it_ckh": {
+          "difference_per_100": -1.709,
+          "first": 0,
+          "later": 4,
+          "lines": 234,
+          "sheet_bootstrap_95_per_100": [
+            -3.252,
+            -0.415
+          ],
+          "sheets": 18
+        },
+        "it_cth": {
+          "difference_per_100": -5.128,
+          "first": 0,
+          "later": 12,
+          "lines": 234,
+          "sheet_bootstrap_95_per_100": [
+            -7.805,
+            -2.756
+          ],
+          "sheets": 18
+        },
+        "zl_ckh": {
+          "difference_per_100": -1.709,
+          "first": 0,
+          "later": 4,
+          "lines": 234,
+          "sheet_bootstrap_95_per_100": [
+            -3.252,
+            -0.415
+          ],
+          "sheets": 18
+        },
+        "zl_cth": {
+          "difference_per_100": -4.701,
+          "first": 0,
+          "later": 11,
+          "lines": 234,
+          "sheet_bootstrap_95_per_100": [
+            -7.391,
+            -2.415
+          ],
+          "sheets": 18
+        }
+      },
+      "sections": {
+        "H": {
+          "descriptive": {
+            "it_ckh": {
+              "difference_per_100": -1.105,
+              "first": 0,
+              "later": 2,
+              "lines": 181,
+              "sheet_bootstrap_95_per_100": [
+                -2.762,
+                0.0
+              ],
+              "sheets": 15
+            },
+            "it_cth": {
+              "difference_per_100": -4.972,
+              "first": 0,
+              "later": 9,
+              "lines": 181,
+              "sheet_bootstrap_95_per_100": [
+                -7.345,
+                -2.404
+              ],
+              "sheets": 15
+            },
+            "zl_ckh": {
+              "difference_per_100": -1.105,
+              "first": 0,
+              "later": 2,
+              "lines": 181,
+              "sheet_bootstrap_95_per_100": [
+                -2.762,
+                0.0
+              ],
+              "sheets": 15
+            },
+            "zl_cth": {
+              "difference_per_100": -4.42,
+              "first": 0,
+              "later": 8,
+              "lines": 181,
+              "sheet_bootstrap_95_per_100": [
+                -6.931,
+                -1.818
+              ],
+              "sheets": 15
+            }
+          },
+          "lines": 181,
+          "sheets": 15
+        },
+        "P": {
+          "descriptive": {
+            "it_ckh": {
+              "difference_per_100": -1.316,
+              "first": 0,
+              "later": 1,
+              "lines": 76,
+              "sheet_bootstrap_95_per_100": [
+                -3.226,
+                0.0
+              ],
+              "sheets": 3
+            },
+            "it_cth": {
+              "difference_per_100": -2.632,
+              "first": 0,
+              "later": 2,
+              "lines": 76,
+              "sheet_bootstrap_95_per_100": [
+                -11.111,
+                0.0
+              ],
+              "sheets": 3
+            },
+            "zl_ckh": {
+              "difference_per_100": -1.316,
+              "first": 0,
+              "later": 1,
+              "lines": 76,
+              "sheet_bootstrap_95_per_100": [
+                -3.226,
+                0.0
+              ],
+              "sheets": 3
+            },
+            "zl_cth": {
+              "difference_per_100": -2.632,
+              "first": 0,
+              "later": 2,
+              "lines": 76,
+              "sheet_bootstrap_95_per_100": [
+                -11.111,
+                0.0
+              ],
+              "sheets": 3
+            }
+          },
+          "lines": 76,
+          "sheets": 3
+        },
+        "T": {
+          "lines": 13,
+          "sheets": 1
+        }
+      },
+      "sheets": 18
+    },
+    "exclusions": {
+      "first_masked": 15,
+      "graphics": 460,
+      "no_joint_length_match": 304,
+      "unequal_slot_counts": 272
+    },
+    "reserve": {
+      "all": {
+        "it_ckh": {
+          "difference_per_100": -1.493,
+          "first": 0,
+          "later": 2,
+          "lines": 134,
+          "sheet_bootstrap_95_per_100": [
+            -3.472,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "it_cth": {
+          "difference_per_100": -4.478,
+          "first": 1,
+          "later": 7,
+          "lines": 134,
+          "sheet_bootstrap_95_per_100": [
+            -8.982,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "zl_ckh": {
+          "difference_per_100": -1.493,
+          "first": 0,
+          "later": 2,
+          "lines": 134,
+          "sheet_bootstrap_95_per_100": [
+            -3.472,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "zl_cth": {
+          "difference_per_100": -4.478,
+          "first": 1,
+          "later": 7,
+          "lines": 134,
+          "sheet_bootstrap_95_per_100": [
+            -8.982,
+            0.0
+          ],
+          "sheets": 9
+        }
+      },
+      "lines": 134,
+      "nonparagraph": {
+        "it_ckh": {
+          "difference_per_100": -1.724,
+          "first": 0,
+          "later": 2,
+          "lines": 116,
+          "sheet_bootstrap_95_per_100": [
+            -4.0,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "it_cth": {
+          "difference_per_100": -5.172,
+          "first": 1,
+          "later": 7,
+          "lines": 116,
+          "sheet_bootstrap_95_per_100": [
+            -10.526,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "zl_ckh": {
+          "difference_per_100": -1.724,
+          "first": 0,
+          "later": 2,
+          "lines": 116,
+          "sheet_bootstrap_95_per_100": [
+            -4.0,
+            0.0
+          ],
+          "sheets": 9
+        },
+        "zl_cth": {
+          "difference_per_100": -5.172,
+          "first": 1,
+          "later": 7,
+          "lines": 116,
+          "sheet_bootstrap_95_per_100": [
+            -10.526,
+            0.0
+          ],
+          "sheets": 9
+        }
+      },
+      "sections": {
+        "H": {
+          "descriptive": {
+            "it_ckh": {
+              "difference_per_100": -1.493,
+              "first": 0,
+              "later": 2,
+              "lines": 134,
+              "sheet_bootstrap_95_per_100": [
+                -3.472,
+                0.0
+              ],
+              "sheets": 9
+            },
+            "it_cth": {
+              "difference_per_100": -4.478,
+              "first": 1,
+              "later": 7,
+              "lines": 134,
+              "sheet_bootstrap_95_per_100": [
+                -8.982,
+                0.0
+              ],
+              "sheets": 9
+            },
+            "zl_ckh": {
+              "difference_per_100": -1.493,
+              "first": 0,
+              "later": 2,
+              "lines": 134,
+              "sheet_bootstrap_95_per_100": [
+                -3.472,
+                0.0
+              ],
+              "sheets": 9
+            },
+            "zl_cth": {
+              "difference_per_100": -4.478,
+              "first": 1,
+              "later": 7,
+              "lines": 134,
+              "sheet_bootstrap_95_per_100": [
+                -8.982,
+                0.0
+              ],
+              "sheets": 9
+            }
+          },
+          "lines": 134,
+          "sheets": 9
+        }
+      },
+      "sheets": 9
+    }
+  }
+}

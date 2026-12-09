@@ -1,0 +1,424 @@
+{
+  "title": "Page-slot shuffling separates a position-only generator from a directed-ring control in a small pilot",
+  "program": "J",
+  "hard": true,
+  "on_path": true,
+  "statement": "Partial response to P-J-053: test a position-conditional null without manuscript text, using 12 independent seeds 9200–9211 for each of two synthetic generators. Each document has 50 pages, ten ten-token lines per page and 5,000 tokens. The position-only process draws independently from three disjoint 20-type uniform vocabularies in line positions 1–3, 4–7 and 8–10. The directed-ring process starts each line uniformly among 80 types, then advances cyclically within its eight-type ring with probability .82 or independently redraws uniformly otherwise. These are newly specified simplified controls, not an exact reproduction of the earlier control suite. Apply the released directional-pairs statistic: remove all types tied at the highest count, compress the remaining words in each line, count unequal pairs at distances 1–3 and report the fraction of observed unordered types whose directional count difference is strictly greater than five. Compare 99 independent null draws at add-one upper-tail p <= .05. The slot null independently permutes each exact position among the ten lines of each page, preserving each page-slot vocabulary inventory; the line null independently shuffles each line, preserving each line inventory but destroying the position profile. Different fixed random seed schedules are used per null. Slot versus line rejections were 0/12 versus 12/12 for position-only documents, and 12/12 versus 12/12 for the directed rings. All 24 documents and all draws retained at least 30 tokens and 30 unordered pair types; zero draws were identical to their input. The maximum-count tie removed one type in all 12 position-only documents and 1–3 types in the ring documents. Independently compare the optimized count to the literal released DSL functions at commit 938fd2e811f7d66ad6bb3058f05de3e6802d25b7 on all 24 observed documents; all numerators, denominators, token counts and removed-type counts match. Rejections under the slot null on the ring process measure power against this fixed alternative, not type-I error. These small samples have wide uncertainty (Wilson 95% intervals are approximately [0, .242] for 0/12 and [.758, 1] for 12/12); they do not establish validity for real pages with variable line length, unequal inventories, position-dependent topics or heterogeneous cipher assignments.",
+  "check": "Save the included script as /tmp/voy-j53/pilot.py, run with Python 3.13.5 and NumPy 2.5.4, and compare its result JSON with the embedded results. Verify the 24 observed counts against vs/dsl.py::_directional_pair_counts at commit 938fd2e811f7d66ad6bb3058f05de3e6802d25b7. Before applying the null to manuscript witnesses, predefine a slot correspondence for unequal lines and pages, assess position-conditioned exchangeability, and test source-separated layout-matched, topical and multi-homophone cipher controls with held-out parameter choices.",
+  "pilot_script": "import json,math,numpy as np\nP,L,W,N=50,10,10,80\n\ndef doc(kind,seed):\n rng=np.random.default_rng(seed)\n if kind=='template':\n  x=np.empty((P,L,W),dtype=np.int16)\n  for k in range(W):\n   start=0 if k<3 else 20 if k<7 else 40\n   x[:,:,k]=rng.integers(start,start+20,size=(P,L))\n  return x\n x=np.empty((P,L,W),dtype=np.int16);x[:,:,0]=rng.integers(0,N,size=(P,L))\n for k in range(1,W):\n  prev=x[:,:,k-1];advance=(prev//8)*8+(prev+1)%8\n  x[:,:,k]=np.where(rng.random((P,L))<.82,advance,rng.integers(0,N,size=(P,L)))\n return x\n\ndef score(x):\n cnt=np.bincount(x.ravel(),minlength=N); stop=np.flatnonzero(cnt==cnt.max()); r=x.reshape(-1,W); mask=np.isin(r,stop); kept=int((~mask).sum()); order=np.argsort(mask,axis=1,kind='stable'); words=np.take_along_axis(r,order,axis=1); lens=(~mask).sum(axis=1);d=np.zeros((N,N),dtype=np.int32)\n for lag in (1,2,3):\n  pos=np.arange(W-lag)[None,:]; valid=pos+lag<lens[:,None]; aa=words[:,:-lag];bb=words[:,lag:];valid &= aa!=bb;np.add.at(d,(aa[valid],bb[valid]),1)\n tri=np.triu_indices(N,1);f=d[tri];b=d.T[tri];den=int(((f+b)>0).sum());num=int((np.abs(f-b)>5).sum());return (num,den,kept,len(stop))\n\ndef null(x,mode,rng):\n y=x.copy()\n if mode=='slot':\n  for p in range(P):\n   for j in range(W): y[p,:,j]=rng.permutation(x[p,:,j])\n else:\n  for p in range(P):\n   for l in range(L): y[p,l,:]=rng.permutation(x[p,l,:])\n return y\n\nout={}\nfor kind in ('template','ring'):\n rows=[]\n for seed in range(9200,9212):\n  x=doc(kind,seed);a,b,kept,stops=score(x);assert kept>=30 and b>=30\n  result={'seed':seed,'observed':[a,b,kept,stops]}\n  for mode,nseed in [('slot',1100),('line',1200)]:\n   rng=np.random.default_rng(nseed+seed);ge=0;inert=0\n   for _ in range(99):\n    y=null(x,mode,rng);c,d,_,_=score(y);assert d>=30\n    ge+=(c*b>=a*d);inert+=np.array_equal(y,x)\n   result[mode]={'upper_tail':(ge+1)/100,'inert':inert}\n  rows.append(result)\n out[kind]=rows\n print(kind,{mode:sum(z[mode]['upper_tail']<=.05 for z in rows) for mode in ('slot','line')},flush=True)\nwith open('/tmp/voy-j53/results.json','w') as f:json.dump(out,f,indent=2)\n",
+  "pilot_sha256": "372319df0dc04320611d0fab77e879da0b76d38f5918000c05c2031cd2ca7a00",
+  "results": {
+    "template": [
+      {
+        "seed": 9200,
+        "observed": [
+          640,
+          1319,
+          4884,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.55,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9201,
+        "observed": [
+          617,
+          1313,
+          4876,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.87,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9202,
+        "observed": [
+          651,
+          1323,
+          4879,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.21,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9203,
+        "observed": [
+          630,
+          1322,
+          4883,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.91,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9204,
+        "observed": [
+          646,
+          1319,
+          4890,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.13,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9205,
+        "observed": [
+          641,
+          1320,
+          4885,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.29,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9206,
+        "observed": [
+          655,
+          1320,
+          4883,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.11,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9207,
+        "observed": [
+          640,
+          1315,
+          4882,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.29,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9208,
+        "observed": [
+          648,
+          1320,
+          4880,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.15,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9209,
+        "observed": [
+          639,
+          1321,
+          4881,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.71,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9210,
+        "observed": [
+          656,
+          1322,
+          4878,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.06,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9211,
+        "observed": [
+          631,
+          1323,
+          4882,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.91,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      }
+    ],
+    "ring": [
+      {
+        "seed": 9200,
+        "observed": [
+          231,
+          2121,
+          4772,
+          3
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9201,
+        "observed": [
+          237,
+          2125,
+          4918,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9202,
+        "observed": [
+          237,
+          2184,
+          4922,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9203,
+        "observed": [
+          238,
+          2224,
+          4927,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9204,
+        "observed": [
+          234,
+          2112,
+          4836,
+          2
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9205,
+        "observed": [
+          237,
+          2155,
+          4920,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9206,
+        "observed": [
+          237,
+          2166,
+          4916,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9207,
+        "observed": [
+          231,
+          2094,
+          4842,
+          2
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9208,
+        "observed": [
+          238,
+          2230,
+          4914,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9209,
+        "observed": [
+          238,
+          2152,
+          4921,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9210,
+        "observed": [
+          237,
+          2174,
+          4913,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      },
+      {
+        "seed": 9211,
+        "observed": [
+          238,
+          2126,
+          4922,
+          1
+        ],
+        "slot": {
+          "upper_tail": 0.01,
+          "inert": 0
+        },
+        "line": {
+          "upper_tail": 0.01,
+          "inert": 0
+        }
+      }
+    ]
+  }
+}

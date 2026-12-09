@@ -90,5 +90,41 @@ class FetchRetryTests(unittest.TestCase):
         sleep.assert_not_called()
 
 
+    def test_gutenberg_timeout_uses_verified_mirror(self):
+        entry = {"id": "book", "url": "https://gutenberg.pglaf.org/4/8/8/8/48888/48888-0.txt",
+                 "sha256": hashlib.sha256(self.content).hexdigest()}
+        self.target.parent.mkdir()
+        with patch("urllib.request.urlopen", side_effect=[TimeoutError("read timeout"), io.BytesIO(self.content)]) as urlopen:
+            self.assertEqual(fetch._download_pin(entry, str(self.target), False), entry["sha256"])
+        self.assertEqual(self.target.read_bytes(), self.content)
+        self.assertEqual(urlopen.call_args_list[0].args[0].full_url,
+                         "https://mirror.csclub.uwaterloo.ca/gutenberg/4/8/8/8/48888/48888-0.txt")
+        self.assertEqual(urlopen.call_args_list[1].args[0].full_url, entry["url"])
+        self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+
+    def test_gutenberg_checksum_mismatch_tries_mirror_without_installing_bad_bytes(self):
+        entry = {"id": "book", "url": "https://gutenberg.pglaf.org/1/2/3/book.txt",
+                 "sha256": hashlib.sha256(self.content).hexdigest()}
+        self.target.parent.mkdir()
+        self.target.write_bytes(b"old")
+        with patch("urllib.request.urlopen", side_effect=[io.BytesIO(b"wrong"), io.BytesIO(self.content)]) as urlopen:
+            self.assertEqual(fetch._download_pin(entry, str(self.target), False), entry["sha256"])
+        self.assertEqual(self.target.read_bytes(), self.content)
+        self.assertEqual(urlopen.call_count, 2)
+        self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+
+    def test_all_gutenberg_mirrors_fail_without_overwriting_existing_file(self):
+        entry = {"id": "book", "url": "https://gutenberg.pglaf.org/1/2/3/book.txt",
+                 "sha256": hashlib.sha256(self.content).hexdigest()}
+        self.target.parent.mkdir()
+        self.target.write_bytes(b"old")
+        attempts = [io.BytesIO(b"wrong"), TimeoutError("mirror"), TimeoutError("last"),
+                    TimeoutError("last"), TimeoutError("last")]
+        with patch("urllib.request.urlopen", side_effect=attempts), patch("vs.fetch.time.sleep"):
+            self.assertNotEqual(fetch._download_pin(entry, str(self.target), False), entry["sha256"])
+        self.assertEqual(self.target.read_bytes(), b"old")
+        self.assertEqual(list(self.target.parent.iterdir()), [self.target])
+
+
 if __name__ == "__main__":
     unittest.main()

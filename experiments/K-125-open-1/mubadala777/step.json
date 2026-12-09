@@ -1,0 +1,3444 @@
+{
+  "title": "Disentangle transcription, illustration metadata and section prediction in the Ferreira classifier",
+  "statement": "The pinned companion builder reproduces all 131,397 tokens in order on all 226 panels from its first public mirror. It pools eighteen witness tags and includes 7,964 tokens from inline editorial comments, including all 4,579 plant and 1,203 figure tokens. The exact pinned four-class slot model reproduces the v1.3 leave-one-panel-out score of 181/225 (80.44%), with one short training-only panel. On the same 224 panels and 52 physical-sheet folds, raw input scores 174/224 (77.68%), identical-source comment removal 165/224 (73.66%), single-witness Takahashi H without comments 161/224 (71.88%), pinned IT 160/224 (71.43%), and pinned ZL 158/224 (70.54%). The paired raw-minus-clean-all difference is +4.02 percentage points (physical-group bootstrap 95% interval -0.93 to +8.81). Appending the two known markers to independently parsed glyph text changes IT by 0 panels and ZL by -1 panel. Held-bifolio categorical baselines combining coarse layout, Currier and hand reach 192/224 (85.71%) in each IVTFF input, with explicit section excluded. Labels are inherited from the companion's folio-range mapping. The metrics quantify predictability of those labels and their sensitivity to input provenance.",
+  "program": "L1",
+  "check": "First reproduce the attached pinned-input and physical-group runs and verify the four versus six class difference in the original comparison. Then freeze an independently verified illustration-based section inventory for mixed and boundary panels and compare recalibrated slot and character models against the same layout, Currier and hand baseline. Use nested physical-sheet exclusion throughout and report per-class confusion and abstention for independently disputed labels.",
+  "on_path": true,
+  "hard": false,
+  "method": {
+    "paper": {
+      "url": "https://aixiv.science/pdf/aixiv.261018.000001v1.3.pdf",
+      "sha256": "313863cdb84118f7e25fd78b7f58755538192d896d0d8d2b4914f890f6709025",
+      "earlier_archive": "https://doi.org/10.5281/zenodo.23430046",
+      "archive_contains": "Earlier paper version reporting 76.44%; the v1.3 paper has no input hash or exact fold inventory."
+    },
+    "companion": "https://github.com/dricardoferreira/voynich-naive-bayes-model/tree/f118efe6ac6be4009b0ebfc3752d97d55a7b6c37",
+    "companion_commit": "f118efe6ac6be4009b0ebfc3752d97d55a7b6c37",
+    "public_mirror": "https://huggingface.co/AbstractPhil/sbert-voynich-translation/resolve/b299fe9b50048f295def659e1351f9a03a635798/voynich_raw.txt",
+    "voynich_swarm_pinned_parser_commit": "9d646370a0b06cc934c567f11941481cbe096a5c",
+    "transcription_independence": "H is Takahashi in the mirrored interlinear archive and IT is a separately pinned representation of Takahashi. ZL is a compiled representation. These comparisons do not assume all versions were authored independently.",
+    "original_comparison_caveat": "The original classifier normalizes six raw section labels to four. The baseline companion compares unnormalized six-domain labels and fits feature dictionaries before leave-one-panel-out. Its positional slots also differ from the main classifier. The three deterministic baseline percentages match v1.3 on the bundled corpus, strengthening the identified source link. The random baseline does not provide a fixed seed; seed 125 gives 163/225 rather than the reported 162/225.",
+    "raw_baselines_companion_sha256": "3023c6d3389d24c65bdd5055de713c40296b67e7182f9b6a8fc2d1034ecc1c5f",
+    "raw_baselines_scikit_learn_version": "1.8.0",
+    "raw_baselines_log": "======================================================================\n AVALIAÇÃO DE LINHAS DE BASE, ABLAÇÃO & PROJEÇÃO ALEATÓRIA ESTOCÁSTICA\n======================================================================\n\n[+] Avaliando Bag-of-Words (Palavras Inteiras)...\n    -> Acurácia LOOCV (Bag-of-Words): 84.89%\n\n[+] Avaliando Character N-Grams (2 a 4 caracteres)...\n    -> Acurácia LOOCV (Character N-Grams): 85.78%\n\n[+] Avaliando Ablação: Bag-of-Slots (Atributos com posições reais)...\n    -> Acurácia LOOCV (Bag-of-Slots): 82.67%\n\n[+] Avaliando Controle: Projeção Aleatória Estocástica de 16 Slots...\n    -> Acurácia LOOCV (Random Slot Baseline Estocástico): 72.44%\n======================================================================\n",
+    "protocol": "Freeze the published v1.3 paper and the public companion commit. Keep published four-domain normalization, 16-slot parser, equal prior and alpha=1. Use the same panels (at least six raw, ZL and IT tokens, physical group present) in every primary arm. Use leave-one-physical-bifolio-out for primary results, and panel-held-out sensitivity on raw, redacted exact source, ZL and IT. Restrict reconstructed IVTFF to parsed lowercase ASCII words of length >=2, preserving preferred alternatives and default split uncertain spaces. Preserve companion token order; use fresh trained vocabulary for each held panel, reproducing in-query defaultdict vocabulary growth exactly. Confirm accelerated grouping by comparison of complete log scores to published class on two preregistered panels per arm. Report accuracy and each confusion matrix, class supports and balanced accuracy.\n\nIsolate effects using exact companion raw, same mirrored source with chevron metadata comments removed before split, and that cleaned source restricted to a single witness. For per-panel same-base controls, append the exact set of companion plant/figure tokens where they occur to both ZL and IT; compare with same number of within-panel sampled glyph tokens (eight deterministic seeds) and with redistributing marker identities among the original marker slots (eight deterministic seeds, preserves panel counts). Append fixed across arms because first-unseen vocabulary growth makes order material. No reference language or hidden-list access. Control outcomes characterize dependence on these inputs and cannot identify the exact v1.3 validation inputs without an archived fold inventory/hashes.\n\nMetadata-only baselines with equal cohort/folds: training majority, log2-width token/line/label counts and paragraph share quintile plus non-P/L text unit, and layout plus hand/Currier. Supplementary known English markers only use count-bins for plant/figure. Use training-only categorical vocabularies, explicit OOV bin, smoothed empirical class prior and alpha=1. Explicit section crosswalk only tabulated as a positive check for relatedness of classification labels. Compare paired accuracy differences by whole-bifolio bootstrap, 2000 fixed resamples, common seed. Holdout labels are inherited from source corpus, not independently annotated iconography.\n",
+    "physical_manifest": {
+      "description": "Same physical group manifest as project K-052 grouping and predecessor PR 1457. Input map goes from page_name to representative_numeric_folio.",
+      "sha256": "998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72",
+      "format": "base64 encoding of gzip of exact JSON bytes",
+      "bytes_gzip_base64": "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"
+    },
+    "reproduce": [
+      "Save the strings below to matching python files, and copy the pinned source files into the workspace layout expected by the scripts. Use Python 3.12.",
+      "python -B reproduce-raw-generator.py RUN_ROOT",
+      "PYTHONHASHSEED=0 python -B reproduce-raw-lofo.py RUN_ROOT",
+      "python -B exact_lsi_ablation.py RUN_ROOT RUN_ROOT/derived",
+      "PYTHONHASHSEED=0 python -B evaluate.py RUN_ROOT/k-125-open-1 RUN_ROOT/repo RUN_ROOT/k146/bifolio_manifest.json RUN_ROOT/derived/matched_lsi_sequences.json"
+    ],
+    "scripts": {
+      "reproduce-raw-generator.py": "import ast\nimport hashlib\nimport io\nimport json\nfrom pathlib import Path\nimport re\nimport sys\n\nrun = Path(sys.argv[1])\narea = run / 'k125-source-protocol'\nmirror = (area / 'mirror-hf.txt').read_bytes()\nassert hashlib.sha256(mirror).hexdigest() == 'b6d1ccf3b3e10e1adda165bb80394b808e25f478ffbf6117f108ac2f19191069'\nraw_generator = (area / 'gerar_corpus_completo.py').read_bytes()\nassert hashlib.sha256(raw_generator).hexdigest() == '7e9a1b09dbd7215db2a41845e2df23cfe4e9b96623d37c2a40f2f58983ba9655'\nbundled = (run / 'k-125-open-1/voynich_corpus.json').read_bytes()\nassert hashlib.sha256(bundled).hexdigest() == 'a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669'\n\nbodies = ast.parse(raw_generator).body\nnames = {'get_section_by_folio', 'build_full_voynich_json'}\nnodes = [n for n in bodies if (isinstance(n, ast.Assign) and n.targets[0].id == 'SECTION_MAPPING') or (isinstance(n, ast.FunctionDef) and n.name in names)]\nassert len(nodes) == 3\n\nclass NonclosingBuffer(io.StringIO):\n    def close(self):\n        pass\n\noutput = NonclosingBuffer()\ndef open_mock(file, mode, encoding):\n    assert (file, mode, encoding) == ('voynich_corpus.json', 'w', 'utf-8')\n    return output\n\nnamespace = {'re': re, 'json': json, 'download_corpus_lines': lambda: mirror.decode('utf-8', errors='ignore').splitlines(), 'open': open_mock}\nexec(compile(ast.Module(body=nodes, type_ignores=[]), '<pinned generator nodes>', 'exec'), namespace)\nnamespace['build_full_voynich_json']()\nresult = output.getvalue().encode('utf-8')\ngenerated_object = json.loads(result)\nbundled_object = json.loads(bundled)\nassert generated_object == bundled_object\nassert tuple(generated_object) == tuple(bundled_object)\nassert all(tuple(generated_object[d]) == tuple(bundled_object[d]) for d in generated_object)\nassert result.splitlines() == bundled.splitlines()\nprint(f'Reconstructed JSON has exactly the same category, folio and token order. Line ending bytes: generated LF {result.count(bytes([10]))}, bundled LF {bundled.count(bytes([10]))}, bundled CRLF {bundled.count(bytes([13, 10]))}.')\nprint(f'Generated SHA-256 {hashlib.sha256(result).hexdigest()}.')\n",
+      "reproduce-raw-lofo.py": "import ast\nimport collections\nimport copy\nimport functools\nimport hashlib\nimport json\nimport math\nfrom pathlib import Path\nimport re\nimport sys\n\nrun = Path(sys.argv[1])\nsource = run / 'k-125-open-1/voynich_naive_bayes_real.py'\ndatafile = run / 'k-125-open-1/voynich_corpus.json'\nfor path, digest in (\n    (source, 'db756d95a221d00fd7c3acd8dd2a195285e7450b17ae397e039a03b691b8fe48'),\n    (datafile, 'a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669'),\n):\n    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest\n\nwanted_definitions = {'FormalVoynichSlotParser', 'RigorousNaiveBayesVoynich', 'normalize_domain'}\nwanted_assignments = {'DOMAIN_MAPPER', 'canonical_domains'}\nmodule = ast.parse(source.read_bytes())\ndefinitions = [node for node in module.body if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name in wanted_definitions]\nassignments = [node for node in module.body if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) and node.targets[0].id in wanted_assignments]\nassert len(definitions) == len(wanted_definitions) and len(assignments) == len(wanted_assignments)\nnamespace = {'re': re, 'math': math, 'defaultdict': collections.defaultdict}\nexec(compile(ast.Module(body=assignments + definitions, type_ignores=[]), str(source), 'exec'), namespace)\nModel = namespace['RigorousNaiveBayesVoynich']\nParser = namespace['FormalVoynichSlotParser']\nParser.parse = functools.cache(Parser.parse)\ncanonical_domains = namespace['canonical_domains']\nnormalize = namespace['normalize_domain']\n\nraw = json.loads(datafile.read_bytes())\npages = [(source_domain, page, words) for source_domain, folios in raw.items() for page, words in folios.items()]\nassert len(pages) == len({page for _, page, _ in pages})\nfull = Model(canonical_domains, alpha=1.0)\nfull.train(raw)\nconfusion = collections.Counter()\npredictions = []\nfor source_domain, page, words in pages:\n    if len(words) <= 5:\n        continue\n    truth = normalize(source_domain)\n    fold = copy.deepcopy(full)\n    for i in range(16):\n        held_counts = collections.Counter(fold.parser.parse(word)[i] or '<NULL>' for word in words)\n        slot = fold.slot_counts[truth][i]\n        for value, n in held_counts.items():\n            slot[value] -= n\n            assert slot[value] >= 0\n            if slot[value] == 0:\n                del slot[value]\n        fold.slot_totals[truth][i] -= len(words)\n    if not predictions or page in {'f84r', 'f116r'}:\n        direct_fold = Model(canonical_domains, alpha=1.0)\n        direct_fold.train({domain: {p: ts for p, ts in folios.items() if p != page} for domain, folios in raw.items()})\n        assert direct_fold.slot_counts == fold.slot_counts and direct_fold.slot_totals == fold.slot_totals\n    _, posterior, _ = fold.evaluate_sequence(words)\n    prediction = max(posterior, key=posterior.get)\n    if not predictions or page in {'f84r', 'f116r'}:\n        assert direct_fold.evaluate_sequence(words)[1] == posterior\n    confusion[truth, prediction] += 1\n    predictions.append({'panel': page, 'truth': truth, 'prediction': prediction})\ncorrect = sum(n for (truth, pred), n in confusion.items() if truth == pred)\nprint(json.dumps({'correct': correct, 'total': len(predictions), 'accuracy': correct / len(predictions), 'training_only': [page for _, page, words in pages if len(words) <= 5], 'confusion': {truth: {prediction: confusion[truth, prediction] for prediction in canonical_domains} for truth in canonical_domains}, 'predictions': predictions}, indent=2))\n",
+      "exact_lsi_ablation.py": "import collections\nimport hashlib\nimport json\nimport re\nimport sys\nfrom pathlib import Path\n\nroot = Path(sys.argv[1])\noutput = Path(sys.argv[2])\nrepo = root / 'repo'\nsys.path.insert(0, str(repo))\nfrom vs import ivtff\n\ninputs = {\n    'bundle': (root/'k-125-open-1/voynich_corpus.json','a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669'),\n    'generator': (root/'k125-source-protocol/gerar_corpus_completo.py','7e9a1b09dbd7215db2a41845e2df23cfe4e9b96623d37c2a40f2f58983ba9655'),\n    'mirror': (root/'k125-source-protocol/mirror-hf.txt','b6d1ccf3b3e10e1adda165bb80394b808e25f478ffbf6117f108ac2f19191069'),\n    'manifest': (root/'k146/bifolio_manifest.json','998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72'),\n    'ZL': (repo/'data/raw/ZL3b-n.txt','bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc'),\n    'IT': (repo/'data/raw/IT2a-n.txt','7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5'),\n}\nfor name, (path, expected) in inputs.items():\n    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, name\nmanifest = json.loads(inputs['manifest'][0].read_text())\ngroups = {record['page_name']:record['representative_numeric_folio'] for record in manifest['page_records']}\nraw_labels = {'Botanical':'Botanical', 'Pharmaceutical':'Pharmaceutical', 'Recipes/Text':'Pharmaceutical', 'Biological/Balneological':'Balneological', 'Astronomical':'Astronomical', 'Cosmological':'Astronomical'}\nlabel_map = {name:range(start,end) for name,start,end in [('Botanical',1,67),('Astronomical',67,74),('Biological/Balneological',75,85),('Cosmological',85,87),('Pharmaceutical',87,103),('Recipes/Text',103,117)]}\noriginal = json.loads(inputs['bundle'][0].read_text())\nlabels = {pid:raw_labels[d] for d, pages in original.items() for pid in pages}\nvariants = {key:{p.id:[w for w in p.words() if re.fullmatch('[a-z]{2,}', w)] for p in ivtff.parse(inputs[key][0])} for key in ('ZL','IT')}\n\npattern = re.compile(r'^(?:<)?f(\\d+)([rv]\\d*)?(?:\\.[^>]+)?(?:>)?[\\s,:\\t]+(.*)$', re.IGNORECASE)\nrecord = re.compile(r'^<f\\d+[rv]\\d*\\.(\\d+[a-z]*),[^>;]*;([^>]+)>')\ncomment = re.compile(r'<![^>]*>')\n\ndef tokenize(content):\n    content = content.replace('.', ' ')\n    content = re.sub(r'\\{[^}]*\\}', '', content)\n    content = re.sub(r'[!?.,\\-+=*\\$@<>%_;\"\\']', ' ', content)\n    return [t.lower().strip() for t in content.split() if t.isalpha() and len(t)>1]\n\nreconstruction = collections.defaultdict(lambda: collections.defaultdict(list))\npooled_without_comments = collections.defaultdict(list)\ntakahashi_without_comments = collections.defaultdict(list)\ntakahashi_with_comments = collections.defaultdict(list)\npooled_comments = collections.defaultdict(list)\ncomment_counts = collections.Counter()\nwitness_records = collections.Counter()\nsource_loci = set()\ntakahashi_loci = collections.Counter()\nfirst_reading = {}\nmissing_keys = []\nmarked_examples = {}\nmirror_lines = inputs['mirror'][0].read_bytes().decode('utf-8',errors='ignore').splitlines()\nassert \"#   H: Takeshi Takahashi's full transcription (see f0.K).\" in mirror_lines\nfor row, line in enumerate(mirror_lines,1):\n    line = line.strip()\n    if not line or line.startswith('#'):\n        continue\n    match = pattern.match(line)\n    if not match:\n        continue\n    number, suffix, content = match.groups()\n    pid = f'f{int(number)}{suffix or \"\"}'\n    section = next((name for name,folios in label_map.items() if int(number) in folios),'Recipes/Text')\n    tokens = tokenize(content)\n    if tokens:\n        reconstruction[section][pid].extend(tokens)\n    clean = tokenize(comment.sub(' ',content))\n    pooled_without_comments[pid].extend(clean)\n    finding = record.match(line)\n    if finding:\n        locus_num, siglum = finding.groups()\n        witness_records[siglum] += 1\n        locus = (pid,locus_num)\n        source_loci.add(locus)\n        if clean and locus not in first_reading:\n            first_reading[locus] = clean\n        if siglum == 'H':\n            takahashi_loci[locus] += 1\n            takahashi_with_comments[pid].extend(tokens)\n            takahashi_without_comments[pid].extend(clean)\n    elif tokens:\n        missing_keys.append((row,pid))\n    for tag in comment.findall(content):\n        tag_tokens = tokenize(tag)\n        pooled_comments[pid].extend(tag_tokens)\n        comment_counts.update(tag_tokens)\n        for marker in ('plant','figure','grove','crease','pond'):\n            if marker in tag_tokens and marker not in marked_examples:\n                marked_examples[marker] = {'line':row,'locus_prefix':line.split('>',1)[0]+'>','comment':tag}\n\nassert reconstruction == original\nassert not missing_keys, missing_keys\nby_page = {pid:ws for panels in reconstruction.values() for pid,ws in panels.items()}\nfirst_without_comments = collections.defaultdict(list)\nfor (pid,_),seq in first_reading.items():\n    first_without_comments[pid].extend(seq)\ncohort = sorted(pid for pid,tokens in by_page.items() if pid in groups and len(tokens)>5 and all(len(variants[key].get(pid,()))>5 for key in ('ZL','IT')))\nmarkers = ('plant','figure')\nsequences = {\n    'raw':by_page,\n    'raw_minus_two_markers':{pid:[w for w in words if w not in markers] for pid,words in by_page.items()},\n    'pooled_matched_lsi_without_comments':pooled_without_comments,\n    'pooled_matched_lsi_comment_only':pooled_comments,\n    'takahashi_h_with_comments':takahashi_with_comments,\n    'takahashi_h_without_comments':takahashi_without_comments,\n    'first_nonempty_lsi_reading_per_locus_without_comments':first_without_comments,\n    'ZL':variants['ZL'],\n    'IT':variants['IT'],\n}\n\nsummary = {\n    'input_hashes':{name:digest for name,(_path,digest) in inputs.items()},\n    'witness_h_verified_in_mirror_header':True,\n    'exact_reconstruction':{'sections':len(original),'panels':len(by_page),'tokens':sum(map(len,by_page.values()))},\n    'source_rows_by_witness':dict(witness_records),\n    'source_loci':len(source_loci),\n    'takahashi_loci':len(takahashi_loci),\n    'takahashi_loci_with_multiple_h_records':sum(n>1 for n in takahashi_loci.values()),\n    'all_panel_inline_comment_token_count':sum(len(v) for v in pooled_comments.values()),\n    'all_panel_removed_token_count':sum(len(v)-len(pooled_without_comments[pid]) for pid,v in by_page.items()),\n    'all_panel_removed_top_tokens':dict(comment_counts.most_common(30)),\n    'all_panel_inline_comment_examples':marked_examples,\n    'cohort_panels':len(cohort),\n    'cohort_bifolios':len({groups[pid] for pid in cohort}),\n    'cohort_panel_counts':dict(collections.Counter(labels[pid] for pid in cohort)),\n    'cohort_modes':{mode:{'tokens':sum(len(by_pid.get(pid,())) for pid in cohort),'panels_nonempty':sum(bool(by_pid.get(pid)) for pid in cohort),'panels_gt5':sum(len(by_pid.get(pid,()))>5 for pid in cohort),'plant':sum(by_pid.get(pid,[]).count('plant') for pid in cohort),'figure':sum(by_pid.get(pid,[]).count('figure') for pid in cohort)} for mode,by_pid in sequences.items()},\n    'all_panel_counts_by_source_section':{section:{'panel_count':len(panels),'raw_tokens':sum(len(by_page[pid]) for pid in panels),'comment_tokens':sum(len(pooled_comments[pid]) for pid in panels)} for section,panels in original.items()},\n}\noutput.mkdir(parents=True,exist_ok=True)\n(output/'matched_lsi_summary.json').write_text(json.dumps(summary,indent=2)+'\\n')\n(output/'matched_lsi_sequences.json').write_text(json.dumps({'mode_names':list(sequences),'pages':[{'id':pid,'sheet':str(groups[pid]),'label':labels[pid], **{mode:seq.get(pid,[]) for mode,seq in sequences.items()}} for pid in cohort]},separators=(',',':'))+'\\n')\nprint(json.dumps(summary,indent=2))\n",
+      "evaluate.py": "\"\"\"Public-source follow-up to K-125-open-1, with exact source-model verification.\"\"\"\nimport ast\nimport hashlib\nimport json\nimport math\nimport random\nimport re\nimport sys\nfrom collections import Counter, defaultdict\nfrom functools import lru_cache\nfrom pathlib import Path\n\ncompanion, repo, manifest, source_variants = map(Path, sys.argv[1:])\nsys.path.insert(0, str(repo))\nfrom vs import ivtff\n\ninputs = {\n    \"model\": (companion / \"voynich_naive_bayes_real.py\",\n              \"db756d95a221d00fd7c3acd8dd2a195285e7450b17ae397e039a03b691b8fe48\"),\n    \"raw\": (companion / \"voynich_corpus.json\",\n            \"a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669\"),\n    \"manifest\": (manifest, \"998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72\"),\n    \"ZL\": (repo / \"data/raw/ZL3b-n.txt\",\n           \"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\"),\n    \"IT\": (repo / \"data/raw/IT2a-n.txt\",\n           \"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\"),\n}\nfor name, (path, expected) in inputs.items():\n    assert hashlib.sha256(path.read_bytes()).hexdigest() == expected, name\n\n# Audited and content-pinned definitions, without running application/import code.\ntree = ast.parse(inputs[\"model\"][0].read_text())\nnames = {\"normalize_domain\", \"FormalVoynichSlotParser\", \"RigorousNaiveBayesVoynich\"}\ndefs = [node for node in tree.body if isinstance(node, (ast.ClassDef, ast.FunctionDef))\n        and node.name in names]\nassert {node.name for node in defs} == names\nmapping = next(node.value for node in tree.body if isinstance(node, ast.Assign)\n               and any(isinstance(target, ast.Name) and target.id == \"DOMAIN_MAPPER\"\n                       for target in node.targets))\nscope = {\"re\": re, \"math\": math, \"defaultdict\": defaultdict,\n         \"DOMAIN_MAPPER\": ast.literal_eval(mapping)}\nexec(compile(ast.Module(body=defs, type_ignores=[]), \"<pinned companion definitions>\", \"exec\"), scope)\nnormalize = scope[\"normalize_domain\"]\nparser = scope[\"FormalVoynichSlotParser\"](16)\nmodel_class = scope[\"RigorousNaiveBayesVoynich\"]\n\nraw = json.loads(inputs[\"raw\"][0].read_text())\npanels = {pid: words for category, data in raw.items() for pid, words in data.items()}\nlabels = {pid: normalize(category) for category, data in raw.items() for pid in data}\ngroups = {record[\"page_name\"]: record[\"representative_numeric_folio\"]\n          for record in json.loads(manifest.read_text())[\"page_records\"]}\npages = {name: {p.id: p for p in ivtff.parse(inputs[name][0])} for name in (\"ZL\", \"IT\")}\nclean = {name: {pid: [w for w in p.words() if re.fullmatch(r\"[a-z]{2,}\", w)]\n                for pid, p in data.items()} for name, data in pages.items()}\neligible = [pid for pid in sorted(panels) if pid in groups and len(panels[pid]) > 5\n            and all(len(clean[name].get(pid, ())) > 5 for name in (\"ZL\", \"IT\"))]\nfolds = defaultdict(list)\nfor pid in eligible:\n    folds[groups[pid]].append(pid)\nfolds = dict(sorted(folds.items()))\ndomains = sorted(set(labels.values()))\nassert len(eligible) == 224 and len(folds) == 52 and len(domains) == 4\nmarkers = {pid: [w for w in panels[pid] if w in (\"plant\", \"figure\")] for pid in eligible}\nassert all(not {\"plant\", \"figure\"}.intersection(clean[name][pid])\n           for pid in eligible for name in (\"ZL\", \"IT\"))\n\n@lru_cache(maxsize=None)\ndef slot_states(word):\n    return tuple(value or \"<NULL>\" for value in parser.parse(word))\n\n\ndef measurements(predictions):\n    confusion = {a: {b: 0 for b in domains} for a in domains}\n    for pid, pred in predictions.items():\n        confusion[labels[pid]][pred] += 1\n    correct = sum(confusion[d][d] for d in domains)\n    return {\n        \"correct\": correct, \"total\": len(predictions), \"accuracy\": correct / len(predictions),\n        \"balanced_accuracy\": sum(confusion[d][d] / sum(confusion[d].values())\n                                 for d in domains if sum(confusion[d].values())) / len(domains),\n        \"confusion_truth_rows\": confusion,\n    }\n\n\ndef evaluate_slots(texts, partitions, condition, verify=True):\n    ids = sorted(pid for fold in partitions for pid in fold)\n    assert all(texts.get(pid) for pid in ids), condition\n    # Keep both the event counts and first occurrence offsets from the original token order.\n    summaries = {}\n    total_counts = {d: [Counter() for _ in range(16)] for d in domains}\n    total_words = Counter()\n    for pid in ids:\n        counts = [Counter() for _ in range(16)]\n        first_positions = [{} for _ in range(16)]\n        for position, word in enumerate(texts[pid]):\n            for slot, state in enumerate(slot_states(word)):\n                counts[slot][state] += 1\n                first_positions[slot].setdefault(state, position)\n        summaries[pid] = list(zip(counts, first_positions))\n        for slot in range(16):\n            total_counts[labels[pid]][slot].update(counts[slot])\n        total_words[labels[pid]] += len(texts[pid])\n\n    predictions = {}\n    score_checks = []\n    for held in partitions:\n        counters = {d: [Counter(counts) for counts in total_counts[d]] for d in domains}\n        words = total_words.copy()\n        for pid in held:\n            words[labels[pid]] -= len(texts[pid])\n            for slot, (counts, _) in enumerate(summaries[pid]):\n                counters[labels[pid]][slot] -= counts\n        assert min(words.values()) > 0\n        for pid in held:\n            length = len(texts[pid])\n            scores = {}\n            for d in domains:\n                score = -math.log(len(domains))\n                for slot, (test, first_positions) in enumerate(summaries[pid]):\n                    training = counters[d][slot]\n                    numerator = 0.0\n                    unseen = []\n                    for state, count in test.items():\n                        if state in training:\n                            numerator += count * math.log(training[state] + 1)\n                        else:\n                            unseen.append(first_positions[state])\n                    # The pinned evaluator inserts an unseen state at its first lookup,\n                    # immediately increasing that class-slot's denominator.\n                    vocab = len(training)\n                    previous = 0\n                    denominator = 0.0\n                    for position in sorted(unseen):\n                        denominator += (position - previous) * math.log(words[d] + vocab)\n                        previous = position\n                        vocab += 1\n                    denominator += (length - previous) * math.log(words[d] + vocab)\n                    score += numerator - denominator\n                scores[d] = score\n            winner = max(scores, key=scores.get)\n            assert sum(abs(value - scores[winner]) < 1e-8 for value in scores.values()) == 1, (condition, pid)\n            predictions[pid] = winner\n            if verify and pid in {ids[0], max(ids, key=lambda page: len(texts[page]))}:\n                model = model_class(domains, alpha=1.0)\n                dataset = {d: {other: texts[other] for other in ids\n                               if other not in held and labels[other] == d} for d in domains}\n                model.train(dataset)\n                direct, _, _ = model.evaluate_sequence(texts[pid])\n                delta = max(abs(direct[d] - scores[d]) for d in domains)\n                assert delta < 1e-7 and max(direct, key=direct.get) == winner, (condition, pid, delta)\n                score_checks.append({\"panel\": pid, \"max_absolute_log_delta\": delta})\n    return predictions, score_checks\n\n\ndef evaluate_metadata(features):\n    predictions = {}\n    for held in folds.values():\n        train = [pid for pid in eligible if pid not in held]\n        vocabulary = [set(values) for values in zip(*(features[pid] for pid in train))]\n        training_domains = Counter(labels[pid] for pid in train)\n        count = defaultdict(Counter)\n        for pid in train:\n            for index, value in enumerate(features[pid]):\n                count[labels[pid], index][value] += 1\n        for pid in held:\n            scores = {d: math.log(training_domains[d] + 1) + sum(\n                math.log((count[d, index][v] + 1) / (training_domains[d] + len(vocabulary[index]) + 1))\n                for index, v in enumerate(features[pid])) for d in domains}\n            predictions[pid] = max(scores, key=scores.get)\n    return predictions\n\n\ndef get_layout(name, pid):\n    lines = pages[name][pid].lines\n    paragraphs = sum(line.unit == \"P\" for line in lines)\n    labels_count = sum(line.unit == \"L\" for line in lines)\n    special = any(line.unit not in (\"P\", \"L\") for line in lines)\n    return (len(clean[name][pid]).bit_length(), len(lines).bit_length(),\n            5 * paragraphs // max(1, len(lines)), labels_count.bit_length(), special)\n\n\nlayout = {name: {pid: get_layout(name, pid) for pid in eligible} for name in (\"ZL\", \"IT\")}\nidentifier_fields = {name: {pid: (pages[name][pid].language, pages[name][pid].hand)\n                            for pid in eligible} for name in (\"ZL\", \"IT\")}\npredictions = {\"metadata/majority\": evaluate_metadata({pid: () for pid in eligible}),\n               \"metadata/marker_counts\": evaluate_metadata({pid: tuple(\n                    markers[pid].count(marker).bit_length() for marker in (\"plant\", \"figure\"))\n                    for pid in eligible})}\nfor name in (\"ZL\", \"IT\"):\n    predictions[f\"metadata/{name}/layout\"] = evaluate_metadata(layout[name])\n    predictions[f\"metadata/{name}/hand_currier\"] = evaluate_metadata(identifier_fields[name])\n    predictions[f\"metadata/{name}/layout_hand_currier\"] = evaluate_metadata({\n        pid: layout[name][pid] + identifier_fields[name][pid] for pid in eligible})\n\nvariants = {\"raw\": panels,\n            \"raw_without_two_markers\": {pid: [w for w in panels[pid] if w not in (\"plant\", \"figure\")]\n                                        for pid in eligible},\n            **clean}\nsource = json.loads(source_variants.read_text())\nassert {row[\"id\"] for row in source[\"pages\"]} == set(eligible)\naliases = {\n    \"clean_all\": \"pooled_matched_lsi_without_comments\",\n    \"H_commented\": \"takahashi_h_with_comments\",\n    \"H_clean\": \"takahashi_h_without_comments\",\n    \"first_witness_clean\": \"first_nonempty_lsi_reading_per_locus_without_comments\",\n}\nmirrored = {mode: {row[\"id\"]: row[source_name] for row in source[\"pages\"]}\n            for mode, source_name in aliases.items()}\nsource_support = {}\nfor key, data in mirrored.items():\n    long = {pid for pid in eligible if len(data.get(pid, ())) > 5}\n    retained_folds = [[pid for pid in ids if pid in long] for ids in folds.values()]\n    retained_folds = [ids for ids in retained_folds if ids]\n    source_support[key] = {\"panels\": len(long), \"physical_folds\": len(retained_folds),\n                           \"tokens\": sum(len(data[pid]) for pid in long),\n                           \"class_support\": dict(Counter(labels[pid] for pid in long))}\n    if set(eligible) == long:\n        variants[key] = data\n    elif min(source_support[key][\"class_support\"].values()) > 3 and len(long) >= 180:\n        for comparison, texts in ((key, data), (\"raw\", panels), (\"clean_all\", mirrored[\"clean_all\"]),\n                                  (\"ZL\", clean[\"ZL\"]), (\"IT\", clean[\"IT\"])):\n            condition = f\"witness_matched/{key}/{comparison}\"\n            predictions[condition], _ = evaluate_slots(texts, retained_folds, condition, verify=False)\n\nscore_checks = {}\nfor condition, texts in variants.items():\n    name = f\"bifolio/{condition}\"\n    predictions[name], score_checks[name] = evaluate_slots(texts, list(folds.values()), name)\n    if condition in (\"raw\", \"ZL\", \"IT\", \"clean_all\"):\n        name = f\"panel/{condition}\"\n        predictions[name], score_checks[name] = evaluate_slots(texts, [[pid] for pid in eligible], name)\n\nall_markers = [m for pid in eligible for m in markers[pid]]\nfor name in (\"ZL\", \"IT\"):\n    combined = {pid: clean[name][pid] + markers[pid] for pid in eligible}\n    condition = f\"bifolio/{name}_true_markers\"\n    predictions[condition], score_checks[condition] = evaluate_slots(combined, list(folds.values()), condition)\n    for seed in range(12501, 12509):\n        rng = random.Random(seed)\n        sham = {pid: clean[name][pid] + rng.choices(clean[name][pid], k=len(markers[pid]))\n                for pid in eligible}\n        condition = f\"sham/{name}/own_words/{seed}\"\n        predictions[condition], _ = evaluate_slots(sham, list(folds.values()), condition, verify=False)\n        rng = random.Random(seed)\n        pooled = all_markers.copy()\n        rng.shuffle(pooled)\n        shuffled = iter(pooled)\n        redistrib = {pid: clean[name][pid] + [next(shuffled) for _ in markers[pid]] for pid in eligible}\n        condition = f\"sham/{name}/marker_identities/{seed}\"\n        predictions[condition], _ = evaluate_slots(redistrib, list(folds.values()), condition, verify=False)\n\nresults = {condition: measurements(preds) for condition, preds in predictions.items()}\ncomparisons = [(\"bifolio/raw\", \"bifolio/clean_all\"), (\"bifolio/raw\", \"bifolio/raw_without_two_markers\"),\n               (\"bifolio/H_commented\", \"bifolio/H_clean\"), (\"bifolio/clean_all\", \"bifolio/H_clean\")]\nfor name in (\"ZL\", \"IT\"):\n    comparisons += [(f\"bifolio/{name}_true_markers\", f\"bifolio/{name}\"),\n                    (f\"metadata/{name}/layout_hand_currier\", f\"bifolio/{name}\"),\n                    (f\"bifolio/raw\", f\"bifolio/{name}\")]\nfor key in list(predictions):\n    if key.startswith(\"witness_matched/\") and key.split(\"/\")[1] == key.split(\"/\")[2]:\n        comparisons.append((f\"{key.rsplit('/',1)[0]}/clean_all\", key))\npaired = {}\nfor first, second in comparisons:\n    first_preds, second_preds = predictions[first], predictions[second]\n    assert set(first_preds) == set(second_preds)\n    common_folds = [[pid for pid in ids if pid in first_preds] for ids in folds.values()]\n    common_folds = [ids for ids in common_folds if ids]\n    deltas = [sum(int(first_preds[pid] == labels[pid]) - int(second_preds[pid] == labels[pid])\n                  for pid in ids) for ids in common_folds]\n    sizes = [len(ids) for ids in common_folds]\n    rng = random.Random(125001)\n    boot = []\n    for _ in range(2000):\n        draw = rng.choices(range(len(common_folds)), k=len(common_folds))\n        boot.append(sum(deltas[index] for index in draw) / sum(sizes[index] for index in draw))\n    boot.sort()\n    paired[f\"{first} - {second}\"] = {\"estimate\": sum(deltas) / sum(sizes),\n                                    \"sheet_bootstrap_95\": [boot[49], boot[1949]]}\n\nsection_map = dict(zip(\"HAZCBPST\", [\"Botanical\", \"Astronomical\", \"Astronomical\", \"Astronomical\",\n                                  \"Balneological\", \"Pharmaceutical\", \"Pharmaceutical\", \"Pharmaceutical\"]))\noutput = {\"domains\": domains, \"eligible_panels\": len(eligible), \"sheet_folds\": len(folds),\n          \"label_support\": dict(Counter(labels[pid] for pid in eligible)),\n          \"token_counts_full_match\": {name: sum(len(data[pid]) for pid in eligible)\n                                      for name, data in variants.items()},\n          \"marked_panels\": sum(bool(markers[pid]) for pid in eligible),\n          \"raw_marker_counts\": dict(Counter(all_markers)), \"mirrored_variant_support\": source_support,\n          \"section_crosswalk_correct\": {name: sum(section_map.get(pages[name][pid].section) == labels[pid]\n                                                   for pid in eligible) for name in (\"ZL\", \"IT\")},\n          \"source_model_checks\": score_checks, \"accuracy\": results, \"paired\": paired}\nprint(json.dumps(output, indent=2, sort_keys=True))\n"
+    }
+  },
+  "results": {
+    "source_trace": {
+      "input_hashes": {
+        "bundle": "a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669",
+        "generator": "7e9a1b09dbd7215db2a41845e2df23cfe4e9b96623d37c2a40f2f58983ba9655",
+        "mirror": "b6d1ccf3b3e10e1adda165bb80394b808e25f478ffbf6117f108ac2f19191069",
+        "manifest": "998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72",
+        "ZL": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+        "IT": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5"
+      },
+      "witness_h_verified_in_mirror_header": true,
+      "exact_reconstruction": {
+        "sections": 6,
+        "panels": 226,
+        "tokens": 131397
+      },
+      "source_rows_by_witness": {
+        "H": 5216,
+        "C": 2550,
+        "F": 4074,
+        "N": 28,
+        "U": 1889,
+        "D": 42,
+        "X": 37,
+        "J": 15,
+        "G": 446,
+        "V": 1833,
+        "Z": 7,
+        "R": 31,
+        "K": 209,
+        "Q": 5,
+        "L": 205,
+        "P": 2,
+        "I": 1,
+        "T": 568
+      },
+      "source_loci": 5221,
+      "takahashi_loci": 5216,
+      "takahashi_loci_with_multiple_h_records": 0,
+      "all_panel_inline_comment_token_count": 7964,
+      "all_panel_removed_token_count": 7964,
+      "all_panel_removed_top_tokens": {
+        "plant": 4579,
+        "figure": 1203,
+        "grove": 571,
+        "was": 331,
+        "crease": 159,
+        "fold": 142,
+        "label": 127,
+        "pond": 85,
+        "star": 52,
+        "gap": 51,
+        "barrel": 32,
+        "dressed": 31,
+        "tail": 29,
+        "with": 29,
+        "no": 27,
+        "male": 24,
+        "diagram": 18,
+        "blot": 16,
+        "cl": 12,
+        "right": 12,
+        "justified": 12,
+        "spray": 12,
+        "root": 12,
+        "of": 10,
+        "hole": 10,
+        "ol": 9,
+        "gutter": 9,
+        "sync": 8,
+        "page": 7,
+        "curled": 7
+      },
+      "all_panel_inline_comment_examples": {
+        "plant": {
+          "line": 2384,
+          "locus_prefix": "<f1v.1,@P0;H>",
+          "comment": "<!plant>"
+        },
+        "grove": {
+          "line": 14433,
+          "locus_prefix": "<f67r2.12,&L0;V>",
+          "comment": "<!Grove's CL.1>"
+        },
+        "crease": {
+          "line": 15946,
+          "locus_prefix": "<f68r3.1,@Cc;H>",
+          "comment": "<!crease>"
+        },
+        "figure": {
+          "line": 20817,
+          "locus_prefix": "<f75r.1,@P0;H>",
+          "comment": "<!figure>"
+        },
+        "pond": {
+          "line": 21462,
+          "locus_prefix": "<f75v.60,@P1;H>",
+          "comment": "<!pond>"
+        }
+      },
+      "cohort_panels": 224,
+      "cohort_bifolios": 52,
+      "cohort_panel_counts": {
+        "Pharmaceutical": 55,
+        "Botanical": 117,
+        "Astronomical": 32,
+        "Balneological": 20
+      },
+      "cohort_modes": {
+        "raw": {
+          "tokens": 131389,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 4579,
+          "figure": 1203
+        },
+        "raw_minus_two_markers": {
+          "tokens": 125607,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        },
+        "pooled_matched_lsi_without_comments": {
+          "tokens": 123425,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        },
+        "pooled_matched_lsi_comment_only": {
+          "tokens": 7964,
+          "panels_nonempty": 175,
+          "panels_gt5": 166,
+          "plant": 4579,
+          "figure": 1203
+        },
+        "takahashi_h_with_comments": {
+          "tokens": 40302,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 1357,
+          "figure": 301
+        },
+        "takahashi_h_without_comments": {
+          "tokens": 38373,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        },
+        "first_nonempty_lsi_reading_per_locus_without_comments": {
+          "tokens": 38386,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        },
+        "ZL": {
+          "tokens": 36813,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        },
+        "IT": {
+          "tokens": 36985,
+          "panels_nonempty": 224,
+          "panels_gt5": 224,
+          "plant": 0,
+          "figure": 0
+        }
+      },
+      "all_panel_counts_by_source_section": {
+        "Botanical": {
+          "panel_count": 118,
+          "raw_tokens": 42638,
+          "comment_tokens": 3924
+        },
+        "Astronomical": {
+          "panel_count": 26,
+          "raw_tokens": 10083,
+          "comment_tokens": 1155
+        },
+        "Biological/Balneological": {
+          "panel_count": 20,
+          "raw_tokens": 29957,
+          "comment_tokens": 1503
+        },
+        "Cosmological": {
+          "panel_count": 6,
+          "raw_tokens": 4101,
+          "comment_tokens": 81
+        },
+        "Pharmaceutical": {
+          "panel_count": 32,
+          "raw_tokens": 13167,
+          "comment_tokens": 1281
+        },
+        "Recipes/Text": {
+          "panel_count": 24,
+          "raw_tokens": 31451,
+          "comment_tokens": 20
+        }
+      }
+    },
+    "exact_raw_lofo": {
+      "correct": 181,
+      "total": 225,
+      "accuracy": 0.8044444444444444,
+      "training_only": [
+        "f116v"
+      ],
+      "confusion": {
+        "Botanical": {
+          "Botanical": 97,
+          "Pharmaceutical": 17,
+          "Balneological": 0,
+          "Astronomical": 4
+        },
+        "Pharmaceutical": {
+          "Botanical": 13,
+          "Pharmaceutical": 38,
+          "Balneological": 1,
+          "Astronomical": 3
+        },
+        "Balneological": {
+          "Botanical": 0,
+          "Pharmaceutical": 0,
+          "Balneological": 20,
+          "Astronomical": 0
+        },
+        "Astronomical": {
+          "Botanical": 0,
+          "Pharmaceutical": 6,
+          "Balneological": 0,
+          "Astronomical": 26
+        }
+      },
+      "predictions": [
+        {
+          "panel": "f1r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f1v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f2r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f2v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f3r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f3v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f4r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f4v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f5r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f5v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f6r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f6v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f7r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f7v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f8r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f8v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f9r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f9v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f10r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f10v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f11r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f11v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f13r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f13v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f14r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f14v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f15r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f15v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f16r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f16v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f17r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f17v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f18r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f18v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f19r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f19v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f20r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f20v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f21r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f21v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f22r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f22v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f23r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f23v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f24r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f24v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f25r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f25v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f26r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f26v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f27r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f27v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f28r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f28v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f29r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f29v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f30r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f30v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f31r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f31v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f32r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f32v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f33r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f33v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f34r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f34v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f35r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f35v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f36r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f36v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f37r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f37v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f38r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f38v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f39r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f39v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f40r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f40v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f41r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f41v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f42r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f42v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f43r",
+          "truth": "Botanical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f43v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f44r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f44v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f45r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f45v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f46r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f46v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f47r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f47v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f48r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f48v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f49r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f49v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f50r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f50v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f51r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f51v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f52r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f52v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f53r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f53v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f54r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f54v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f55r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f55v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f56r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f56v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f57r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f57v",
+          "truth": "Botanical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f58r",
+          "truth": "Botanical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f58v",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f65r",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f65v",
+          "truth": "Botanical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f66r",
+          "truth": "Botanical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f66v",
+          "truth": "Botanical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f67r1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f67r2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f67v2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f67v1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68r1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68r2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68r3",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68v3",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68v2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f68v1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f69r",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f69v",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f70r1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f70r2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f70v2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f70v1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f71r",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f71v",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72r1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72r2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72r3",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72v3",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72v2",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f72v1",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f73r",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f73v",
+          "truth": "Astronomical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f75r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f75v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f76r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f76v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f77r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f77v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f78r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f78v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f79r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f79v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f80r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f80v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f81r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f81v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f82r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f82v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f83r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f83v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f84r",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f84v",
+          "truth": "Balneological",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f85r1",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f85r2",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f86v4",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f86v6",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f86v5",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f86v3",
+          "truth": "Astronomical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f87r",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f87v",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f88r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f88v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f89r1",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f89r2",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f89v2",
+          "truth": "Pharmaceutical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f89v1",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f90r1",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f90r2",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f90v2",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f90v1",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f93r",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f93v",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f94r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f94v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f95r1",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f95r2",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f95v2",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f95v1",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f96r",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f96v",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f99r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f99v",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f100r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f100v",
+          "truth": "Pharmaceutical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f101r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f101v",
+          "truth": "Pharmaceutical",
+          "prediction": "Astronomical"
+        },
+        {
+          "panel": "f102r1",
+          "truth": "Pharmaceutical",
+          "prediction": "Botanical"
+        },
+        {
+          "panel": "f102r2",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f102v2",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f102v1",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f103r",
+          "truth": "Pharmaceutical",
+          "prediction": "Balneological"
+        },
+        {
+          "panel": "f103v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f104r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f104v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f105r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f105v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f106r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f106v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f107r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f107v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f108r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f108v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f111r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f111v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f112r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f112v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f113r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f113v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f114r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f114v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f115r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f115v",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        },
+        {
+          "panel": "f116r",
+          "truth": "Pharmaceutical",
+          "prediction": "Pharmaceutical"
+        }
+      ]
+    },
+    "matched_bifolio_comparisons": {
+      "accuracy": {
+        "bifolio/H_clean": {
+          "accuracy": 0.71875,
+          "balanced_accuracy": 0.7453088578088578,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 11
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 5,
+              "Botanical": 21,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 161,
+          "total": 224
+        },
+        "bifolio/H_commented": {
+          "accuracy": 0.7589285714285714,
+          "balanced_accuracy": 0.7879346348096348,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 8,
+              "Balneological": 0,
+              "Botanical": 95,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 7,
+              "Balneological": 3,
+              "Botanical": 16,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 170,
+          "total": 224
+        },
+        "bifolio/IT": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7407634032634033,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 11,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 6,
+              "Botanical": 21,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "bifolio/IT_true_markers": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.713892531080031,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 1,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 15,
+              "Botanical": 0,
+              "Pharmaceutical": 5
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 0,
+              "Botanical": 89,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 0,
+              "Botanical": 14,
+              "Pharmaceutical": 31
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "bifolio/ZL": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7340811965811966,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 92,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 8,
+              "Balneological": 5,
+              "Botanical": 20,
+              "Pharmaceutical": 22
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "bifolio/ZL_true_markers": {
+          "accuracy": 0.7008928571428571,
+          "balanced_accuracy": 0.7026648698523699,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 1,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 15,
+              "Botanical": 0,
+              "Pharmaceutical": 5
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 0,
+              "Botanical": 88,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 0,
+              "Botanical": 16,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 157,
+          "total": 224
+        },
+        "bifolio/clean_all": {
+          "accuracy": 0.7366071428571429,
+          "balanced_accuracy": 0.7658993783993784,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 92,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 4,
+              "Botanical": 17,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 165,
+          "total": 224
+        },
+        "bifolio/first_witness_clean": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7407634032634033,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 11
+            },
+            "Pharmaceutical": {
+              "Astronomical": 6,
+              "Balneological": 5,
+              "Botanical": 21,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "bifolio/raw": {
+          "accuracy": 0.7767857142857143,
+          "balanced_accuracy": 0.806116452991453,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 4,
+              "Balneological": 0,
+              "Botanical": 95,
+              "Pharmaceutical": 18
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 33
+            }
+          },
+          "correct": 174,
+          "total": 224
+        },
+        "bifolio/raw_without_two_markers": {
+          "accuracy": 0.7544642857142857,
+          "balanced_accuracy": 0.7849395396270396,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 3,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 20
+            },
+            "Pharmaceutical": {
+              "Astronomical": 7,
+              "Balneological": 5,
+              "Botanical": 12,
+              "Pharmaceutical": 31
+            }
+          },
+          "correct": 169,
+          "total": 224
+        },
+        "metadata/IT/hand_currier": {
+          "accuracy": 0.75,
+          "balanced_accuracy": 0.7812524281274281,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 6,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 20,
+              "Botanical": 94,
+              "Pharmaceutical": 2
+            },
+            "Pharmaceutical": {
+              "Astronomical": 0,
+              "Balneological": 1,
+              "Botanical": 26,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 168,
+          "total": 224
+        },
+        "metadata/IT/layout": {
+          "accuracy": 0.8035714285714286,
+          "balanced_accuracy": 0.7241173756798757,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 27,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 5
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 11,
+              "Botanical": 1,
+              "Pharmaceutical": 8
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 1,
+              "Botanical": 112,
+              "Pharmaceutical": 3
+            },
+            "Pharmaceutical": {
+              "Astronomical": 7,
+              "Balneological": 2,
+              "Botanical": 16,
+              "Pharmaceutical": 30
+            }
+          },
+          "correct": 180,
+          "total": 224
+        },
+        "metadata/IT/layout_hand_currier": {
+          "accuracy": 0.8571428571428571,
+          "balanced_accuracy": 0.8414408508158508,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 5,
+              "Botanical": 1,
+              "Pharmaceutical": 0
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 19,
+              "Botanical": 1,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 1,
+              "Botanical": 111,
+              "Pharmaceutical": 4
+            },
+            "Pharmaceutical": {
+              "Astronomical": 0,
+              "Balneological": 1,
+              "Botanical": 18,
+              "Pharmaceutical": 36
+            }
+          },
+          "correct": 192,
+          "total": 224
+        },
+        "metadata/ZL/hand_currier": {
+          "accuracy": 0.75,
+          "balanced_accuracy": 0.7812524281274281,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 6,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 20,
+              "Botanical": 94,
+              "Pharmaceutical": 2
+            },
+            "Pharmaceutical": {
+              "Astronomical": 0,
+              "Balneological": 1,
+              "Botanical": 26,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 168,
+          "total": 224
+        },
+        "metadata/ZL/layout": {
+          "accuracy": 0.78125,
+          "balanced_accuracy": 0.6949859168609168,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 10,
+              "Botanical": 2,
+              "Pharmaceutical": 8
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 1,
+              "Botanical": 110,
+              "Pharmaceutical": 5
+            },
+            "Pharmaceutical": {
+              "Astronomical": 7,
+              "Balneological": 3,
+              "Botanical": 16,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 175,
+          "total": 224
+        },
+        "metadata/ZL/layout_hand_currier": {
+          "accuracy": 0.8571428571428571,
+          "balanced_accuracy": 0.8414408508158508,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 5,
+              "Botanical": 1,
+              "Pharmaceutical": 0
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 19,
+              "Botanical": 1,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 1,
+              "Balneological": 1,
+              "Botanical": 111,
+              "Pharmaceutical": 4
+            },
+            "Pharmaceutical": {
+              "Astronomical": 0,
+              "Balneological": 1,
+              "Botanical": 18,
+              "Pharmaceutical": 36
+            }
+          },
+          "correct": 192,
+          "total": 224
+        },
+        "metadata/majority": {
+          "accuracy": 0.5223214285714286,
+          "balanced_accuracy": 0.25,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 0,
+              "Balneological": 0,
+              "Botanical": 32,
+              "Pharmaceutical": 0
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 0,
+              "Botanical": 20,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 0,
+              "Balneological": 0,
+              "Botanical": 117,
+              "Pharmaceutical": 0
+            },
+            "Pharmaceutical": {
+              "Astronomical": 0,
+              "Balneological": 0,
+              "Botanical": 55,
+              "Pharmaceutical": 0
+            }
+          },
+          "correct": 117,
+          "total": 224
+        },
+        "metadata/marker_counts": {
+          "accuracy": 0.5357142857142857,
+          "balanced_accuracy": 0.394493006993007,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 0,
+              "Balneological": 1,
+              "Botanical": 1,
+              "Pharmaceutical": 30
+            },
+            "Balneological": {
+              "Astronomical": 2,
+              "Balneological": 11,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Botanical": {
+              "Astronomical": 0,
+              "Balneological": 0,
+              "Botanical": 99,
+              "Pharmaceutical": 18
+            },
+            "Pharmaceutical": {
+              "Astronomical": 20,
+              "Balneological": 0,
+              "Botanical": 25,
+              "Pharmaceutical": 10
+            }
+          },
+          "correct": 120,
+          "total": 224
+        },
+        "panel/IT": {
+          "accuracy": 0.7366071428571429,
+          "balanced_accuracy": 0.7700247668997668,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 5
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 11,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 3,
+              "Botanical": 21,
+              "Pharmaceutical": 26
+            }
+          },
+          "correct": 165,
+          "total": 224
+        },
+        "panel/ZL": {
+          "accuracy": 0.7410714285714286,
+          "balanced_accuracy": 0.7745702214452215,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 5
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 11
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 4,
+              "Botanical": 19,
+              "Pharmaceutical": 27
+            }
+          },
+          "correct": 166,
+          "total": 224
+        },
+        "panel/clean_all": {
+          "accuracy": 0.7633928571428571,
+          "balanced_accuracy": 0.7972974941724942,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 5
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 93,
+              "Pharmaceutical": 11
+            },
+            "Pharmaceutical": {
+              "Astronomical": 3,
+              "Balneological": 3,
+              "Botanical": 17,
+              "Pharmaceutical": 32
+            }
+          },
+          "correct": 171,
+          "total": 224
+        },
+        "panel/raw": {
+          "accuracy": 0.8035714285714286,
+          "balanced_accuracy": 0.8309804778554779,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 4,
+              "Balneological": 0,
+              "Botanical": 96,
+              "Pharmaceutical": 17
+            },
+            "Pharmaceutical": {
+              "Astronomical": 3,
+              "Balneological": 1,
+              "Botanical": 13,
+              "Pharmaceutical": 38
+            }
+          },
+          "correct": 180,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12501": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7255281177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12502": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7287951631701631,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 15,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12503": {
+          "accuracy": 0.7098214285714286,
+          "balanced_accuracy": 0.7333406177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 159,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12504": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7255281177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12505": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7255281177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12506": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7255281177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12507": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7255281177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/IT/marker_identities/12508": {
+          "accuracy": 0.7098214285714286,
+          "balanced_accuracy": 0.7333406177156176,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 26,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 2,
+              "Botanical": 87,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 2,
+              "Botanical": 14,
+              "Pharmaceutical": 29
+            }
+          },
+          "correct": 159,
+          "total": 224
+        },
+        "sham/IT/own_words/12501": {
+          "accuracy": 0.7098214285714286,
+          "balanced_accuracy": 0.7386266511266512,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 11,
+              "Balneological": 0,
+              "Botanical": 92,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 6,
+              "Balneological": 6,
+              "Botanical": 20,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 159,
+          "total": 224
+        },
+        "sham/IT/own_words/12502": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7455808080808081,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 2,
+              "Botanical": 91,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 25
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "sham/IT/own_words/12503": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7431721056721057,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 9,
+              "Balneological": 2,
+              "Botanical": 92,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 6,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "sham/IT/own_words/12504": {
+          "accuracy": 0.7232142857142857,
+          "balanced_accuracy": 0.7546717171717172,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 91,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 3,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 27
+            }
+          },
+          "correct": 162,
+          "total": 224
+        },
+        "sham/IT/own_words/12505": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7431721056721057,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 11,
+              "Balneological": 0,
+              "Botanical": 92,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 6,
+              "Botanical": 20,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "sham/IT/own_words/12506": {
+          "accuracy": 0.7098214285714286,
+          "balanced_accuracy": 0.7386266511266512,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 92,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 6,
+              "Balneological": 6,
+              "Botanical": 20,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 159,
+          "total": 224
+        },
+        "sham/IT/own_words/12507": {
+          "accuracy": 0.71875,
+          "balanced_accuracy": 0.7477175602175602,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 92,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 25
+            }
+          },
+          "correct": 161,
+          "total": 224
+        },
+        "sham/IT/own_words/12508": {
+          "accuracy": 0.7142857142857143,
+          "balanced_accuracy": 0.7431721056721057,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 1,
+              "Botanical": 92,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 5,
+              "Balneological": 6,
+              "Botanical": 20,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 160,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12501": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12502": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12503": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12504": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12505": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12506": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12507": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/marker_identities/12508": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.718845911033411,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 25,
+              "Balneological": 0,
+              "Botanical": 0,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 17,
+              "Botanical": 0,
+              "Pharmaceutical": 3
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 86,
+              "Pharmaceutical": 16
+            },
+            "Pharmaceutical": {
+              "Astronomical": 10,
+              "Balneological": 1,
+              "Botanical": 16,
+              "Pharmaceutical": 28
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/own_words/12501": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7388986013986014,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 0,
+              "Botanical": 90,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 6,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/ZL/own_words/12502": {
+          "accuracy": 0.7098214285714286,
+          "balanced_accuracy": 0.7410353535353535,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 11,
+              "Balneological": 2,
+              "Botanical": 91,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 7,
+              "Balneological": 6,
+              "Botanical": 18,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 159,
+          "total": 224
+        },
+        "sham/ZL/own_words/12503": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7388986013986014,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 12,
+              "Balneological": 2,
+              "Botanical": 90,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 8,
+              "Balneological": 6,
+              "Botanical": 17,
+              "Pharmaceutical": 24
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/ZL/own_words/12504": {
+          "accuracy": 0.7053571428571429,
+          "balanced_accuracy": 0.7437160062160062,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 2,
+              "Pharmaceutical": 6
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 2,
+              "Botanical": 88,
+              "Pharmaceutical": 14
+            },
+            "Pharmaceutical": {
+              "Astronomical": 4,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 26
+            }
+          },
+          "correct": 158,
+          "total": 224
+        },
+        "sham/ZL/own_words/12505": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.7298076923076924,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 15,
+              "Balneological": 1,
+              "Botanical": 90,
+              "Pharmaceutical": 11
+            },
+            "Pharmaceutical": {
+              "Astronomical": 8,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 22
+            }
+          },
+          "correct": 156,
+          "total": 224
+        },
+        "sham/ZL/own_words/12506": {
+          "accuracy": 0.7008928571428571,
+          "balanced_accuracy": 0.7343531468531469,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 1,
+              "Botanical": 90,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 8,
+              "Balneological": 6,
+              "Botanical": 18,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 157,
+          "total": 224
+        },
+        "sham/ZL/own_words/12507": {
+          "accuracy": 0.7008928571428571,
+          "balanced_accuracy": 0.7343531468531469,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 14,
+              "Balneological": 1,
+              "Botanical": 90,
+              "Pharmaceutical": 12
+            },
+            "Pharmaceutical": {
+              "Astronomical": 9,
+              "Balneological": 6,
+              "Botanical": 17,
+              "Pharmaceutical": 23
+            }
+          },
+          "correct": 157,
+          "total": 224
+        },
+        "sham/ZL/own_words/12508": {
+          "accuracy": 0.6964285714285714,
+          "balanced_accuracy": 0.7298076923076924,
+          "confusion_truth_rows": {
+            "Astronomical": {
+              "Astronomical": 24,
+              "Balneological": 0,
+              "Botanical": 1,
+              "Pharmaceutical": 7
+            },
+            "Balneological": {
+              "Astronomical": 0,
+              "Balneological": 20,
+              "Botanical": 0,
+              "Pharmaceutical": 0
+            },
+            "Botanical": {
+              "Astronomical": 13,
+              "Balneological": 1,
+              "Botanical": 90,
+              "Pharmaceutical": 13
+            },
+            "Pharmaceutical": {
+              "Astronomical": 8,
+              "Balneological": 6,
+              "Botanical": 19,
+              "Pharmaceutical": 22
+            }
+          },
+          "correct": 156,
+          "total": 224
+        }
+      },
+      "domains": [
+        "Astronomical",
+        "Balneological",
+        "Botanical",
+        "Pharmaceutical"
+      ],
+      "eligible_panels": 224,
+      "label_support": {
+        "Astronomical": 32,
+        "Balneological": 20,
+        "Botanical": 117,
+        "Pharmaceutical": 55
+      },
+      "marked_panels": 139,
+      "mirrored_variant_support": {
+        "H_clean": {
+          "class_support": {
+            "Astronomical": 32,
+            "Balneological": 20,
+            "Botanical": 117,
+            "Pharmaceutical": 55
+          },
+          "panels": 224,
+          "physical_folds": 52,
+          "tokens": 38373
+        },
+        "H_commented": {
+          "class_support": {
+            "Astronomical": 32,
+            "Balneological": 20,
+            "Botanical": 117,
+            "Pharmaceutical": 55
+          },
+          "panels": 224,
+          "physical_folds": 52,
+          "tokens": 40302
+        },
+        "clean_all": {
+          "class_support": {
+            "Astronomical": 32,
+            "Balneological": 20,
+            "Botanical": 117,
+            "Pharmaceutical": 55
+          },
+          "panels": 224,
+          "physical_folds": 52,
+          "tokens": 123425
+        },
+        "first_witness_clean": {
+          "class_support": {
+            "Astronomical": 32,
+            "Balneological": 20,
+            "Botanical": 117,
+            "Pharmaceutical": 55
+          },
+          "panels": 224,
+          "physical_folds": 52,
+          "tokens": 38386
+        }
+      },
+      "paired": {
+        "bifolio/H_commented - bifolio/H_clean": {
+          "estimate": 0.04017857142857143,
+          "sheet_bootstrap_95": [
+            -0.01809954751131222,
+            0.09583333333333334
+          ]
+        },
+        "bifolio/IT_true_markers - bifolio/IT": {
+          "estimate": 0.0,
+          "sheet_bootstrap_95": [
+            -0.08962264150943396,
+            0.08898305084745763
+          ]
+        },
+        "bifolio/ZL_true_markers - bifolio/ZL": {
+          "estimate": -0.004464285714285714,
+          "sheet_bootstrap_95": [
+            -0.08968609865470852,
+            0.0776255707762557
+          ]
+        },
+        "bifolio/clean_all - bifolio/H_clean": {
+          "estimate": 0.017857142857142856,
+          "sheet_bootstrap_95": [
+            -0.009523809523809525,
+            0.05405405405405406
+          ]
+        },
+        "bifolio/raw - bifolio/IT": {
+          "estimate": 0.0625,
+          "sheet_bootstrap_95": [
+            0.0,
+            0.12162162162162163
+          ]
+        },
+        "bifolio/raw - bifolio/ZL": {
+          "estimate": 0.07142857142857142,
+          "sheet_bootstrap_95": [
+            0.013333333333333334,
+            0.12962962962962962
+          ]
+        },
+        "bifolio/raw - bifolio/clean_all": {
+          "estimate": 0.04017857142857143,
+          "sheet_bootstrap_95": [
+            -0.009259259259259259,
+            0.0881057268722467
+          ]
+        },
+        "bifolio/raw - bifolio/raw_without_two_markers": {
+          "estimate": 0.022321428571428572,
+          "sheet_bootstrap_95": [
+            -0.0319634703196347,
+            0.07272727272727272
+          ]
+        },
+        "metadata/IT/layout_hand_currier - bifolio/IT": {
+          "estimate": 0.14285714285714285,
+          "sheet_bootstrap_95": [
+            0.027906976744186046,
+            0.2599118942731278
+          ]
+        },
+        "metadata/ZL/layout_hand_currier - bifolio/ZL": {
+          "estimate": 0.15178571428571427,
+          "sheet_bootstrap_95": [
+            0.05,
+            0.25943396226415094
+          ]
+        }
+      },
+      "raw_marker_counts": {
+        "figure": 1203,
+        "plant": 4579
+      },
+      "section_crosswalk_correct": {
+        "IT": 199,
+        "ZL": 199
+      },
+      "sheet_folds": 52,
+      "source_model_checks": {
+        "bifolio/H_clean": [
+          {
+            "max_absolute_log_delta": 1.318767317570746e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 3.092281986027956e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/H_commented": [
+          {
+            "max_absolute_log_delta": 2.000888343900442e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 3.219611244276166e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/IT": [
+          {
+            "max_absolute_log_delta": 1.6825651982799172e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 1.7280399333685637e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/IT_true_markers": [
+          {
+            "max_absolute_log_delta": 1.5006662579253316e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 4.4929038267582655e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/ZL": [
+          {
+            "max_absolute_log_delta": 2.319211489520967e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.346496330574155e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/ZL_true_markers": [
+          {
+            "max_absolute_log_delta": 1.0459189070388675e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.1464074961841106e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/clean_all": [
+          {
+            "max_absolute_log_delta": 1.9917933968827128e-10,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.6666384655982256e-09,
+            "panel": "f111v"
+          }
+        ],
+        "bifolio/first_witness_clean": [
+          {
+            "max_absolute_log_delta": 1.318767317570746e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.255546860396862e-10,
+            "panel": "f111r"
+          }
+        ],
+        "bifolio/raw": [
+          {
+            "max_absolute_log_delta": 1.9826984498649836e-10,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.0081643015146255e-09,
+            "panel": "f111v"
+          }
+        ],
+        "bifolio/raw_without_two_markers": [
+          {
+            "max_absolute_log_delta": 2.582964953035116e-10,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 5.114998202770948e-09,
+            "panel": "f111v"
+          }
+        ],
+        "panel/IT": [
+          {
+            "max_absolute_log_delta": 1.6825651982799172e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 1.7280399333685637e-10,
+            "panel": "f111r"
+          }
+        ],
+        "panel/ZL": [
+          {
+            "max_absolute_log_delta": 2.319211489520967e-11,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.346496330574155e-10,
+            "panel": "f111r"
+          }
+        ],
+        "panel/clean_all": [
+          {
+            "max_absolute_log_delta": 1.9917933968827128e-10,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 4.6966306399554014e-09,
+            "panel": "f111v"
+          }
+        ],
+        "panel/raw": [
+          {
+            "max_absolute_log_delta": 1.9826984498649836e-10,
+            "panel": "f100r"
+          },
+          {
+            "max_absolute_log_delta": 2.0081643015146255e-09,
+            "panel": "f111v"
+          }
+        ]
+      },
+      "token_counts_full_match": {
+        "H_clean": 38373,
+        "H_commented": 40302,
+        "IT": 36985,
+        "ZL": 36813,
+        "clean_all": 123425,
+        "first_witness_clean": 38386,
+        "raw": 131389,
+        "raw_without_two_markers": 125607
+      }
+    },
+    "limitations": [
+      "Removing all comments holds the companion mirror and parsing rules fixed, but changes the token sequence and count. Raw versus clean IVTFF also changes segmentation and the witness selection.",
+      "Append-back preserves the true marker identities per panel but not their positions; within-query vocabulary expansion makes order material. Count-preserving shams and class confusion are retained.",
+      "The source raw experiment reports a statistical association with inherited panel domains. As those domains are assigned from folio ranges, independent image annotation is still required to evaluate semantic interpretation.",
+      "All computations concern public source data. The paired physical bootstrap describes variation over the sampled bifolios; it is not an interval over hidden tests."
+    ]
+  }
+}

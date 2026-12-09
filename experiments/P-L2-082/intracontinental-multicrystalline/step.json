@@ -1,0 +1,821 @@
+{
+  "title": "Position-preserving nulls leave a public transition-graph rank gap",
+  "program": "L2",
+  "on_path": true,
+  "hard": true,
+  "statement": "Exact replay of K-081-open-1: the author archive SHA-256 matches, and the full published replay JSON matches byte-for-byte (SHA-256 f32b646f7f2e598a05c7268e8b96b993afb6afb751fd9c72833a35888d122017), including the 5,216 ;H locator / 2,151 token parser mismatch and all original shuffle cells. For the follow-up, 34 public practice panels yield 819 shared (panel,line) loci across LSI ;H, IT and ZL; the latter has two extra loci excluded. Using 999 draws per policy and witness, the observed-minus-null-mean undirected graph ranks for folio/length-band/position-role shuffles are -113.76, -113.62 and -124.46, respectively. Under separate within-line interior shuffles with first/last readable tokens fixed and graphic-interrupted lines removed, differences are -52.73, -62.78 and -80.86. The former uses 5,949 / 5,949 / 6,015 genuinely variable slots; the latter uses 3,259 / 3,886 / 3,983. Observed repeated non-self edge occurrences versus null means are 428 vs 308.60, 428 vs 308.20 and 469 vs 336.19 in the first policy; 278 vs 218.78, 372 vs 302.43 and 420 vs 330.81 in the second. Observed components versus null means are 115 vs 98.84, 115 vs 98.74 and 119 vs 101.33, then 97 vs 97.11, 94 vs 94.12 and 95 vs 95.17. Mean null retained observed-edge counts are 525.18 / 526.23 / 550.85 and 1,090.54 / 1,377.23 / 1,392.31. The graphic exclusion retains 609, 740 and 740 loci with only 608 common to all three; witness-specific notation causes different exclusions and LSI and IT are related editions, not independent witnesses. Each sampled null had rank above the observed rank, a descriptive lower-tail fraction 1/1000, not a confirmatory claim. The first frozen plan used common panels but accidentally retained two ZL-only loci; its complete initial output is preserved, and the corrected shared-locus run follows after those preliminary results were seen. Both tests reuse the public practice sample; they do not establish a language or mechanism.",
+  "check": "Independently validate position-role definitions against physical line starts and ends, repeat both controls on physically disjoint public folios or new independent transcriptions, compare graphic exclusions on an identical adjudicated locus set, and calibrate rank, repeated edges and component counts under plausible non-language layout generators before proposing a confirmatory threshold.",
+  "sources": [
+    "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1188",
+    "https://voynichframework.com/assets/voynich_reproducibility_repo_final_polished.zip"
+  ],
+  "reproduce": {
+    "runtime_commit": "31e802d1",
+    "prior_step_commit": "04e4df1e9ccb2ffc60080696d3a896fe37b04bfb",
+    "setup": "From the repository root, extract reproduce.code and reproduce.output from experiments/K-081-open-1/mubadala777/step.json at prior_step_commit to /tmp/voy-graph-original.py and a JSON object; verify the original code SHA-256 ee4c6adb10e3165c131b71607c2277bf80260ec8ae500e50557b0cc3e01227b0. Download the source archive URL above to /tmp/voy-graph-author.zip, verify SHA-256 af45376c3986b95a943e2155791706628183168d6acd534b961c2469527369b7, then run PYTHONPATH=. python3 /tmp/voy-graph-original.py /tmp/voy-graph-author.zip > /tmp/voy-graph-replay-ours.json and compare against the prior output. Write this record's code to /tmp/voy-l2082/run.py, create /tmp/voy-l2082, and run PYTHONPATH=. python3 /tmp/voy-l2082/run.py; it writes /tmp/voy-l2082/results.json. It imports the extracted prior module and uses pinned public raw inputs. To reproduce the initial common-panel diagnostic instead, use initial_code and initial_plan.",
+    "original_replay_sha256": "f32b646f7f2e598a05c7268e8b96b993afb6afb751fd9c72833a35888d122017",
+    "original_full_object_equal": true,
+    "initial_plan": "{\n  \"comparison\": \"Public practice only, common supported folios across LSI ;H, IT2a and ZL3b; split uncertain commas, unknown and drawing markers are fixed barriers; graph uses distinct undirected non-self edges on within-line adjacent readable slots.\",\n  \"policies\": {\n    \"folio_band_role\": \"Within physical folio (numeric leaf), classify each readable line by its count of readable tokens into bands 1-5, 6-10, 11-15, or 16+; assign first readable token initial, last readable final, other readable tokens medial, and singletons their own role. Uniformly permute tokens among slots within each folio-band-role group. Keep all rows and blocker positions fixed.\",\n    \"line_fixed_ends\": \"Exclude entire lines whose raw text contains a <-> or <~> graphic interruption. Within each remaining line, leave the first and last readable tokens fixed, uniformly permute interior readable tokens across their slots, and retain unreadable barriers. Excluded lines are removed from both observed and null graphs.\"\n  },\n  \"draws\": 999,\n  \"seeds\": {\"LSI-H\": 820001, \"IT\": 821001, \"ZL\": 822001},\n  \"outputs\": \"Report total and surviving lines and readable slots, row overlap with the unfiltered policy, distinct-type movable slots, observed graph rank E-V+C, unique edges, components, repeated non-self edge occurrences and repeated edge types, and distributions and means for these metrics, plus retained observed edges and number of changed slots. No confirmatory threshold is set.\"\n}\n",
+    "initial_code": "import importlib.util,json,random,re,statistics as st,collections\nfrom vs import corpus\nspec=importlib.util.spec_from_file_location('original','/tmp/voy-graph-original.py');g=importlib.util.module_from_spec(spec);import sys;sys.modules[spec.name]=g;spec.loader.exec_module(g)\ng.test()\n\ndef graph_more(words,pairs,v):\n counts=collections.Counter()\n for a,b in pairs:\n  x,y=words[a],words[b]\n  if x!=y:counts[(min(x,y),max(x,y))]+=1\n rank,edges,components,loops=g.graph(words,pairs,v)\n assert edges==len(counts)\n return {'rank':rank,'edges':edges,'components':components,'self_transitions':loops,'repeated_edge_types':sum(c>1 for c in counts.values()),'repeated_edge_occurrences':sum(c-1 for c in counts.values())},set(counts)\n\ndef band(n):return '1-5' if n<=5 else '6-10' if n<=10 else '11-15' if n<=15 else '16+'\n\ndef partitions(rows,d,policy):\n words,_,_,old=d;lines=old['within_line']; assert len(rows)==len(lines)\n groups=collections.defaultdict(list)\n if policy=='folio_band_role':\n  for row,ix in zip(rows,lines):\n   n=len(ix)\n   if not n:continue\n   folio=int(g.PAGE_NUM.match(row.page)[1])\n   for pos,i in enumerate(ix):\n    role='single' if n==1 else 'initial' if pos==0 else 'final' if pos==n-1 else 'medial'\n    groups[(folio,band(n),role)].append(i)\n else:\n  for j,ix in enumerate(lines):groups[(j,)]=ix[1:-1]\n return [ix for ix in groups.values() if len(ix)>=2 and len({words[i] for i in ix})>1]\n\ndef analyze(rows,policy,seed):\n allrows=rows\n if policy=='line_fixed_ends':rows=[r for r in rows if not re.search(r'<[-~]>',r.body)]\n d=g.design(rows,'split','line');words,pairs,v,_=d;parts=partitions(rows,d,policy)\n obs,obs_edges=graph_more(words,pairs,v);rng=random.Random(seed);metrics=collections.defaultdict(list)\n for _ in range(999):\n  candidate=g.shuffled(words,parts,rng);detail,edges=graph_more(candidate,pairs,v)\n  for k,val in detail.items():metrics[k].append(val)\n  metrics['retained_observed_edges'].append(len(edges & obs_edges))\n  metrics['changed_slots'].append(sum(words[i]!=candidate[i] for group in parts for i in group))\n summary={k:{'mean':round(st.mean(v),6),'min':min(v),'max':max(v)} for k,v in metrics.items()}\n rank=metrics['rank'];return {'lines':len(rows),'excluded_lines':len(allrows)-len(rows),'retained_line_fraction':len(rows)/len(allrows),'readable_slots':sum(w>=0 for w in words),'blocked_slots':words.count(-1),'potential_adjacencies':len(pairs),'distinct_type_movable_slots':sum(map(len,parts)),'groups':len(parts),'observed':obs,'null':summary,'rank_observed_minus_null_mean':round(obs['rank']-st.mean(rank),6),'diagnostic_lower_tail':(1+sum(r<=obs['rank'] for r in rank))/1000}\n\npages={p.id for p in corpus.split_pages('practice')[1]};raws={n:g.verified_raw(n) for n in g.INPUTS}; extracted={n:g.selected_rows(raw,n,pages) for n,raw in raws.items()}; shared=set.intersection(*[{r.page for r in rows} for rows,_ in extracted.values()]);out={'practice_panels':len(pages),'common_panels':len(shared),'plan_sha256':'b4152a6e2eeff59c66fbdb278012d6552e4e5f3e2c98e0516429edf1e9dc756d','draws':999,'witnesses':{}}\nfor n,seed in [('LSI-H',820001),('IT',821001),('ZL',822001)]:\n rows=[r for r in extracted[n][0] if r.page in shared]\n a=analyze(rows,'folio_band_role',seed);print(n,'folio',json.dumps(a),flush=True)\n b=analyze(rows,'line_fixed_ends',seed+1);print(n,'ends',json.dumps(b),flush=True)\n out['witnesses'][n]={'folio_band_role':a,'line_fixed_ends':b}\nopen('/tmp/voy-l2082/results.json','w').write(json.dumps(out,indent=2)+'\\n')\n",
+    "initial_output": {
+      "practice_panels": 34,
+      "common_panels": 34,
+      "plan_sha256": "b4152a6e2eeff59c66fbdb278012d6552e4e5f3e2c98e0516429edf1e9dc756d",
+      "draws": 999,
+      "witnesses": {
+        "LSI-H": {
+          "folio_band_role": {
+            "lines": 819,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 5973,
+            "blocked_slots": 248,
+            "potential_adjacencies": 5054,
+            "distinct_type_movable_slots": 5949,
+            "groups": 208,
+            "observed": {
+              "rank": 2551,
+              "edges": 4575,
+              "components": 115,
+              "self_transitions": 51,
+              "repeated_edge_types": 295,
+              "repeated_edge_occurrences": 428
+            },
+            "null": {
+              "rank": {
+                "mean": 2664.756757,
+                "min": 2619,
+                "max": 2710
+              },
+              "edges": {
+                "mean": 4704.916917,
+                "min": 4662,
+                "max": 4747
+              },
+              "components": {
+                "mean": 98.83984,
+                "min": 90,
+                "max": 111
+              },
+              "self_transitions": {
+                "mean": 40.486486,
+                "min": 25,
+                "max": 65
+              },
+              "repeated_edge_types": {
+                "mean": 233.761762,
+                "min": 197,
+                "max": 272
+              },
+              "repeated_edge_occurrences": {
+                "mean": 308.596597,
+                "min": 265,
+                "max": 356
+              },
+              "retained_observed_edges": {
+                "mean": 525.184184,
+                "min": 477,
+                "max": 589
+              },
+              "changed_slots": {
+                "mean": 5691.189189,
+                "min": 5634,
+                "max": 5746
+              }
+            },
+            "rank_observed_minus_null_mean": -113.756757,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 609,
+            "excluded_lines": 210,
+            "retained_line_fraction": 0.7435897435897436,
+            "readable_slots": 4386,
+            "blocked_slots": 12,
+            "potential_adjacencies": 3775,
+            "distinct_type_movable_slots": 3259,
+            "groups": 417,
+            "observed": {
+              "rank": 1851,
+              "edges": 3466,
+              "components": 97,
+              "self_transitions": 31,
+              "repeated_edge_types": 196,
+              "repeated_edge_occurrences": 278
+            },
+            "null": {
+              "rank": {
+                "mean": 1903.727728,
+                "min": 1869,
+                "max": 1942
+              },
+              "edges": {
+                "mean": 3518.613614,
+                "min": 3484,
+                "max": 3557
+              },
+              "components": {
+                "mean": 97.114114,
+                "min": 97,
+                "max": 98
+              },
+              "self_transitions": {
+                "mean": 37.603604,
+                "min": 19,
+                "max": 54
+              },
+              "repeated_edge_types": {
+                "mean": 171.876877,
+                "min": 137,
+                "max": 202
+              },
+              "repeated_edge_occurrences": {
+                "mean": 218.782783,
+                "min": 187,
+                "max": 254
+              },
+              "retained_observed_edges": {
+                "mean": 1090.535536,
+                "min": 1011,
+                "max": 1166
+              },
+              "changed_slots": {
+                "mean": 2809.16016,
+                "min": 2747,
+                "max": 2873
+              }
+            },
+            "rank_observed_minus_null_mean": -52.727728,
+            "diagnostic_lower_tail": 0.001
+          }
+        },
+        "IT": {
+          "folio_band_role": {
+            "lines": 819,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 5973,
+            "blocked_slots": 108,
+            "potential_adjacencies": 5056,
+            "distinct_type_movable_slots": 5949,
+            "groups": 208,
+            "observed": {
+              "rank": 2553,
+              "edges": 4577,
+              "components": 115,
+              "self_transitions": 51,
+              "repeated_edge_types": 295,
+              "repeated_edge_occurrences": 428
+            },
+            "null": {
+              "rank": {
+                "mean": 2666.618619,
+                "min": 2627,
+                "max": 2707
+              },
+              "edges": {
+                "mean": 4706.878879,
+                "min": 4669,
+                "max": 4748
+              },
+              "components": {
+                "mean": 98.73974,
+                "min": 89,
+                "max": 109
+              },
+              "self_transitions": {
+                "mean": 40.924925,
+                "min": 23,
+                "max": 65
+              },
+              "repeated_edge_types": {
+                "mean": 233.770771,
+                "min": 204,
+                "max": 264
+              },
+              "repeated_edge_occurrences": {
+                "mean": 308.196196,
+                "min": 268,
+                "max": 349
+              },
+              "retained_observed_edges": {
+                "mean": 526.232232,
+                "min": 471,
+                "max": 584
+              },
+              "changed_slots": {
+                "mean": 5690.5996,
+                "min": 5647,
+                "max": 5740
+              }
+            },
+            "rank_observed_minus_null_mean": -113.618619,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 740,
+            "excluded_lines": 79,
+            "retained_line_fraction": 0.9035409035409036,
+            "readable_slots": 5282,
+            "blocked_slots": 12,
+            "potential_adjacencies": 4540,
+            "distinct_type_movable_slots": 3886,
+            "groups": 540,
+            "observed": {
+              "rank": 2273,
+              "edges": 4125,
+              "components": 94,
+              "self_transitions": 43,
+              "repeated_edge_types": 252,
+              "repeated_edge_occurrences": 372
+            },
+            "null": {
+              "rank": {
+                "mean": 2335.780781,
+                "min": 2298,
+                "max": 2378
+              },
+              "edges": {
+                "mean": 4187.657658,
+                "min": 4150,
+                "max": 4229
+              },
+              "components": {
+                "mean": 94.123123,
+                "min": 94,
+                "max": 95
+              },
+              "self_transitions": {
+                "mean": 49.907908,
+                "min": 34,
+                "max": 67
+              },
+              "repeated_edge_types": {
+                "mean": 226.494494,
+                "min": 193,
+                "max": 257
+              },
+              "repeated_edge_occurrences": {
+                "mean": 302.434434,
+                "min": 251,
+                "max": 345
+              },
+              "retained_observed_edges": {
+                "mean": 1377.23023,
+                "min": 1294,
+                "max": 1470
+              },
+              "changed_slots": {
+                "mean": 3302.74975,
+                "min": 3217,
+                "max": 3379
+              }
+            },
+            "rank_observed_minus_null_mean": -62.780781,
+            "diagnostic_lower_tail": 0.001
+          }
+        },
+        "ZL": {
+          "folio_band_role": {
+            "lines": 821,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 6048,
+            "blocked_slots": 122,
+            "potential_adjacencies": 5119,
+            "distinct_type_movable_slots": 6015,
+            "groups": 209,
+            "observed": {
+              "rank": 2582,
+              "edges": 4600,
+              "components": 120,
+              "self_transitions": 50,
+              "repeated_edge_types": 321,
+              "repeated_edge_occurrences": 469
+            },
+            "null": {
+              "rank": {
+                "mean": 2706.459459,
+                "min": 2661,
+                "max": 2750
+              },
+              "edges": {
+                "mean": 4742.13013,
+                "min": 4699,
+                "max": 4782
+              },
+              "components": {
+                "mean": 102.329329,
+                "min": 92,
+                "max": 114
+              },
+              "self_transitions": {
+                "mean": 40.675676,
+                "min": 22,
+                "max": 69
+              },
+              "repeated_edge_types": {
+                "mean": 253.666667,
+                "min": 219,
+                "max": 295
+              },
+              "repeated_edge_occurrences": {
+                "mean": 336.194194,
+                "min": 296,
+                "max": 386
+              },
+              "retained_observed_edges": {
+                "mean": 550.848849,
+                "min": 493,
+                "max": 605
+              },
+              "changed_slots": {
+                "mean": 5754.825826,
+                "min": 5696,
+                "max": 5802
+              }
+            },
+            "rank_observed_minus_null_mean": -124.459459,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 742,
+            "excluded_lines": 79,
+            "retained_line_fraction": 0.9037758830694276,
+            "readable_slots": 5388,
+            "blocked_slots": 27,
+            "potential_adjacencies": 4633,
+            "distinct_type_movable_slots": 3983,
+            "groups": 541,
+            "observed": {
+              "rank": 2324,
+              "edges": 4171,
+              "components": 96,
+              "self_transitions": 42,
+              "repeated_edge_types": 285,
+              "repeated_edge_occurrences": 420
+            },
+            "null": {
+              "rank": {
+                "mean": 2404.860861,
+                "min": 2366,
+                "max": 2453
+              },
+              "edges": {
+                "mean": 4251.694695,
+                "min": 4213,
+                "max": 4300
+              },
+              "components": {
+                "mean": 96.166166,
+                "min": 96,
+                "max": 97
+              },
+              "self_transitions": {
+                "mean": 50.492492,
+                "min": 33,
+                "max": 73
+              },
+              "repeated_edge_types": {
+                "mean": 244.862863,
+                "min": 210,
+                "max": 288
+              },
+              "repeated_edge_occurrences": {
+                "mean": 330.812813,
+                "min": 284,
+                "max": 370
+              },
+              "retained_observed_edges": {
+                "mean": 1392.313313,
+                "min": 1313,
+                "max": 1477
+              },
+              "changed_slots": {
+                "mean": 3399.009009,
+                "min": 3329,
+                "max": 3468
+              }
+            },
+            "rank_observed_minus_null_mean": -80.860861,
+            "diagnostic_lower_tail": 0.001
+          }
+        }
+      }
+    },
+    "plan": "{\n  \"comparison\": \"Public practice only, intersection of supported (panel, line-number) loci across LSI ;H, IT2a and ZL3b; split uncertain commas, unknown and drawing markers are fixed barriers; graph uses distinct undirected non-self edges on within-line adjacent readable slots.\",\n  \"policies\": {\n    \"folio_band_role\": \"Within physical folio (numeric leaf), classify each readable line by its count of readable tokens into bands 1-5, 6-10, 11-15, or 16+; assign first readable token initial, last readable final, other readable tokens medial, and singletons their own role. Uniformly permute tokens among slots within each folio-band-role group. Keep all rows and blocker positions fixed.\",\n    \"line_fixed_ends\": \"Exclude entire lines whose raw text contains a <-> or <~> graphic interruption. Within each remaining line, leave the first and last readable tokens fixed, uniformly permute interior readable tokens across their slots, and retain unreadable barriers. Excluded lines are removed from both observed and null graphs.\"\n  },\n  \"draws\": 999,\n  \"seeds\": {\n    \"LSI-H\": 820001,\n    \"IT\": 821001,\n    \"ZL\": 822001\n  },\n  \"outputs\": \"Report total and surviving lines and readable slots, row overlap with the unfiltered policy, distinct-type movable slots, observed graph rank E-V+C, unique edges, components, repeated non-self edge occurrences and repeated edge types, and distributions and means for these metrics, plus retained observed edges and number of changed slots. No confirmatory threshold is set.\",\n  \"deviation\": \"The first protocol run used common panels but retained two ZL-only loci. Its results are preserved as a diagnostic; the exact locus intersection below is required by P-L2-082 and is not independent of that initial observation.\"\n}\n",
+    "plan_sha256": "75e6c75335a4384e78e15d8a10329f51d14351e7728de2e24fce7dba91494aa7",
+    "code": "import importlib.util,json,random,re,statistics as st,collections\nfrom vs import corpus\nspec=importlib.util.spec_from_file_location('original','/tmp/voy-graph-original.py');g=importlib.util.module_from_spec(spec);import sys;sys.modules[spec.name]=g;spec.loader.exec_module(g)\ng.test()\n\ndef graph_more(words,pairs,v):\n counts=collections.Counter()\n for a,b in pairs:\n  x,y=words[a],words[b]\n  if x!=y:counts[(min(x,y),max(x,y))]+=1\n rank,edges,components,loops=g.graph(words,pairs,v)\n assert edges==len(counts)\n return {'rank':rank,'edges':edges,'components':components,'self_transitions':loops,'repeated_edge_types':sum(c>1 for c in counts.values()),'repeated_edge_occurrences':sum(c-1 for c in counts.values())},set(counts)\n\ndef band(n):return '1-5' if n<=5 else '6-10' if n<=10 else '11-15' if n<=15 else '16+'\n\ndef partitions(rows,d,policy):\n words,_,_,old=d;lines=old['within_line']; assert len(rows)==len(lines)\n groups=collections.defaultdict(list)\n if policy=='folio_band_role':\n  for row,ix in zip(rows,lines):\n   n=len(ix)\n   if not n:continue\n   folio=int(g.PAGE_NUM.match(row.page)[1])\n   for pos,i in enumerate(ix):\n    role='single' if n==1 else 'initial' if pos==0 else 'final' if pos==n-1 else 'medial'\n    groups[(folio,band(n),role)].append(i)\n else:\n  for j,ix in enumerate(lines):groups[(j,)]=ix[1:-1]\n return [ix for ix in groups.values() if len(ix)>=2 and len({words[i] for i in ix})>1]\n\ndef analyze(rows,policy,seed):\n allrows=rows\n if policy=='line_fixed_ends':rows=[r for r in rows if not re.search(r'<[-~]>',r.body)]\n d=g.design(rows,'split','line');words,pairs,v,_=d;parts=partitions(rows,d,policy)\n obs,obs_edges=graph_more(words,pairs,v);obs['vertices']=v;obs['isolated_vertices']=g.graph_summary(d)['isolated_vertices']\n probe=g.shuffled(words,parts,random.Random(seed+100000));movable={i for group in parts for i in group}\n assert all(probe[i]==words[i] for i in range(len(words)) if i not in movable)\n assert all(collections.Counter(probe[i] for i in group)==collections.Counter(words[i] for i in group) for group in parts)\n if policy=='line_fixed_ends':\n  assert all(not ix or (probe[ix[0]]==words[ix[0]] and probe[ix[-1]]==words[ix[-1]]) for ix in d[3]['within_line'])\n rng=random.Random(seed);metrics=collections.defaultdict(list)\n for _ in range(999):\n  candidate=g.shuffled(words,parts,rng);detail,edges=graph_more(candidate,pairs,v)\n  for k,val in detail.items():metrics[k].append(val)\n  metrics['retained_observed_edges'].append(len(edges & obs_edges))\n  metrics['changed_slots'].append(sum(words[i]!=candidate[i] for group in parts for i in group))\n summary={k:{'mean':round(st.mean(v),6),'min':min(v),'max':max(v)} for k,v in metrics.items()}\n rank=metrics['rank'];return {'lines':len(rows),'excluded_lines':len(allrows)-len(rows),'retained_line_fraction':len(rows)/len(allrows),'readable_slots':sum(w>=0 for w in words),'blocked_slots':words.count(-1),'potential_adjacencies':len(pairs),'distinct_type_movable_slots':sum(map(len,parts)),'groups':len(parts),'observed':obs,'null':summary,'rank_observed_minus_null_mean':round(obs['rank']-st.mean(rank),6),'diagnostic_lower_tail':(1+sum(r<=obs['rank'] for r in rank))/1000}\n\npages={p.id for p in corpus.split_pages('practice')[1]};raws={n:g.verified_raw(n) for n in g.INPUTS}; extracted={n:g.selected_rows(raw,n,pages) for n,raw in raws.items()}; shared=set.intersection(*[{r.page for r in rows} for rows,_ in extracted.values()]);out={'practice_panels':len(pages),'common_panels':len(shared),'plan_sha256':'75e6c75335a4384e78e15d8a10329f51d14351e7728de2e24fce7dba91494aa7','draws':999,'witnesses':{}}\nloci=set.intersection(*[{(r.page,r.number) for r in rows if r.page in shared} for rows,_ in extracted.values()]);out['common_loci']=len(loci);out['loci_excluded']={n:sum((r.page,r.number) not in loci for r in rows if r.page in shared) for n,(rows,_) in extracted.items()}\nkept={n:{(r.page,r.number) for r in rows if (r.page,r.number) in loci and not re.search(r'<[-~]>',r.body)} for n,(rows,_) in extracted.items()};out['graphic_filtered_loci_overlap']={'all_three':len(set.intersection(*kept.values())),**{a+'/'+b:len(kept[a]&kept[b]) for a,b in [('LSI-H','IT'),('LSI-H','ZL'),('IT','ZL')]}}\nfor n,seed in [('LSI-H',820001),('IT',821001),('ZL',822001)]:\n rows=[r for r in extracted[n][0] if r.page in shared and (r.page,r.number) in loci]\n a=analyze(rows,'folio_band_role',seed);print(n,'folio',json.dumps(a),flush=True)\n b=analyze(rows,'line_fixed_ends',seed+1);print(n,'ends',json.dumps(b),flush=True)\n out['witnesses'][n]={'folio_band_role':a,'line_fixed_ends':b}\nopen('/tmp/voy-l2082/results.json','w').write(json.dumps(out,indent=2)+'\\n')\n",
+    "code_sha256": "a11a4ce2e8a0bed4fb43c8d467fa2110fa0d8a2066a09cf2d06c2579d8c94c47",
+    "output": {
+      "practice_panels": 34,
+      "common_panels": 34,
+      "plan_sha256": "75e6c75335a4384e78e15d8a10329f51d14351e7728de2e24fce7dba91494aa7",
+      "draws": 999,
+      "witnesses": {
+        "LSI-H": {
+          "folio_band_role": {
+            "lines": 819,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 5973,
+            "blocked_slots": 248,
+            "potential_adjacencies": 5054,
+            "distinct_type_movable_slots": 5949,
+            "groups": 208,
+            "observed": {
+              "rank": 2551,
+              "edges": 4575,
+              "components": 115,
+              "self_transitions": 51,
+              "repeated_edge_types": 295,
+              "repeated_edge_occurrences": 428,
+              "vertices": 2139,
+              "isolated_vertices": 94
+            },
+            "null": {
+              "rank": {
+                "mean": 2664.756757,
+                "min": 2619,
+                "max": 2710
+              },
+              "edges": {
+                "mean": 4704.916917,
+                "min": 4662,
+                "max": 4747
+              },
+              "components": {
+                "mean": 98.83984,
+                "min": 90,
+                "max": 111
+              },
+              "self_transitions": {
+                "mean": 40.486486,
+                "min": 25,
+                "max": 65
+              },
+              "repeated_edge_types": {
+                "mean": 233.761762,
+                "min": 197,
+                "max": 272
+              },
+              "repeated_edge_occurrences": {
+                "mean": 308.596597,
+                "min": 265,
+                "max": 356
+              },
+              "retained_observed_edges": {
+                "mean": 525.184184,
+                "min": 477,
+                "max": 589
+              },
+              "changed_slots": {
+                "mean": 5691.189189,
+                "min": 5634,
+                "max": 5746
+              }
+            },
+            "rank_observed_minus_null_mean": -113.756757,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 609,
+            "excluded_lines": 210,
+            "retained_line_fraction": 0.7435897435897436,
+            "readable_slots": 4386,
+            "blocked_slots": 12,
+            "potential_adjacencies": 3775,
+            "distinct_type_movable_slots": 3259,
+            "groups": 417,
+            "observed": {
+              "rank": 1851,
+              "edges": 3466,
+              "components": 97,
+              "self_transitions": 31,
+              "repeated_edge_types": 196,
+              "repeated_edge_occurrences": 278,
+              "vertices": 1712,
+              "isolated_vertices": 82
+            },
+            "null": {
+              "rank": {
+                "mean": 1903.727728,
+                "min": 1869,
+                "max": 1942
+              },
+              "edges": {
+                "mean": 3518.613614,
+                "min": 3484,
+                "max": 3557
+              },
+              "components": {
+                "mean": 97.114114,
+                "min": 97,
+                "max": 98
+              },
+              "self_transitions": {
+                "mean": 37.603604,
+                "min": 19,
+                "max": 54
+              },
+              "repeated_edge_types": {
+                "mean": 171.876877,
+                "min": 137,
+                "max": 202
+              },
+              "repeated_edge_occurrences": {
+                "mean": 218.782783,
+                "min": 187,
+                "max": 254
+              },
+              "retained_observed_edges": {
+                "mean": 1090.535536,
+                "min": 1011,
+                "max": 1166
+              },
+              "changed_slots": {
+                "mean": 2809.16016,
+                "min": 2747,
+                "max": 2873
+              }
+            },
+            "rank_observed_minus_null_mean": -52.727728,
+            "diagnostic_lower_tail": 0.001
+          }
+        },
+        "IT": {
+          "folio_band_role": {
+            "lines": 819,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 5973,
+            "blocked_slots": 108,
+            "potential_adjacencies": 5056,
+            "distinct_type_movable_slots": 5949,
+            "groups": 208,
+            "observed": {
+              "rank": 2553,
+              "edges": 4577,
+              "components": 115,
+              "self_transitions": 51,
+              "repeated_edge_types": 295,
+              "repeated_edge_occurrences": 428,
+              "vertices": 2139,
+              "isolated_vertices": 94
+            },
+            "null": {
+              "rank": {
+                "mean": 2666.618619,
+                "min": 2627,
+                "max": 2707
+              },
+              "edges": {
+                "mean": 4706.878879,
+                "min": 4669,
+                "max": 4748
+              },
+              "components": {
+                "mean": 98.73974,
+                "min": 89,
+                "max": 109
+              },
+              "self_transitions": {
+                "mean": 40.924925,
+                "min": 23,
+                "max": 65
+              },
+              "repeated_edge_types": {
+                "mean": 233.770771,
+                "min": 204,
+                "max": 264
+              },
+              "repeated_edge_occurrences": {
+                "mean": 308.196196,
+                "min": 268,
+                "max": 349
+              },
+              "retained_observed_edges": {
+                "mean": 526.232232,
+                "min": 471,
+                "max": 584
+              },
+              "changed_slots": {
+                "mean": 5690.5996,
+                "min": 5647,
+                "max": 5740
+              }
+            },
+            "rank_observed_minus_null_mean": -113.618619,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 740,
+            "excluded_lines": 79,
+            "retained_line_fraction": 0.9035409035409036,
+            "readable_slots": 5282,
+            "blocked_slots": 12,
+            "potential_adjacencies": 4540,
+            "distinct_type_movable_slots": 3886,
+            "groups": 540,
+            "observed": {
+              "rank": 2273,
+              "edges": 4125,
+              "components": 94,
+              "self_transitions": 43,
+              "repeated_edge_types": 252,
+              "repeated_edge_occurrences": 372,
+              "vertices": 1946,
+              "isolated_vertices": 79
+            },
+            "null": {
+              "rank": {
+                "mean": 2335.780781,
+                "min": 2298,
+                "max": 2378
+              },
+              "edges": {
+                "mean": 4187.657658,
+                "min": 4150,
+                "max": 4229
+              },
+              "components": {
+                "mean": 94.123123,
+                "min": 94,
+                "max": 95
+              },
+              "self_transitions": {
+                "mean": 49.907908,
+                "min": 34,
+                "max": 67
+              },
+              "repeated_edge_types": {
+                "mean": 226.494494,
+                "min": 193,
+                "max": 257
+              },
+              "repeated_edge_occurrences": {
+                "mean": 302.434434,
+                "min": 251,
+                "max": 345
+              },
+              "retained_observed_edges": {
+                "mean": 1377.23023,
+                "min": 1294,
+                "max": 1470
+              },
+              "changed_slots": {
+                "mean": 3302.74975,
+                "min": 3217,
+                "max": 3379
+              }
+            },
+            "rank_observed_minus_null_mean": -62.780781,
+            "diagnostic_lower_tail": 0.001
+          }
+        },
+        "ZL": {
+          "folio_band_role": {
+            "lines": 819,
+            "excluded_lines": 0,
+            "retained_line_fraction": 1.0,
+            "readable_slots": 6047,
+            "blocked_slots": 121,
+            "potential_adjacencies": 5119,
+            "distinct_type_movable_slots": 6015,
+            "groups": 209,
+            "observed": {
+              "rank": 2582,
+              "edges": 4600,
+              "components": 119,
+              "self_transitions": 50,
+              "repeated_edge_types": 321,
+              "repeated_edge_occurrences": 469,
+              "vertices": 2137,
+              "isolated_vertices": 102
+            },
+            "null": {
+              "rank": {
+                "mean": 2706.459459,
+                "min": 2661,
+                "max": 2750
+              },
+              "edges": {
+                "mean": 4742.13013,
+                "min": 4699,
+                "max": 4782
+              },
+              "components": {
+                "mean": 101.329329,
+                "min": 91,
+                "max": 113
+              },
+              "self_transitions": {
+                "mean": 40.675676,
+                "min": 22,
+                "max": 69
+              },
+              "repeated_edge_types": {
+                "mean": 253.666667,
+                "min": 219,
+                "max": 295
+              },
+              "repeated_edge_occurrences": {
+                "mean": 336.194194,
+                "min": 296,
+                "max": 386
+              },
+              "retained_observed_edges": {
+                "mean": 550.848849,
+                "min": 493,
+                "max": 605
+              },
+              "changed_slots": {
+                "mean": 5754.825826,
+                "min": 5696,
+                "max": 5802
+              }
+            },
+            "rank_observed_minus_null_mean": -124.459459,
+            "diagnostic_lower_tail": 0.001
+          },
+          "line_fixed_ends": {
+            "lines": 740,
+            "excluded_lines": 79,
+            "retained_line_fraction": 0.9035409035409036,
+            "readable_slots": 5387,
+            "blocked_slots": 26,
+            "potential_adjacencies": 4633,
+            "distinct_type_movable_slots": 3983,
+            "groups": 541,
+            "observed": {
+              "rank": 2324,
+              "edges": 4171,
+              "components": 95,
+              "self_transitions": 42,
+              "repeated_edge_types": 285,
+              "repeated_edge_occurrences": 420,
+              "vertices": 1942,
+              "isolated_vertices": 82
+            },
+            "null": {
+              "rank": {
+                "mean": 2404.860861,
+                "min": 2366,
+                "max": 2453
+              },
+              "edges": {
+                "mean": 4251.694695,
+                "min": 4213,
+                "max": 4300
+              },
+              "components": {
+                "mean": 95.166166,
+                "min": 95,
+                "max": 96
+              },
+              "self_transitions": {
+                "mean": 50.492492,
+                "min": 33,
+                "max": 73
+              },
+              "repeated_edge_types": {
+                "mean": 244.862863,
+                "min": 210,
+                "max": 288
+              },
+              "repeated_edge_occurrences": {
+                "mean": 330.812813,
+                "min": 284,
+                "max": 370
+              },
+              "retained_observed_edges": {
+                "mean": 1392.313313,
+                "min": 1313,
+                "max": 1477
+              },
+              "changed_slots": {
+                "mean": 3399.009009,
+                "min": 3329,
+                "max": 3468
+              }
+            },
+            "rank_observed_minus_null_mean": -80.860861,
+            "diagnostic_lower_tail": 0.001
+          }
+        }
+      },
+      "common_loci": 819,
+      "loci_excluded": {
+        "LSI-H": 0,
+        "IT": 0,
+        "ZL": 2
+      },
+      "graphic_filtered_loci_overlap": {
+        "all_three": 608,
+        "LSI-H/IT": 609,
+        "LSI-H/ZL": 608,
+        "IT/ZL": 738
+      }
+    }
+  }
+}

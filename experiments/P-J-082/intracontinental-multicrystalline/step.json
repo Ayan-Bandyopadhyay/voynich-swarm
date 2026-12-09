@@ -1,0 +1,111 @@
+{
+  "title": "Endpoint-dependent locking changes conditional tail behavior",
+  "program": "J",
+  "hard": false,
+  "on_path": true,
+  "statement": "A synthetic partial follow-up to P-J-082 resamples 160 independent line lengths per book with replacement from the public practice-training Currier B paragraph-line length inventory. Generate independent eligible interior indicators at probability 0.05 and terminal indicators at probability 0.05 under the null or 0.10 under the alternative. Lock exactly half of the endpoints and apply the previously published inclusive exact conditional upper-tail test to the unlocked lines at nominal alpha 0.01. Across 1,000 independent books per condition, random locking gives 3 null rejections and 202 alternative rejections. Locking positive endpoints first gives 0 and 0, whereas locking negative endpoints first gives 221 and 927. After inspecting these extreme masks, an exploratory pair of less deterministic masks selects exactly half via exponential races with 3:1 selection weights favoring positive or negative endpoints. The positive-weighted mask gives 0 null and 1 alternative rejection; the negative-weighted mask gives 69 null and 707 alternative rejections. Wilson 95% intervals and mean unlocked positive counts are included; for the negative-weighted null, 69/1000 has interval [0.0549,0.0864]. The books are shared among the mask comparisons, so differences are paired. Outcome-dependent locking leaks endpoint information and violates the test’s conditional exchangeability premise; the excess rejections therefore show sensitivity to a misspecified selection mechanism, not a defect under the stated random-lock null. Negative-first and positive-first are deliberately extreme and the weighted alternatives were chosen after those results. This does not establish that real manuscript uncertainty is outcome dependent, reproduce the previous calibration, model physical page clusters or exhaust possible selection mechanisms.",
+  "check": "Reproduce both the prior pilot and this simulation; prespecify plausible endpoint-dependent missingness and page-level clustered layouts with independent confirmation, examine masked-endpoint selection mechanisms directly and compare methods that explicitly condition on or model the selection.",
+  "reproduce": {
+    "runtime_commit": "6d4a36a8176bee01273f576bed139c3d992a12ec",
+    "setup": "At the runtime commit with pinned inputs, extract prior.py and run.py to /tmp/nov29-j82 and run PYTHONPATH=.:/tmp/nov29-j82 python3 /tmp/nov29-j82/run.py. prior.py is the P-J-082 embedded prior implementation. No hidden split is accessed.",
+    "scripts": {
+      "prior.py": "\"\"\"Calibrate a line-final permutation test while fixing selected endings.\"\"\"\n\nimport json\nfrom math import sqrt\nfrom pathlib import Path\nimport random\nfrom statistics import median\nimport sys\n\nfrom vs import corpus\n\n\ndef upper_tail(lines):\n    \"\"\"Exact inclusive tail for independent terminal draws conditional on each line total.\"\"\"\n    observed = 0\n    distribution = [1.0]\n    for eligible, positives, final in lines:\n        if positives in (0, eligible):\n            assert final == (positives == eligible)\n            continue\n        observed += final\n        probability = positives / eligible\n        distribution.append(0.0)\n        for k in range(len(distribution) - 1, 0, -1):\n            distribution[k] = (\n                distribution[k] * (1 - probability) + distribution[k - 1] * probability\n            )\n        distribution[0] *= 1 - probability\n    return min(1.0, sum(distribution[observed:]))\n\n\ndef wilson(successes, trials):\n    p = successes / trials\n    z = 1.959963984540054\n    scale = 1 + z * z / trials\n    centre = (p + z * z / (2 * trials)) / scale\n    radius = z * sqrt(p * (1 - p) / trials + z * z / (4 * trials * trials)) / scale\n    return [max(0.0, centre - radius), min(1.0, centre + radius)]\n\n\ndef public_line_lengths(plan):\n    public_training, _ = corpus.split_pages('practice', 'zl')\n    lengths = [\n        len(line.words)\n        for page in public_training if page.language == 'B'\n        for line in page.lines if line.unit == 'P' and len(line.words) >= 3\n    ]\n    return random.Random(plan['layout_seed']).choices(lengths, k=plan['lines_per_book'])\n\n\ndef run(plan):\n    lengths = public_line_lengths(plan)\n    order = list(range(len(lengths)))\n    random.Random(plan['mask_seed']).shuffle(order)\n    masks = {\n        str(fraction): sorted(order[round(fraction * len(lengths)):])\n        for fraction in plan['locked_fractions']\n    }\n    rng = random.Random(plan['simulation_seed'])\n    trials = plan['books_per_rate']\n    rows = {}\n    for final_rate in plan['final_rates']:\n        counts = dict.fromkeys(masks, 0)\n        for _ in range(trials):\n            lines = []\n            for length in lengths:\n                interior = sum(rng.random() < plan['interior_rate'] for _ in range(length - 2))\n                final = rng.random() < final_rate\n                lines.append((length - 1, interior + final, final))\n            for locked, free_indices in masks.items():\n                counts[locked] += upper_tail(lines[i] for i in free_indices) <= plan['alpha']\n        rows[str(final_rate)] = {\n            locked: {\n                'rejections': count,\n                'rate': count / trials,\n                'wilson_95': wilson(count, trials),\n            }\n            for locked, count in counts.items()\n        }\n    assert all(row['1']['rejections'] == 0 for row in rows.values())\n    return {\n        'plan': plan,\n        'layout': {'minimum': min(lengths), 'median': median(lengths), 'maximum': max(lengths)},\n        'power': rows,\n    }\n\n\ndef main():\n    assert upper_tail([]) == 1.0\n    assert abs(upper_tail([(5, 1, True)]) - .2) < 1e-12\n    assert abs(upper_tail([(5, 1, True), (4, 1, True)]) - .05) < 1e-12\n    assert upper_tail([(3, 3, True), (2, 0, False)]) == 1.0\n    plan = json.loads(Path(sys.argv[1]).read_text())\n    result = run(plan)\n    Path(sys.argv[2]).write_text(json.dumps(result, indent=2) + '\\n')\n    for rate, fractions in result['power'].items():\n        print(rate, {fraction: round(row['rate'], 3) for fraction, row in fractions.items()})\n\n\nif __name__ == '__main__':\n    main()\n",
+      "run.py": "import json,random,sys,math\nfrom prior import upper_tail,wilson\nfrom vs import corpus\ntr,_=corpus.split_pages('practice');inventory=[len(l.words) for p in tr if p.language=='B' for l in p.lines if l.unit=='P' and len(l.words)>=3]\nBOOKS=1000;LINES=160;RATE=.05;FRACTION=.5\nout={'design':{'books_per_condition':BOOKS,'lines_per_book':LINES,'interior_rate':RATE,'terminal_rates':[.05,.1],'locked_fraction':FRACTION,'layout':'resample line lengths independently with replacement from public practice-training Currier B paragraph-line inventory on every book','masks':'random; positive-first; negative-first; positive-weighted and negative-weighted exponential-race masks with 3:1 selection weights, each locking exactly 80 lines','test':'inclusive exact conditional upper tail <= .01 on free endpoints','seeds':'book seed 707500+10000*condition+replicate; mask seed 817500+10000*condition+replicate','note':'endpoint-directed masking uses outcomes and generally invalidates unconditional exchangeability among unlocked slots'},'results':{}}\nfor ci,terminal_rate in enumerate((.05,.1)):\n nrej=dict(random=0,positive_first=0,negative_first=0,positive_weighted=0,negative_weighted=0);free_pos={k:0 for k in nrej}\n for rep in range(BOOKS):\n  r=random.Random(707500+ci*10000+rep);mr=random.Random(817500+ci*10000+rep);lengths=r.choices(inventory,k=LINES);lines=[]\n  for length in lengths:\n   inside=sum(r.random()<RATE for _ in range(length-2));end=r.random()<terminal_rate;lines.append((length-1,inside+end,end))\n  allix=list(range(LINES));mr.shuffle(allix);pos=[i for i in allix if lines[i][2]];neg=[i for i in allix if not lines[i][2]]\n  u={i:mr.random() for i in allix}\n  pw=sorted(allix,key=lambda i:-math.log(max(u[i],1e-15))/(3 if lines[i][2] else 1))\n  nw=sorted(allix,key=lambda i:-math.log(max(u[i],1e-15))/(1 if lines[i][2] else 3))\n  for mode,order in [('random',allix),('positive_first',pos+neg),('negative_first',neg+pos),('positive_weighted',pw),('negative_weighted',nw)]:\n   free=order[round(LINES*FRACTION):];free_pos[mode]+=sum(lines[i][2] for i in free)\n   nrej[mode]+=upper_tail(lines[i] for i in free)<=.01\n out['results'][str(terminal_rate)]={'reject':nrej,'wilson95':{k:wilson(v,BOOKS) for k,v in nrej.items()},'mean_unlocked_positives':{k:v/BOOKS for k,v in free_pos.items()}}\n print(json.dumps({'terminal_rate':terminal_rate,'reject':nrej}),flush=True)\nopen('/tmp/nov29-j82/out.json','w').write(json.dumps(out,indent=2)+'\\n')\n"
+    },
+    "output": {
+      "design": {
+        "books_per_condition": 1000,
+        "lines_per_book": 160,
+        "interior_rate": 0.05,
+        "terminal_rates": [
+          0.05,
+          0.1
+        ],
+        "locked_fraction": 0.5,
+        "layout": "resample line lengths independently with replacement from public practice-training Currier B paragraph-line inventory on every book",
+        "masks": "random; positive-first; negative-first; positive-weighted and negative-weighted exponential-race masks with 3:1 selection weights, each locking exactly 80 lines",
+        "test": "inclusive exact conditional upper tail <= .01 on free endpoints",
+        "seeds": "book seed 707500+10000*condition+replicate; mask seed 817500+10000*condition+replicate",
+        "note": "endpoint-directed masking uses outcomes and generally invalidates unconditional exchangeability among unlocked slots"
+      },
+      "results": {
+        "0.05": {
+          "reject": {
+            "random": 3,
+            "positive_first": 0,
+            "negative_first": 221,
+            "positive_weighted": 0,
+            "negative_weighted": 69
+          },
+          "wilson95": {
+            "random": [
+              0.0010207838811386186,
+              0.008783014053503173
+            ],
+            "positive_first": [
+              2.168404344971009e-19,
+              0.0038267584855551234
+            ],
+            "negative_first": [
+              0.1963781575648541,
+              0.2477571736700857
+            ],
+            "positive_weighted": [
+              2.168404344971009e-19,
+              0.0038267584855551234
+            ],
+            "negative_weighted": [
+              0.054883945585911253,
+              0.08641472022863728
+            ]
+          },
+          "mean_unlocked_positives": {
+            "random": 4.047,
+            "positive_first": 0.0,
+            "negative_first": 8.027,
+            "positive_weighted": 1.139,
+            "negative_weighted": 6.306
+          }
+        },
+        "0.1": {
+          "reject": {
+            "random": 202,
+            "positive_first": 0,
+            "negative_first": 927,
+            "positive_weighted": 1,
+            "negative_weighted": 707
+          },
+          "wilson95": {
+            "random": [
+              0.17827757825342377,
+              0.22800316980396712
+            ],
+            "positive_first": [
+              2.168404344971009e-19,
+              0.0038267584855551234
+            ],
+            "negative_first": [
+              0.9091909744657494,
+              0.9415409737875866
+            ],
+            "positive_weighted": [
+              0.00017654637062607809,
+              0.0056425585979579355
+            ],
+            "negative_weighted": [
+              0.6780414921958111,
+              0.7343742297911691
+            ]
+          },
+          "mean_unlocked_positives": {
+            "random": 7.951,
+            "positive_first": 0.0,
+            "negative_first": 16.005,
+            "positive_weighted": 2.453,
+            "negative_weighted": 12.354
+          }
+        }
+      }
+    }
+  }
+}

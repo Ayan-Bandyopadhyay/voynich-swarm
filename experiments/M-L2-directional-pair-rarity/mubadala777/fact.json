@@ -1,0 +1,26 @@
+{
+  "title": "Strongly direction-skewed nearby word-pair types are rare",
+  "statement": "In certain paragraph text, at most one per thousand observed unordered unequal-word pair types has a forward-versus-reverse count difference greater than five. Count retained-token distances one to three within each contiguous certain line segment after removing the most frequent word type and any frequency ties, then closing those stopword gaps within the segment.",
+  "source": "P-J-039 (https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/776) fixes the released measure at window=3, drop_top=1 including ties, and excess strictly greater than 5. The 0.001 ceiling was chosen after public-practice calibration for a held-out bound. Public ZL and IT gave 3/10250 and 1/10220 skewed pair types; layout-matched reference medians were approximately 0.00212 and 0.00214, with some references at or below 0.001. Only 44 ZL and 42 IT types occurred at least six times in either direction combined on practice. This is a sample-level rarity bound for this statistic; directionality at other scales or individual pair preferences are outside its scope.",
+  "spec": {
+    "select": {
+      "unit": [
+        "P"
+      ],
+      "certain": true
+    },
+    "statistic": {
+      "directional_pairs": {
+        "window": 3,
+        "drop_top": 1,
+        "excess": 5
+      }
+    },
+    "compare": [
+      {
+        "op": "<=",
+        "value": 0.001
+      }
+    ]
+  }
+}

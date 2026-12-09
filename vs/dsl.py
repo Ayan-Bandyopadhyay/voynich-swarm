@@ -24,18 +24,51 @@ statistics:
                                                            boundaries as a symbol (k=1 is Bennett's second-order entropy)
   {"adjacent_mi": F}                                       adjacent mutual information minus the same after shuffling
                                                            each line (so page and section vocabulary cancel)
+  {"boundary_class_rate": true}                         Fraction of within-line eligible pairs whose left ending is end-preferring
+                                                           and right onset start-preferring. Classes are fitted ONLY on training
+                                                           pages with a fixed 2:1 rule and Parisel pool; requires training pages.
   {"edge_mi": true}                                        MI between a word's last glyph and the next word's first glyph
+  {"edge_length_cmi": true}                               conditional MI of those edges given both exact EVA-basic word
+                                                           lengths, weighted by adjacent-pair count (bits). Certain P
+                                                           words only, position any; gaps remain barriers. At least 30 pairs.
+                                                           Its null shuffle_within_line_length permutes intact certain P
+                                                           words inside (original line, exact glyph length) cells, preserving
+                                                           the length sequence; at least 30 potentially movable pairs needed.
   {"edge_mi_break": true}                                  edge MI within lines minus edge MI across line breaks (a line's
                                                            last word with the next line's first word, same page); each
                                                            shuffle-corrected, within-line pairs subsampled to the
                                                            across-line count (10 fixed draws) so both carry equal bias
+  {"paragraph_gap_corr": {"symbol": "o"}}                 pooled endpoint-centered correlation of successive raw-character
+                                                           occurrence gaps at lags 1..5, averaged; requires complete,
+                                                           certain P lines containing only the eligible EVA alphabet and
+                                                           at least 25 contributing pairs at every lag. It accepts
+                                                           shuffle_within_paragraph and shuffle_within_line, which permute
+                                                           intact words inside eligible runs or original lines.
   {"line_repeat_excess": true}                              share of words repeated on the previous numbered line minus the share
                                                            repeated four lines back, within a page, excluding one-character words
   {"line_near_excess": {"min_length": L}}                  the same comparison for similar words (Timm 2014): share of words of
                                                            length >= L (default 4) with a word at edit distance exactly 1 on the
                                                            previous numbered line, minus the share with one four lines back
   {"repeat_ngram": n}                                      share of word n-grams (n<=6) that occur at least twice
+  {"repeated_pair_types": true}                            share of distinct directed within-line word pairs appearing
+                                                           at least twice; certain P words, with gaps as barriers.
+                                                           shuffle_within_line permutes within each certain run.
   {"hapax_share": true} | {"zipf_slope": ranks} | {"mean_length": true}
+  {"directional_pairs": {"window": W, "drop_top": K, "excess": T}}
+                                                           Fraction of observed unordered, distinct word-type pairs
+                                                           whose forward/reverse occurrence counts differ by more than T.
+                                                           Count pairs up to W positions apart after removing the K
+                                                           most frequent types (including all types tied at the cutoff).
+                                                           Count only within original contiguous selected line runs;
+                                                           stop-word removal may close gaps within a run, but never
+                                                           bridges uncertain/unselected tokens or line boundaries.
+                                                           Requires 30 retained tokens and 30 observed pair types.
+                                                           This fixes one convention for ambiguities in the published
+                                                           denominator and filtering; it is not an exact paper replay.
+  {"filtered_vocab": {"measure": M, "drop_top": K}}          M is type_token or singleton_token: distinct types, or
+                                                           singleton types, divided by retained token count. Frequency
+                                                           filtering uses the same explicit K and tie rule as above.
+                                                           These are distinct definitions of 'unique word ratio'.
   {"near_copy": {"window": k, "min_length": L}}            share of words of length >= L within edit distance exactly 1
                                                            of one of the previous k (1..50) on the page
   {"page_similarity": {"within": d, "min_words": m}}       median cosine of word-count vectors of two pages at most d pages
@@ -49,10 +82,19 @@ statistics:
                                                            or without that label are left out. Every page stays whole, so page-level reuse cancels;
                                                            test it against shuffle_page_labels and rotate_page_labels
   {"page_reuse": {"min_length": L}}                        share of words of length >= L already written earlier on the page
+  {"matched_rightwardness": {"contrast": C, "min_line": a, "max_line": b}}
+                                                           Mean relative interior position of the second member of a
+                                                           matched-word contrast minus the first, pooled by token.
+                                                           C is sh/ch, qo/o or k/t; line lengths are original token counts.
+                                                           Matching uses certain paragraph tokens in the selected sample.
+                                                           At least 30 tokens per side and 5 pages are required.
+                                                           This is a pooled contrast: page-specific composition can
+                                                           create a difference even with no within-page difference.
   {"picture_label": {"test": T, "min_objects": n}}         labels against AGREED picture annotations (registry type picture;
-                                                           one annotation per folio, the best-agreeing). An object counts when
-                                                           its "label" is a label line (unit L) on the scored pages; its label
-                                                           is that line's words. T is
+                                                           one annotation per folio, the best-agreeing). Objects must be
+                                                           independently matched without using labels. Two visually agreeing
+                                                           seats must support the same label line (unit L) on the scored pages.
+                                                           Its words are the label. T is
        same_object_label    pairs of objects on different folios that look alike (same kind, and at least 80% of at
                             least two shared features equal) have labels identical or one glyph apart, minus the
                             same rate over all other cross-folio pairs
@@ -60,11 +102,10 @@ statistics:
                             share a first or last glyph pair (eva-basic), minus the rate for pairs sharing none
        label_in_page_text   share of labels with a word (3+ glyphs) in their own page's running text, minus the
                             mean share for the other scored pages' running text
-                            Objects with no "label" but a ring (outer | middle | inner) and an angle
-                            ("angle_deg_clockwise_from_top", or "clock_position" 1-12) are joined to the label
-                            line in that ring nearest their angle, using the clock positions ZL3b records on
-                            circular pages (<!hh:mm> comments), within 20 degrees; a line goes to the closest
-                            object only. Rings are the label runs between circular text lines, outermost first;
+                            Two matching explicit loci suffice. Otherwise both seats must independently locate the
+                            same nearest label in the same ring within 20 degrees of their clock positions, with
+                            no contrary explicit locus. Ties, competing assignments and disputed links are excluded.
+                            ZL3b gives clock positions in <!hh:mm> comments. Rings are the label runs between circular text lines, outermost first;
                             a run before the first circular line (figures outside the circle) is not a ring.
                             Layout fields (ring, order, angle, clock, position, label, note, count, group) are not
                             looks and are ignored. n (default 20, at least 10) labelled objects are required, and 5
@@ -76,12 +117,18 @@ statistics:
 
 compare (one to four; all must pass; a spec with none is refused):
   {"op": ">=" | "<=" | ">" | "<", "value": x}              x finite
+  {"page_bootstrap": "lower" | "upper", "value": x}         matched_rightwardness only: 95% two-sided percentile
+                                                           interval from 399 whole-page resamples, fixed seed. Lower
+                                                           must exceed x, or upper must be below x, respectively.
+                                                           Requires at least 10 pages with matched tokens; coverage is
+                                                           not guaranteed for sparse or unrepresentative pages.
+                                                           The matched vocabulary is rebuilt on each resample.
   {"reference": "below_all" | "above_all" | "inside_range", "margin": m}     m >= 0
        the same statistic on every reference language, on that language's words poured into the exact layout of
        the selected tokens (same pages, lines, gaps and count), so size and shape are matched. Languages with
        fewer words than the selection are left out; at least three must remain. Only for statistics whose
        features carry over to another script (not rate, ratio or context_mi).
-  {"null": "shuffle_within_line" | "shuffle_within_page" | "shuffle_within_section" | "shuffle_across_pages"
+  {"null": "shuffle_within_line" | "shuffle_within_line_length" | "shuffle_within_page" | "shuffle_within_section" | "shuffle_across_pages"
            | "shuffle_labels" | "shuffle_labels_within_page" | "shuffle_page_labels" | "rotate_page_labels",
            | "shuffle_picture_labels",
    "perms": N (<= 400), "p": alpha (<= 0.05), "direction": "greater" | "less"}
@@ -115,6 +162,8 @@ Bounded cost by construction: n-grams <= 6, windows <= 50, permutations <= 400 p
 import math, random
 from collections import Counter
 from functools import lru_cache
+from math import fsum, sqrt
+from statistics import mean
 from . import ivtff
 
 UNCERTAIN = ivtff.uncertain
@@ -370,6 +419,119 @@ def _context(t, by):
     return t[by]
 
 
+def _matched_rightwardness(toks, arg, with_counts=False):
+    """Pooled second-minus-first relative positions, with a sample-derived matched vocabulary.
+
+    Prefix contrasts match the remaining spelling exactly. For k/t, a counterpart must
+    differ at exactly one k/t character; a word with multiple counterparts is counted once.
+    Original line indices and lengths are retained after selection and uncertainty filtering.
+    """
+    ts = [t for t in toks if t['unit'] == 'P' and not UNCERTAIN(t['w']) and
+          arg['min_line'] <= t['n'] <= arg['max_line'] and 0 < t['k'] < t['n'] - 1]
+    vocab = {t['w'] for t in ts}
+    contrast = arg['contrast']
+
+    def side(w):
+        if contrast == 'sh/ch':
+            return 0 if w.startswith('sh') and 'ch' + w[2:] in vocab else \
+                   1 if w.startswith('ch') and 'sh' + w[2:] in vocab else None
+        if contrast == 'qo/o':
+            return 0 if w.startswith('qo') and w[1:] in vocab else \
+                   1 if w.startswith('o') and 'q' + w in vocab else None
+        matches = {0 if c == 'k' else 1 for i, c in enumerate(w) if c in 'kt' and
+                   w[:i] + ('t' if c == 'k' else 'k') + w[i + 1:] in vocab}
+        # Mixed k/t words with matches on both sides cannot be assigned uniquely.
+        return next(iter(matches)) if len(matches) == 1 else None
+
+    groups = [[], []]
+    used_pages = set()
+    for t in ts:
+        s = side(t['w'])
+        if s is not None:
+            groups[s].append(t['k'] / (t['n'] - 1))
+            used_pages.add(t['page'])
+    counts = {'first': len(groups[0]), 'second': len(groups[1]), 'pages': len(used_pages)}
+    value = NAN if min(map(len, groups)) < MIN_TOKENS or len(used_pages) < 5 else \
+        sum(groups[1]) / len(groups[1]) - sum(groups[0]) / len(groups[0])
+    return (value, counts) if with_counts else value
+
+def _stop_types(toks, k):
+    """K most frequent types, including every tie at the cutoff; invariant to type renaming."""
+    if not k:
+        return set()
+    counts = Counter(t['w'] for t in toks)
+    if k > len(counts):
+        return set(counts)
+    threshold = sorted(counts.values(), reverse=True)[k - 1]
+    return {word for word, count in counts.items() if count >= threshold}
+
+
+def _directional_pair_counts(toks, arg):
+    stops = _stop_types(toks, arg['drop_top'])
+    directed = Counter()
+    kept = 0
+    for run in runs_of(toks):
+        words = [t['w'] for t in run if t['w'] not in stops]
+        kept += len(words)
+        for i, a in enumerate(words):
+            for b in words[i + 1:i + 1 + arg['window']]:
+                if a != b:
+                    directed[a, b] += 1
+    unordered = {tuple(sorted((a, b))) for a, b in directed}
+    skewed = sum(abs(directed[a, b] - directed[b, a]) > arg['excess'] for a, b in unordered)
+    return {'retained_tokens': kept, 'removed_types': len(stops),
+            'pair_types': len(unordered), 'skewed_types': skewed}
+
+
+def _filtered_vocab_counts(toks, arg):
+    stops = _stop_types(toks, arg['drop_top'])
+    counts = Counter(t['w'] for t in toks if t['w'] not in stops)
+    return {'retained_tokens': sum(counts.values()), 'removed_types': len(stops),
+            'distinct_types': len(counts), 'singleton_types': sum(v == 1 for v in counts.values())}
+
+
+# Fixed pool used by the released Parisel grille tokenizer. Longest matches first.
+_BOUNDARY_UNITS = tuple(sorted({"o", "a", "q", "d", "s", "t", "k", "p", "f", "c", "ch", "sh", "ck", "cth", "cph", "ok", "ot", "ol", "or", "k2", "t2", "p2", "f2", "d2", "s2", "ch2", "sh2", "ckh", "cth2", "cfh", "dy", "dl", "dm", "ds", "dar", "dal", "iin", "in", "ir", "iir", "iiir", "al", "am", "an", "ar", "ain", "aiin", "ey", "ed", "es", "edy", "eey", "eedy", "ly", "ry", "ny", "my", "ldy"}, key=lambda x: (-len(x), x)))
+
+
+def _boundary_seg(word):
+    out = []
+    while word:
+        match = next((u for u in _BOUNDARY_UNITS if word.startswith(u)), word[0])
+        out.append(match)
+        word = word[len(match):]
+    return out
+
+
+def _boundary_eligible(t):
+    w = t["w"]
+    return t["unit"] == "P" and len(w) > 1 and w.isalpha() and not UNCERTAIN(w)
+
+
+def _boundary_classes(toks):
+    start, end = Counter(), Counter()
+    for t in toks:
+        if _boundary_eligible(t):
+            g = _boundary_seg(t["w"])
+            start[g[0]] += 1
+            end[g[-1]] += 1
+    if sum(start.values()) < 100:
+        raise SpecError("boundary_class_rate needs at least 100 eligible training words")
+    return {g: ("start" if start[g] > 2 * end[g] else "end" if end[g] > 2 * start[g] else "ambig")
+            for g in set(start) | set(end)}
+
+
+def _boundary_class_value(toks, classes):
+    pairs = [(a, b) for run in runs_of([t for t in toks if _boundary_eligible(t)])
+             for a, b in zip(run, run[1:])]
+    if len(pairs) < MIN_TOKENS:
+        return NAN, {"pairs": len(pairs), "unknown_pairs": 0}
+    edges = [(_boundary_seg(a["w"])[-1], _boundary_seg(b["w"])[0]) for a, b in pairs]
+    unknown = sum(a not in classes or b not in classes for a, b in edges)
+    rate = sum(classes.get(a) == "end" and classes.get(b) == "start" for a, b in edges) / len(edges)
+    return rate, {"pairs": len(edges), "unknown_pairs": unknown}
+
+
 def check_statistic(st):
     if not isinstance(st, dict) or len(st) != 1:
         raise SpecError("statistic is one {name: args}")
@@ -391,7 +553,7 @@ def check_statistic(st):
         _int(arg, 1, 6, "repeat_ngram n")
     elif name == "zipf_slope":
         _int(arg, 3, 100_000, "zipf_slope ranks")
-    elif name in ("edge_mi", "edge_mi_break", "hapax_share", "mean_length", "line_repeat_excess"):
+    elif name in ("edge_mi", "edge_mi_break", "edge_length_cmi", "hapax_share", "mean_length", "line_repeat_excess", "repeated_pair_types"):
         if arg is not True:
             raise SpecError(f"{name} takes true")
     elif name == "line_near_excess":
@@ -413,6 +575,27 @@ def check_statistic(st):
     elif name == "page_reuse":
         _keys(arg, {"min_length"}, name)
         _int(arg.get("min_length", 1), 1, 40, "page_reuse min_length")
+    elif name == "boundary_class_rate":
+        if arg is not True:
+            raise SpecError("boundary_class_rate must be true")
+    elif name == "matched_rightwardness":
+        _keys(arg, {"contrast", "min_line", "max_line"}, name, ("contrast", "min_line", "max_line"))
+        if arg["contrast"] not in ("sh/ch", "qo/o", "k/t"):
+            raise SpecError("matched_rightwardness contrast is sh/ch | qo/o | k/t")
+        lo = _int(arg["min_line"], 3, 200, "min_line")
+        hi = _int(arg["max_line"], 3, 200, "max_line")
+        if lo > hi:
+            raise SpecError("min_line must not exceed max_line")
+    elif name == "directional_pairs":
+        _keys(arg, {"window", "drop_top", "excess"}, name, ("window", "drop_top", "excess"))
+        _int(arg['window'], 1, 10, 'directional_pairs window')
+        _int(arg['drop_top'], 0, 20, 'directional_pairs drop_top')
+        _int(arg['excess'], 0, 1000, 'directional_pairs excess')
+    elif name == "filtered_vocab":
+        _keys(arg, {"measure", "drop_top"}, name, ("measure", "drop_top"))
+        if arg['measure'] not in ('type_token', 'singleton_token'):
+            raise SpecError('filtered_vocab.measure is type_token | singleton_token')
+        _int(arg['drop_top'], 0, 20, 'filtered_vocab drop_top')
     elif name == "picture_label":
         _keys(arg, {"test", "min_objects"}, name, ("test",))
         if arg["test"] not in PICTURE_TESTS:
@@ -423,6 +606,10 @@ def check_statistic(st):
         check_feature(arg["feature"])
         if arg["by"] not in ("page", "section", "unit", "line_position"):
             raise SpecError("context_mi.by is page | section | unit | line_position")
+    elif name == "paragraph_gap_corr":
+        _keys(arg, {"symbol"}, name, ("symbol",))
+        if not isinstance(arg["symbol"], str) or len(arg["symbol"]) != 1 or arg["symbol"] not in "acdefghiklmnopqrsty":
+            raise SpecError("paragraph_gap_corr.symbol must be one eligible EVA character")
     else:
         raise SpecError(f"unknown statistic {name!r}")
     return name
@@ -442,13 +629,44 @@ def statistic(st, toks, all_toks):
         return a / b if b else (float("inf") if a else NAN)
     if name == "picture_label":
         return _picture_label(arg["test"], all_toks, arg.get("min_objects", 20))
+    if name == "matched_rightwardness":
+        return _matched_rightwardness(toks, arg)
     if len(toks) < MIN_TOKENS:
         return NAN
+    if name == "repeated_pair_types":
+        eligible = [t for t in toks if t['unit'] == 'P' and t['w'] and not UNCERTAIN(t['w'])]
+        pairs = Counter((a['w'], b['w']) for run in runs_of(eligible) for a, b in zip(run, run[1:]))
+        if sum(pairs.values()) < MIN_TOKENS:
+            return NAN
+        return sum(n >= 2 for n in pairs.values()) / len(pairs)
+    if name == "paragraph_gap_corr":
+        return _paragraph_gap_value(all_toks, arg["symbol"])[0]
+    if name == "directional_pairs":
+        c = _directional_pair_counts(toks, arg)
+        return c['skewed_types'] / c['pair_types'] if min(c['retained_tokens'], c['pair_types']) >= MIN_TOKENS else NAN
+    if name == "filtered_vocab":
+        c = _filtered_vocab_counts(toks, arg)
+        numerator = c['distinct_types'] if arg['measure'] == 'type_token' else c['singleton_types']
+        return numerator / c['retained_tokens'] if c['retained_tokens'] >= MIN_TOKENS else NAN
     if name == "rate":
         vals = set(arg["in"])
         return sum(any(v in vals for v in feature(arg["feature"], t["w"])) for t in toks) / len(toks)
     if name == "entropy":
         return _entropy(Counter(v for t in toks for v in feature(arg, t["w"])))
+    if name == "edge_length_cmi":
+        pairs = _edge_length_pairs(toks)
+        if len(pairs) < MIN_TOKENS:
+            return NAN
+        joint, left, right, strata = Counter(), Counter(), Counter(), Counter()
+        for a, b in pairs:
+            x, y = SEG(a["w"]), SEG(b["w"])
+            z = (len(x), len(y))
+            joint[z, x[-1], y[0]] += 1
+            left[z, x[-1]] += 1
+            right[z, y[0]] += 1
+            strata[z] += 1
+        return sum(n * math.log2(n * strata[z] / (left[z, x] * right[z, y]))
+                   for (z, x, y), n in joint.items()) / len(pairs)
     if name in ("cond_entropy", "adjacent_mi", "edge_mi"):
         runs = runs_of(toks)
         if sum(len(r) - 1 for r in runs) < MIN_TOKENS:
@@ -553,30 +771,31 @@ def statistic(st, toks, all_toks):
 # ------------------------------------------------------------- pictures
 
 PICTURE_TESTS = {"same_object_label", "feature_label_share", "label_in_page_text"}
-PICTURES = None          # {folio: [object, ...]}; None reads AGREED annotations from the record (tests set it)
 MIN_PICTURE_PAIRS = 5
-_PICTURE_CACHE = None
 _FEATURE_SKIP = ("label", "order", "angle", "clock", "position", "note", "count", "ring", "group")   # layout, not looks
 
 
-def pictures():
-    """AGREED picture annotations on the record, one per folio (the best-agreeing seat's)."""
-    global _PICTURE_CACHE
-    if PICTURES is not None:
-        return PICTURES
-    if _PICTURE_CACHE is not None:
-        return _PICTURE_CACHE
-    from . import registry
+def _selected_pictures(records):
+    """Select the best-agreeing annotation per folio, using explicit label coverage to break ties."""
+    from .pictures import explicit_label
+
     best = {}
-    for i in registry.read("picture"):
+    for i in records:
         if i.get("verdict") != "AGREED":
             continue
         d = i.get("detail") or {}
         f = str(d.get("folio"))
-        if f not in best or i.get("agreement", 0) > best[f][0]:
-            best[f] = (i.get("agreement", 0), d.get("objects") or [])
-    _PICTURE_CACHE = {f: objs for f, (_, objs) in best.items()}
-    return _PICTURE_CACHE
+        objects = d.get("objects") or []
+        labels = {label for o in objects if (label := explicit_label(o))}
+        rank = (i.get("agreement", 0), len(labels))
+        if f not in best or rank > best[f][0]:
+            best[f] = (rank, i)
+    return {f: record for f, (_, record) in best.items()}
+
+
+def pictures():
+    from . import registry
+    return {f: r["detail"]["objects"] for f, r in _selected_pictures(registry.read("picture")).items()}
 
 
 def _looks(o):
@@ -624,35 +843,80 @@ def label_positions():
     return out
 
 
-def _angle_of(o):
-    fs = o.get("features") if isinstance(o.get("features"), dict) else {}
-    a = fs.get("angle_deg_clockwise_from_top")
-    if isinstance(a, (int, float)) and not isinstance(a, bool):
-        return float(a) % 360
-    c = fs.get("clock_position")
-    if isinstance(c, (int, float)) and not isinstance(c, bool) and 1 <= c <= 12:
-        return (float(c) % 12) * 30
-    return None
-
-
 def _joined_labels(folio, objs):
-    """{object index: locus} for unlabelled ring objects, nearest label line in the same ring by angle."""
+    """Project each position independently of its explicit label, rejecting tied minima on either end."""
+    from .pictures import _ring, circular_distance, clock_angle, unique_nearest
     runs = label_positions().get(folio) or []
     names = {2: ["outer", "inner"], 3: ["outer", "middle", "inner"]}.get(len(runs), ["outer"] if len(runs) == 1 else [])
     rings = dict(zip(names, runs))
-    claims = {}
+    positions = {}
     for i, o in enumerate(objs):
-        if not isinstance(o, dict) or o.get("label"):
+        if not isinstance(o, dict):
             continue
-        fs = o.get("features") if isinstance(o.get("features"), dict) else {}
-        ring, ang = str(fs.get("ring", "")).lower(), _angle_of(o)
-        if ring not in rings or ang is None:
+        ring, ang = _ring(o), clock_angle(o)
+        if ring not in rings:
             continue
-        best = min(rings[ring], key=lambda la: min(abs(la[1] - ang), 360 - abs(la[1] - ang)))
-        d = min(abs(best[1] - ang), 360 - abs(best[1] - ang))
-        if d <= JOIN_TOLERANCE and (best[0] not in claims or d < claims[best[0]][1]):
-            claims[best[0]] = (i, d)
-    return {i: locus for locus, (i, _) in claims.items()}
+        positions.setdefault(ring, []).append((i, ang))
+    result = {}
+    for ring, objects in positions.items():
+        if any(ang is None for _, ang in objects):
+            continue
+        lines = rings[ring]
+        nearest_line = {i: unique_nearest(((circular_distance(ang, deg), lab) for lab, deg in lines), JOIN_TOLERANCE)
+                        for i, ang in objects}
+        for lab, deg in lines:
+            i = unique_nearest(((circular_distance(ang, deg), i) for i, ang in objects), JOIN_TOLERANCE)
+            if i is not None and nearest_line[i] == lab:
+                result[i] = lab
+    return result
+
+
+def _confirmed_labels(folio, selected, peers):
+    from . import pictures as pic, registry
+    detail = selected["detail"]
+    objs = detail["objects"]
+    selected_projections = _joined_labels(folio, objs)
+    claims = [set() for _ in objs]
+    confirmed = set()
+    unmatched_conflicts = set()
+    for i, obj in enumerate(objs):
+        if lab := pic.explicit_label(obj):
+            claims[i].add(lab)
+    selected_seat = registry.picture_seat(selected)
+    if not selected_seat:
+        return {}
+    for peer in peers:
+        seat = registry.picture_seat(peer)
+        if not seat or seat == selected_seat:
+            continue
+        other = peer["detail"]
+        score = registry.picture_agreement(detail, other)
+        if score is None or score < registry.PICTURE_AGREED:
+            continue
+        peer_projections = _joined_labels(folio, other["objects"])
+        pairs = pic.compare_labels(detail, other, selected_projections, peer_projections)
+        unmatched_conflicts.update(pic.conflicting_unpaired_loci(detail, other, pairs))
+        for pair in pairs:
+            if lab := pic.explicit_label(other["objects"][pair.right]):
+                claims[pair.left].add(lab)
+            if pair.locus:
+                confirmed.add(pair.left)
+                claims[pair.left].add(pair.locus)
+    owners = Counter(lab for values in claims for lab in values)
+    return {i: lab for i, values in enumerate(claims) if i in confirmed and len(values) == 1
+            for lab in values if owners[lab] == 1 and (i, lab) not in unmatched_conflicts}
+
+
+@lru_cache(maxsize=1)
+def _confirmed_pictures():
+    from . import registry
+    records = registry.read("picture")
+    out = {}
+    for folio, selected in _selected_pictures(records).items():
+        peers = (r for r in records if r.get("verdict") == "AGREED" and r["detail"]["folio"] == folio)
+        labels = _confirmed_labels(folio, selected, peers)
+        out[folio] = [(selected["detail"]["objects"][i], lab) for i, lab in labels.items()]
+    return out
 
 
 def _picture_objects(all_toks):
@@ -660,18 +924,12 @@ def _picture_objects(all_toks):
     lines = {}
     for t in all_toks:
         if t["unit"] == "L" and t.get("lid"):
-            lines.setdefault(t["lid"], []).append(t["w"])
-    out, seen = [], set()
-    for folio, objs in pictures().items():
-        joined = _joined_labels(folio, objs)
-        for idx, o in enumerate(objs):
-            if not isinstance(o, dict):
-                continue
-            lab = o.get("label") or joined.get(idx)
-            if not isinstance(lab, str) or lab not in lines or lab in seen:
-                continue
-            seen.add(lab)      # a label line counts once, for the first object that names it
-            out.append((folio, o.get("kind"), _looks(o), lab, tuple(lines[lab])))
+            lines.setdefault((t["folio"], t["lid"]), []).append(t["w"])
+    out = []
+    for folio, objects in _confirmed_pictures().items():
+        for o, lab in objects:
+            if (folio, lab) in lines:
+                out.append((folio, o.get("kind"), _looks(o), lab, tuple(lines[folio, lab])))
     return out
 
 
@@ -685,25 +943,46 @@ def _glyph_pairs(words):
     return out
 
 
-def _rate_diff(pairs, is_a, hit):
+def _rate_diff(pairs, is_a, hit, undefined):
     a = [hit(x, y) for x, y in pairs if is_a(x, y)]
     b = [hit(x, y) for x, y in pairs if not is_a(x, y)]
     if len(a) < MIN_PICTURE_PAIRS or len(b) < MIN_PICTURE_PAIRS:
-        return NAN
+        return undefined(f"{len(a)} alike and {len(b)} other pairs; need at least {MIN_PICTURE_PAIRS} in each group")
     return sum(a) / len(a) - sum(b) / len(b)
 
 
-def _picture_label(test, all_toks, min_objects):
+def _picture_label(test, all_toks, min_objects, *, required=False):
     objs = _picture_objects(all_toks)
-    if len(objs) < min_objects:
+
+    def undefined(reason):
+        if required:
+            raise SpecError(f"picture_label {test} is undefined: {len(objs)} independently confirmed object-label "
+                            f"links on the scored pages; {reason}")
         return NAN
+
+    if len(objs) < min_objects:
+        if not required:
+            return NAN
+        confirmed = _confirmed_pictures()
+        agreed = confirmed.keys() & {t["folio"] for t in all_toks}
+        available = sum(len(confirmed[folio]) for folio in agreed)
+        if not agreed:
+            reason = "none of the scored folios has an AGREED picture annotation"
+        elif not available:
+            reason = ("visual agreement exists, but no drawing has an unambiguous label line supported by "
+                      "two independent seats without a conflicting assignment")
+        elif available != len(objs):
+            reason = f"only {len(objs)} of {available} confirmed loci have label words on these pages"
+        else:
+            reason = "more drawings with independently confirmed label lines are needed"
+        return undefined(f"need at least {min_objects} links. {reason}")
     if test == "label_in_page_text":
         text = {}
         for t in all_toks:
             if t["unit"] == "P":
                 text.setdefault(t["folio"], set()).add(t["w"])
         if len(text) < 2:
-            return NAN
+            return undefined(f"{len(text)} folios have paragraph text; need at least 2")
         own, other, n = 0.0, 0.0, 0
         for folio, _, _, _, ws in objs:
             long_ = {w for w in ws if len(SEG(w)) >= 3}
@@ -713,12 +992,15 @@ def _picture_label(test, all_toks, min_objects):
             own += bool(long_ & text[folio])
             rest = [f for f in text if f != folio]
             other += sum(bool(long_ & text[f]) for f in rest) / len(rest)
-        return (own - other) / n if n >= min_objects else NAN
+        if n < min_objects:
+            return undefined(f"links with a word of at least 3 glyphs and paragraph text on their folio: {n}; "
+                             f"need at least {min_objects}")
+        return (own - other) / n
     pairs = [(x, y) for i, x in enumerate(objs) for y in objs[i + 1:]]
     if test == "feature_label_share":
         def alike(x, y):
             return x[1] == y[1] and any(x[2].get(k) == v for k, v in y[2].items())
-        return _rate_diff(pairs, alike, lambda x, y: bool(_glyph_pairs(x[4]) & _glyph_pairs(y[4])))
+        return _rate_diff(pairs, alike, lambda x, y: bool(_glyph_pairs(x[4]) & _glyph_pairs(y[4])), undefined)
     # same_object_label: across folios only
     pairs = [(x, y) for x, y in pairs if x[0] != y[0]]
     def same(x, y):
@@ -728,7 +1010,7 @@ def _picture_label(test, all_toks, min_objects):
         return len(shared) >= 2 and sum(x[2][k] == y[2][k] for k in shared) >= 0.8 * len(shared)
     def close(x, y):
         return any(a == b or _edit1(a, b) for a in x[4] for b in y[4])
-    return _rate_diff(pairs, same, close)
+    return _rate_diff(pairs, same, close, undefined)
 
 
 def _shuffle_picture_labels(all_toks, rng):
@@ -757,11 +1039,13 @@ def _shuffle_picture_labels(all_toks, rng):
 # statistics whose features mean the same thing in another script, so a reference language can be measured
 LAYOUT_FREE = {"entropy", "hapax_share", "zipf_slope", "mean_length", "repeat_ngram", "cond_entropy", "adjacent_mi",
                "edge_mi", "near_copy", "glyph_cond_entropy", "page_reuse", "line_repeat_excess",
-               "line_near_excess"}
+               "line_near_excess", "directional_pairs", "filtered_vocab"}
 MIN_REFERENCES = 3
 
 _NULL_KEY = {"shuffle_within_line": lambda t: t["line"], "shuffle_within_page": lambda t: t["page"],
+             "shuffle_within_line_length": None,
              "shuffle_within_section": lambda t: t["section"], "shuffle_across_pages": lambda t: 0,
+             "shuffle_within_paragraph": lambda t: t.get("para"),
              "shuffle_labels": lambda t: t["section"], "shuffle_labels_within_page": lambda t: t["page"],
              "shuffle_page_labels": None, "rotate_page_labels": None, "shuffle_picture_labels": None}
 _PAGE_LABELS = ("section", "language", "hand")
@@ -781,7 +1065,27 @@ def _page_labels(all_toks):
     return order, [lab[p] for p in order]
 
 
-def _shuffled(all_toks, how, rng):
+def _edge_length_pairs(toks):
+    eligible = [t for t in toks if t["unit"] == "P" and not UNCERTAIN(t["w"]) and SEG(t["w"])]
+    return [(a, b) for run in runs_of(eligible) for a, b in zip(run, run[1:])]
+
+
+def _line_length_groups(toks):
+    groups = {}
+    for i, t in enumerate(toks):
+        if t["unit"] == "P" and not UNCERTAIN(t["w"]) and SEG(t["w"]):
+            groups.setdefault((t["line"], len(SEG(t["w"]))), []).append(i)
+    return list(groups.values())
+
+
+def _edge_length_movable_pairs(toks):
+    movable = {(toks[i]["line"], toks[i]["k"])
+               for g in _line_length_groups(toks) if len({toks[j]["w"] for j in g}) > 1 for i in g}
+    return sum((a["line"], a["k"]) in movable or (b["line"], b["k"]) in movable
+               for a, b in _edge_length_pairs(toks))
+
+
+def _shuffled(all_toks, how, rng, statistic_name=None):
     if how not in _NULL_KEY:
         raise SpecError(f"unknown null {how!r}")
     if how == "shuffle_picture_labels":
@@ -790,6 +1094,45 @@ def _shuffled(all_toks, how, rng):
         order, labels = _page_labels(all_toks)
         rng.shuffle(labels)
         return _relabelled(all_toks, order, labels)
+    if how == "shuffle_within_line_length":
+        words = [t["w"] for t in all_toks]
+        for g in _line_length_groups(all_toks):
+            ws = [words[i] for i in g]
+            rng.shuffle(ws)
+            for i, w in zip(g, ws):
+                words[i] = w
+        return [dict(t, w=w) for t, w in zip(all_toks, words)]
+    if statistic_name == "boundary_class_rate" and how == "shuffle_within_line":
+        words = [t["w"] for t in all_toks]
+        idx = {(t["line"], t["k"]): i for i, t in enumerate(all_toks)}
+        for run in runs_of([t for t in all_toks if _boundary_eligible(t)]):
+            indices = [idx[(t["line"], t["k"])] for t in run]
+            ws = [words[i] for i in indices]
+            rng.shuffle(ws)
+            for i, w in zip(indices, ws):
+                words[i] = w
+        return [dict(t, w=w) for t, w in zip(all_toks, words)]
+    if statistic_name == "repeated_pair_types" and how == "shuffle_within_line":
+        eligible = [t for t in all_toks if t['unit'] == 'P' and t['w'] and not UNCERTAIN(t['w'])]
+        indexes = {(t['line'], t['k']): i for i, t in enumerate(all_toks)}
+        words = [t['w'] for t in all_toks]
+        for run in runs_of(eligible):
+            idx = [indexes[t['line'], t['k']] for t in run]
+            shuffled = [words[i] for i in idx]
+            rng.shuffle(shuffled)
+            for i, word in zip(idx, shuffled):
+                words[i] = word
+        return [dict(t, w=w) for t, w in zip(all_toks, words)]
+    if statistic_name == "paragraph_gap_corr" and how in ("shuffle_within_paragraph", "shuffle_within_line"):
+        groups = (_paragraph_gap_groups(all_toks) if how == "shuffle_within_paragraph"
+                  else _paragraph_gap_groups(all_toks, by_line=True))
+        words = [t["w"] for t in all_toks]
+        for group in groups:
+            shuffled = [words[i] for i in group]
+            rng.shuffle(shuffled)
+            for i, word in zip(group, shuffled):
+                words[i] = word
+        return [dict(t, w=w) for t, w in zip(all_toks, words)]
     key = _NULL_KEY[how]
     groups = {}
     for i, t in enumerate(all_toks):
@@ -819,6 +1162,92 @@ def _shuffled(all_toks, how, rng):
     return [dict(t, w=w) for t, w in zip(all_toks, words)]
 
 
+_GAP_EVA = frozenset("acdefghiklmnopqrsty")
+_GAP_LAGS = tuple(range(1, 6))
+_GAP_MIN_PAIRS = 25
+
+
+def _paragraph_gap_groups(all_toks, by_line=False):
+    """Return word indices in complete, certain, alphabet-eligible paragraph runs."""
+    lines = {}
+    for i, token in enumerate(all_toks):
+        if token["unit"] == "P":
+            lines.setdefault(token["line"], []).append((i, token))
+    ordered = sorted(lines.values(), key=lambda row: (row[0][1]["page"], row[0][1]["line"][1]))
+    groups, run = [], []
+    previous_page = previous_para = current_page = None
+    paragraph_index = -1
+
+    def flush():
+        nonlocal run
+        if run:
+            groups.append(run)
+            run = []
+
+    for row in ordered:
+        indices, tokens_on_line = [v[0] for v in row], [v[1] for v in row]
+        first = tokens_on_line[0]
+        if first["page"] != current_page:
+            current_page, paragraph_index = first["page"], -1
+        if first["pfl"]:
+            paragraph_index += 1
+        paragraph = (first["page"], paragraph_index)
+        complete = (len(tokens_on_line) == first["n"]
+                    and [t["k"] for t in tokens_on_line] == list(range(first["n"]))
+                    and all(not ivtff.uncertain(t["w"]) and t["w"]
+                            and set(t["w"]) <= _GAP_EVA for t in tokens_on_line))
+        contiguous = first["page"] == previous_page and paragraph == previous_para
+        if not complete or (run and not contiguous):
+            flush()
+        if complete:
+            if by_line:
+                groups.append(indices)
+            else:
+                run.extend(indices)
+        previous_page = first["page"] if complete else None
+        previous_para = paragraph if complete else None
+        if by_line:
+            flush()
+    flush()
+    return groups
+
+
+def _gap_curve(runs, symbol):
+    """Pooled endpoint-centered gap correlations at the fixed lags 1..5."""
+    centered = []
+    for words in runs:
+        hits, offset = [], 0
+        for word in words:
+            hits.extend(offset + i for i, char in enumerate(word) if char == symbol)
+            offset += len(word) + 1
+        gaps = [b - a for a, b in zip(hits, hits[1:])]
+        if len(gaps) > 2:
+            center = mean(gaps)
+            centered.append([gap - center for gap in gaps])
+    curve = {}
+    for lag in _GAP_LAGS:
+        left, right = [], []
+        for gaps in centered:
+            if len(gaps) > lag + 1:
+                left.extend(gaps[:-lag])
+                right.extend(gaps[lag:])
+        pairs = len(left)
+        xx, yy = fsum(x*x for x in left), fsum(y*y for y in right)
+        xy = fsum(x*y for x, y in zip(left, right))
+        value = xy / sqrt(xx * yy) if pairs >= _GAP_MIN_PAIRS and xx and yy else None
+        curve[lag] = (value, pairs)
+    return curve
+
+
+def _paragraph_gap_value(all_toks, symbol):
+    index_runs = _paragraph_gap_groups(all_toks)
+    runs = [[all_toks[i]["w"] for i in indices] for indices in index_runs]
+    curve = _gap_curve(runs, symbol)
+    if any(curve[lag][0] is None for lag in _GAP_LAGS):
+        return NAN, {lag: curve[lag][1] for lag in _GAP_LAGS}
+    return mean(curve[lag][0] for lag in _GAP_LAGS), {lag: curve[lag][1] for lag in _GAP_LAGS}
+
+
 def _reference_values(st, toks):
     """The statistic on each reference language poured into the layout of the selected tokens."""
     from .facts import ref_langs, ref_words
@@ -843,13 +1272,33 @@ def check(spec):
         raise SpecError("scope values are strings")
     check_select(spec.get("select"))
     name = check_statistic(spec["statistic"])
+    if name == "repeated_pair_types":
+        sel = spec.get("select") or {}
+        if (set(sel.get("unit") or []) != {"P"} or sel.get("position", "any") != "any"
+                or not sel.get("certain", True) or "language" in sel):
+            raise SpecError("repeated_pair_types requires all certain paragraph words")
+    if name in ("edge_length_cmi", "boundary_class_rate"):
+        sel = spec.get("select") or {}
+        if (set(sel.get("unit") or []) != {"P"} or sel.get("position", "any") != "any"
+                or not sel.get("certain", True) or (name == "boundary_class_rate" and "language" in sel)):
+            raise SpecError(f"{name} requires certain P words at position any")
+    if name == "paragraph_gap_corr":
+        selection = spec.get("select") or {}
+        if (set(selection.get("unit") or []) != {"P"} or selection.get("position", "any") != "any"
+                or not selection.get("certain", True) or "language" in selection):
+            raise SpecError("paragraph_gap_corr requires the complete certain paragraph-text selection")
     cmp_ = spec["compare"]
     if not isinstance(cmp_, list) or not 1 <= len(cmp_) <= MAX_COMPARE:
         raise SpecError(f"compare is a list of 1 to {MAX_COMPARE} tests (a claim with no test is not a claim)")
     for c in cmp_:
-        if not isinstance(c, dict) or sum(k in c for k in ("op", "reference", "null")) != 1:
+        if not isinstance(c, dict) or sum(k in c for k in ("op", "reference", "null", "page_bootstrap")) != 1:
             raise SpecError(f"unknown comparison {c!r}")
-        if "op" in c:
+        if "page_bootstrap" in c:
+            _keys(c, {"page_bootstrap", "value"}, "comparison", ("value",))
+            if name != "matched_rightwardness" or c["page_bootstrap"] not in ("lower", "upper"):
+                raise SpecError("page_bootstrap is lower | upper and only for matched_rightwardness")
+            _num(c["value"], "bootstrap threshold")
+        elif "op" in c:
             _keys(c, {"op", "value"}, "comparison", ("value",))
             if c["op"] not in (">=", "<=", ">", "<"):
                 raise SpecError(f"unknown op {c['op']!r}")
@@ -866,6 +1315,16 @@ def check(spec):
             _keys(c, {"null", "perms", "p", "direction"}, "comparison")
             if c["null"] not in _NULL_KEY:
                 raise SpecError(f"unknown null {c['null']!r}")
+            if (name == "edge_length_cmi") != (c["null"] == "shuffle_within_line_length"):
+                raise SpecError("edge_length_cmi uses only shuffle_within_line_length; this null is reserved for it")
+            if name == "boundary_class_rate" and c["null"] != "shuffle_within_line":
+                raise SpecError("boundary_class_rate uses only shuffle_within_line")
+            if name == "paragraph_gap_corr" and c["null"] not in ("shuffle_within_paragraph", "shuffle_within_line"):
+                raise SpecError("paragraph_gap_corr uses shuffle_within_paragraph or shuffle_within_line")
+            if name == "repeated_pair_types" and c["null"] != "shuffle_within_line":
+                raise SpecError("repeated_pair_types uses only shuffle_within_line")
+            if c["null"] == "shuffle_within_paragraph" and name != "paragraph_gap_corr":
+                raise SpecError("shuffle_within_paragraph is defined only for paragraph_gap_corr")
             if c.get("direction", "greater") not in ("greater", "less"):
                 raise SpecError("direction is greater or less")
             alpha = _num(c.get("p", 0.01), "p")
@@ -901,13 +1360,18 @@ def canonical(spec):
         arg = {"min_length": arg.get("min_length", 1)}
     elif name == "line_near_excess":
         arg = {"min_length": arg.get("min_length", 4)}
+    elif name == "directional_pairs":
+        # Pair-level excess is a tunable threshold, not a new measurement.
+        arg = {"window": arg["window"], "drop_top": arg["drop_top"]}
     elif name == "page_group_similarity":
         arg = {"by": arg["by"], "min_words": arg.get("min_words", 40)}
     elif name == "picture_label":
         arg = {"test": arg["test"], "min_objects": arg.get("min_objects", 20)}
     tests = set()
     for c in spec["compare"]:
-        if "op" in c:
+        if "page_bootstrap" in c:
+            tests.add("page_bootstrap:" + c["page_bootstrap"])
+        elif "op" in c:
             tests.add("op" + c["op"][0])
         elif "reference" in c:
             tests.add("reference:" + c["reference"])
@@ -917,7 +1381,7 @@ def canonical(spec):
             "select": sel(spec.get("select")), "statistic": {name: arg}, "tests": sorted(tests)}
 
 
-def evaluate(spec, pages):
+def evaluate(spec, pages, train_pages=None):
     """Returns {"value", "pass", "detail"} for a spec on these pages."""
     check(spec)
     all_toks = tokens(pages, spec.get("scope"))
@@ -925,21 +1389,72 @@ def evaluate(spec, pages):
     if not toks:
         raise SpecError("the selection is empty")
     st = spec["statistic"]
-    v = statistic(st, toks, all_toks)
-    if v != v and "picture_label" in st:
-        a = st["picture_label"]
-        raise SpecError(f"picture_label is undefined here: {len(_picture_objects(all_toks))} labelled objects from AGREED "
-                        f"picture annotations on these pages (at least {a.get('min_objects', 20)} needed, and "
-                        f"{MIN_PICTURE_PAIRS} pairs in each group compared)")
+    (name, _arg), = st.items()
+    boundary_classes = None
+    if name == "boundary_class_rate":
+        if train_pages is None:
+            raise SpecError("boundary_class_rate requires separate training pages")
+        if {p.id for p in pages} & {p.id for p in train_pages}:
+            raise SpecError("boundary_class_rate training and evaluation pages overlap")
+        boundary_classes = _boundary_classes(tokens(train_pages, spec.get("scope")))
+        v, boundary_detail = _boundary_class_value(toks, boundary_classes)
+    elif name == "picture_label":
+        v = _picture_label(_arg["test"], all_toks, _arg.get("min_objects", 20), required=True)
+    else:
+        v = statistic(st, toks, all_toks)
     if v != v:
+        if name == "paragraph_gap_corr":
+            _unused, support = _paragraph_gap_value(all_toks, st[name]["symbol"])
+            raise SpecError(f"paragraph_gap_corr needs at least {_GAP_MIN_PAIRS} supported pairs at each lag 1..5; "
+                            f"observed pairs by lag: {support}")
         raise SpecError(f"the statistic is undefined on this selection ({len(toks)} tokens): it needs at least "
                         f"{MIN_TOKENS} tokens, and {MIN_TOKENS} pairs / n-grams / long words where it counts those")
     finite = math.isfinite(v)
     detail, ok = {"tokens": len(toks)}, finite
+    if name == "boundary_class_rate":
+        detail["boundary_class_rate"] = boundary_detail
+    if 'matched_rightwardness' in st:
+        _, detail['matched_rightwardness'] = _matched_rightwardness(toks, st['matched_rightwardness'], True)
+    if "edge_length_cmi" in st:
+        movable = _edge_length_movable_pairs(toks)
+        detail.update(adjacent_pairs=len(_edge_length_pairs(toks)), potentially_movable_pairs=movable)
+        if any(c.get("null") == "shuffle_within_line_length" for c in spec["compare"]) and movable < MIN_TOKENS:
+            raise SpecError("shuffle_within_line_length needs at least 30 potentially movable adjacent pairs")
+    if name == 'directional_pairs':
+        detail['directional_pairs'] = _directional_pair_counts(toks, st[name])
+    elif name == 'filtered_vocab':
+        detail['filtered_vocab'] = _filtered_vocab_counts(toks, st[name])
+    if "paragraph_gap_corr" in st:
+        _value, support = _paragraph_gap_value(all_toks, st["paragraph_gap_corr"]["symbol"])
+        detail["pairs_by_lag"] = support
     if not finite:
         detail["not_finite"] = "a value that is not finite never passes"
     for c in spec["compare"]:
-        if "op" in c:
+        if "page_bootstrap" in c:
+            # Resample pages as blocks, including repeated pages with distinct identifiers.
+            if detail['matched_rightwardness']['pages'] < 10:
+                raise SpecError("page bootstrap needs at least 10 pages with matched tokens")
+            by_page = {}
+            for t in toks:
+                by_page.setdefault(t['page'], []).append(t)
+            ids = list(by_page)
+            rng = random.Random(408)
+            values = []
+            for _ in range(399):
+                sampled = [dict(t, page=i) for i, page in enumerate(rng.choices(ids, k=len(ids)))
+                           for t in by_page[page]]
+                sv = statistic(st, sampled, sampled)
+                if not math.isfinite(sv):
+                    raise SpecError("page bootstrap produced an undefined replicate; sample is too sparse")
+                values.append(sv)
+            values.sort()
+            lo, hi = values[9], values[389]
+            direction = c['page_bootstrap']
+            r = lo > float(c['value']) if direction == 'lower' else hi < float(c['value'])
+            detail['page_bootstrap:' + direction] = {'lower': round(lo, 6), 'upper': round(hi, 6),
+                                                     'draws': 399, 'threshold': float(c['value']), 'pass': r}
+            ok &= r
+        elif "op" in c:
             x = float(c["value"])
             r = finite and {">=": v >= x, "<=": v <= x, ">": v > x, "<": v < x}[c["op"]]
             detail[f"{c['op']} {x}"] = r
@@ -966,8 +1481,11 @@ def evaluate(spec, pages):
                 if c["null"] == "rotate_page_labels":
                     sh = _relabelled(all_toks, order, labels[k + 1:] + labels[:k + 1])
                 else:
-                    sh = _shuffled(all_toks, c["null"], rng)
-                sv = statistic(st, select(sh, spec.get("select")), sh)
+                    sh = _shuffled(all_toks, c["null"], rng, name)
+                if name == "boundary_class_rate":
+                    sv, _ = _boundary_class_value(select(sh, spec.get("select")), boundary_classes)
+                else:
+                    sv = statistic(st, select(sh, spec.get("select")), sh)
                 moved |= sv == sv and abs(sv - v) > 1e-12 if finite else sv != v
                 # an undefined permuted value counts against the claim
                 more += (sv != sv) or ((sv >= v) if greater else (sv <= v))

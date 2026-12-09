@@ -1,0 +1,116 @@
+{
+  "title": "Compare adjacent-line overlap with physical recipe manuscript lines",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "The P-L2-062 pilot and its eight results reproduce exactly with all recorded input and implementation hashes. As a genre-adjacent, non-scorer control we add two physical-line German recipe manuscript transcriptions from the University of Graz CoReMA edition: A1, Augsburg Cod.III.1.2°43, dated there 1475–1500, and Gr1, Graz Ms. 1609, dated to the second half of the 15th century. The edition encodes physical page and line breaks. We parse the TEI body in document order, keep page and line breaks, break adjacency at columns, omit note, abbreviation marks, deletions, metamarks and transposition metadata, retain expansion and supplied text, lowercase, remove combining marks, and extract ASCII-letter runs. This is an exploratory normalization, not a diplomatic rendering; tags, word divisions, abbreviations and language differ from EVA. Lines split across the physical margin contribute line-local fragments. Empty lines remain barriers. For A1, 24 pages and 850 eligible adjacent pairs yield mean 1.463529 shared types; for Gr1, 168 pages and 3668 pairs yield 0.783806. Across 999 page-internal line shuffles the respective null means are 1.197452 and 0.690484, and the add-one upper-tail values are both 0.001. Shuffling only within five-token line-length bins yields null means 1.191165 and 0.692681, also p=0.001 each. On the existing shared ZL/IT practice evaluation sample, 537 pairs yield 0.525140 and 0.502793, with length-bin null means 0.438017 and 0.419746. The original published pilot simulation is reproduced separately; these new simulations have a distinct seed. Natural layouts are not forced to manuscript line widths: mean tokens per line are 11.65 A1, 6.85 Gr1, 8.43 ZL and 8.30 IT. Recipes are a useful adjacent genre, not a demonstrated content match, and pages within a witness are not independent replicates, and textual relationships between the witnesses have not been assessed. Different sizes, line lengths, word frequency, normalization, scribal abbreviations, topical segmentation and manuscript dates prevent a simple claim that all historical texts have more overlap. No hidden pages are identified or scored. The results show that an excess over shuffled line order also appears in two real historical recipe layouts.",
+  "check": "Reproduce the P-L2-062 pilot and hashes. Download the two CoReMA TEI_SOURCE files to /tmp/corema_a1.xml and /tmp/corema_gr1.xml, verify the SHA-256 values in sources, then save analysis_code as /tmp/voy_corema_line_control.py and run PYTHONPATH=. python3 /tmp/voy_corema_line_control.py. Confirm counts and both nulls, inspect TEI reading choices including nested notes and expansions, and replicate on independently chosen witnesses and comparable topic, date, word frequency, token length and transcription conventions before a general inference.",
+  "sources": {
+    "editorial_declaration": "https://gams.uni-graz.at/o:corema.editorialdec",
+    "A1": {
+      "url": "https://gams.uni-graz.at/o:corema.a1/TEI_SOURCE",
+      "sha256": "25e99ea57a8704bc6a8d7f25f92ef91ebe00c74c55279febc648728c4ad8226a"
+    },
+    "Gr1": {
+      "url": "https://gams.uni-graz.at/o:corema.gr1/TEI_SOURCE",
+      "sha256": "166f3e8ac537bdee833ca82b04fc005e0a3654c0ee7d54f5fb7bc2055aae96f9"
+    },
+    "pilot": "P-L2-062",
+    "script_sha256": "434c65edea3a50ed5f605fb40fbfb21aa0868071eca40f5ceb869a752fab0188"
+  },
+  "analysis_code": "import collections,hashlib,json,random,re,statistics,unicodedata,xml.etree.ElementTree as ET\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\n\ndef normalize(s):\n s=unicodedata.normalize('NFKD',s.lower())\n return re.findall(r'[a-z]+',''.join(c for c in s if not unicodedata.combining(c)))\n\ndef tei_pages(path):\n root=ET.parse(path).getroot().find('.//{*}text/{*}body'); pages=[];page=[];buffer=[]\n def flush():\n  if buffer:\n   words=normalize(''.join(buffer));page.append(words if words else None);buffer.clear()\n def walk(e):\n  nonlocal page\n  t=e.tag.rsplit('}',1)[-1]\n  if t=='pb':\n   flush()\n   if page:pages.append(page)\n   page=[]\n  elif t=='cb':flush();page.append(None)\n  elif t=='lb':flush()\n  elif t in {'note','am','del','metamark','ptr','listTranspose','transpose'}:return\n  else:\n   if e.text:buffer.append(e.text)\n   for c in e:\n    walk(c)\n    if c.tail:buffer.append(c.tail)\n walk(root);flush()\n if page:pages.append(page)\n return pages\n\ndef vms_pages():\n by={};source={}\n for t in ('zl','it'):\n  ps=corpus.split_pages('practice',t)[1];source[t]=ps\n  by[t]={l.id:l.words for p in ps for l in p.lines if l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)}\n ids=set(by['zl'])&set(by['it'])\n return {t:[[(by[t].get(l.id) if l.id in ids else None) for l in p.lines] for p in source[t] if any(l.id in ids for l in p.lines)] for t in by}\n\ndef stat(pages):\n pairs=[(a,b) for pg in pages for a,b in zip(pg,pg[1:]) if a and b]\n vals=[len(set(a)&set(b)) for a,b in pairs]\n lines=[l for pg in pages for l in pg if l]\n return {'pages':sum(any(l for l in p) for p in pages),'lines':len(lines),'tokens':sum(len(l) for l in lines),'mean_line_tokens':sum(len(l) for l in lines)/len(lines),'pairs':len(pairs),'mean_shared_types':statistics.mean(vals),'pairs_any':sum(v>0 for v in vals)}\n\ndef shuffle(pages,rng,stratified):\n out=[]\n for page in pages:\n  vals=collections.defaultdict(list)\n  for line in page:\n   if line: vals[(min((len(line)-1)//5,4) if stratified else 0)].append(line)\n  for v in vals.values():rng.shuffle(v)\n  pos=collections.Counter();new=[]\n  for line in page:\n   if not line:new.append(None);continue\n   k=min((len(line)-1)//5,4) if stratified else 0\n   new.append(vals[k][pos[k]]);pos[k]+=1\n  out.append(new)\n return out\n\ndef measure(pages):\n obs=stat(pages); out={'observed':obs}\n for strat in (False,True):\n  rng=random.Random(2911062); sims=[stat(shuffle(pages,rng,strat))['mean_shared_types'] for _ in range(999)]\n  out['length_bin_null' if strat else 'page_line_null']={'mean':statistics.mean(sims),'min':min(sims),'max':max(sims),'p_upper':(1+sum(x>=obs['mean_shared_types'] for x in sims))/1000}\n return out\n\nv=vms_pages(); v['corema_a1']=tei_pages('/tmp/corema_a1.xml');v['corema_gr1']=tei_pages('/tmp/corema_gr1.xml')\nprint(json.dumps({k:measure(p) for k,p in v.items()},indent=2))\n",
+  "analysis_output": {
+    "zl": {
+      "observed": {
+        "pages": 31,
+        "lines": 615,
+        "tokens": 5185,
+        "mean_line_tokens": 8.43089430894309,
+        "pairs": 537,
+        "mean_shared_types": 0.5251396648044693,
+        "pairs_any": 218
+      },
+      "page_line_null": {
+        "mean": 0.43253495581242324,
+        "min": 0.3612662942271881,
+        "max": 0.5046554934823091,
+        "p_upper": 0.001
+      },
+      "length_bin_null": {
+        "mean": 0.438017160549749,
+        "min": 0.36685288640595903,
+        "max": 0.5176908752327747,
+        "p_upper": 0.001
+      }
+    },
+    "it": {
+      "observed": {
+        "pages": 31,
+        "lines": 615,
+        "tokens": 5106,
+        "mean_line_tokens": 8.302439024390244,
+        "pairs": 537,
+        "mean_shared_types": 0.5027932960893855,
+        "pairs_any": 212
+      },
+      "page_line_null": {
+        "mean": 0.4151693593034375,
+        "min": 0.3370577281191806,
+        "max": 0.4767225325884544,
+        "p_upper": 0.001
+      },
+      "length_bin_null": {
+        "mean": 0.41974563017393557,
+        "min": 0.35195530726256985,
+        "max": 0.4860335195530726,
+        "p_upper": 0.001
+      }
+    },
+    "corema_a1": {
+      "observed": {
+        "pages": 24,
+        "lines": 874,
+        "tokens": 10184,
+        "mean_line_tokens": 11.652173913043478,
+        "pairs": 850,
+        "mean_shared_types": 1.463529411764706,
+        "pairs_any": 655
+      },
+      "page_line_null": {
+        "mean": 1.197451569216275,
+        "min": 1.0941176470588236,
+        "max": 1.296470588235294,
+        "p_upper": 0.001
+      },
+      "length_bin_null": {
+        "mean": 1.1911652829299888,
+        "min": 1.1070588235294119,
+        "max": 1.2870588235294118,
+        "p_upper": 0.001
+      }
+    },
+    "corema_gr1": {
+      "observed": {
+        "pages": 168,
+        "lines": 3848,
+        "tokens": 26349,
+        "mean_line_tokens": 6.847453222453223,
+        "pairs": 3668,
+        "mean_shared_types": 0.7838058887677208,
+        "pairs_any": 2042
+      },
+      "page_line_null": {
+        "mean": 0.6904835588041695,
+        "min": 0.6513086150490731,
+        "max": 0.7208287895310797,
+        "p_upper": 0.001
+      },
+      "length_bin_null": {
+        "mean": 0.6926809579481336,
+        "min": 0.6616684841875682,
+        "max": 0.7276444929116684,
+        "p_upper": 0.001
+      }
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "of": "K-038",
+  "assessment": "agree",
+  "statement": "An independent audit of the pinned author repository’s Taylor-width CSV files supports the recorded width-comparison claims. All four CSV files match their manifest SHA-256 hashes. Each of the five widths 2,810, 4,215, 5,620, 7,025 and 8,430 tokens has one observed H result and 256 model samples; the observed exponent exceeds every archived sample at each width. The observed exponents range from 0.629 to 0.678 and the 256-sample maxima from 0.552 to 0.598 across widths. The widest 8,430-token analysis uses three complete windows. Separately, the external table contains 16 works at each width, and the raw exponent exceeds both the shuffle and bigram null medians in all 80 work-width rows. I independently recomputed those medians from the 20,480 archived null rows, with 128 samples per work, width and control, and found no discrepancies at 1e-12. These are checks of archived numerical outputs, not regeneration of the manuscripts or model samples, a validation of the exponent estimator, or independent evidence that the generator fails for all possible settings. Widths from the same work and manuscript are dependent, and the widest-width estimate has limited window support. Source: https://github.com/seeton/Voynich-public/tree/8920f2e506fce4c2c5a1245fb21a312f25655f1b/analysis/results/taylor_width_sensitivity.",
+  "audit_base_url": "https://raw.githubusercontent.com/seeton/Voynich-public/8920f2e506fce4c2c5a1245fb21a312f25655f1b/analysis/results/taylor_width_sensitivity/",
+  "audit_python_sha256": "277c4a4a4ccf39b6db46b1e4390085e8fb1999382a3d65c194b56c4609aa1fd0",
+  "audit_reproduction": "Download manifest.json and the four CSV files named in audit_results.inputs_sha256 from audit_base_url into /tmp/k038-width. Save audit_python as /tmp/audit_k038_width.py and run python3 /tmp/audit_k038_width.py; the script verifies each input against the pinned manifest before recounting.",
+  "audit_results": {
+    "external": {
+      "null_median_mismatches": [],
+      "observed_above_median": {
+        "bigram": 80,
+        "shuffle": 80
+      },
+      "replicates_per_control": 128,
+      "work_width_rows": 80,
+      "works": 16
+    },
+    "inputs_sha256": {
+      "external_null_width_rows.csv": "ad3aefbed9d6c2c7a3396de1bd4f5a782aaaf3b34d10921aadcc9f75bac0c6bb",
+      "external_work_width_rows.csv": "1bc5e0ba541f37d2cb24f651f22a1758082fe2925688ab739421a117a3290092",
+      "observed_h_width_rows.csv": "881a2b3ea8b00992872d87cef31694e962bc2a1cb3ead7434feae4e5186808b8",
+      "v6_h_sample_width_rows.csv": "1023e32ae26795cf4b0eabbde2811316e84a2bc435b5ced9ed1d05c8b5af14d7"
+    },
+    "widths": {
+      "2810": {
+        "complete_windows": 11,
+        "greater_than_all_samples": true,
+        "observed": 0.6285504309213845,
+        "sample_count": 256,
+        "sample_max": 0.5670645259304851,
+        "sample_min": 0.5554300073909373
+      },
+      "4215": {
+        "complete_windows": 7,
+        "greater_than_all_samples": true,
+        "observed": 0.6433022810114462,
+        "sample_count": 256,
+        "sample_max": 0.576697790699315,
+        "sample_min": 0.557081731784212
+      },
+      "5620": {
+        "complete_windows": 5,
+        "greater_than_all_samples": true,
+        "observed": 0.6783025395384639,
+        "sample_count": 256,
+        "sample_max": 0.5980372763188085,
+        "sample_min": 0.574010712495228
+      },
+      "7025": {
+        "complete_windows": 4,
+        "greater_than_all_samples": true,
+        "observed": 0.6365909936745374,
+        "sample_count": 256,
+        "sample_max": 0.5517891145718766,
+        "sample_min": 0.5236632978392006
+      },
+      "8430": {
+        "complete_windows": 3,
+        "greater_than_all_samples": true,
+        "observed": 0.6726108433775968,
+        "sample_count": 256,
+        "sample_max": 0.5876326661371236,
+        "sample_min": 0.5529782322730504
+      }
+    }
+  },
+  "audit_python": "import collections,csv,hashlib,json,math,statistics\nfrom pathlib import Path\np=Path('/tmp/k038-width');manifest=json.loads((p/'manifest.json').read_text());names=['observed_h_width_rows.csv','v6_h_sample_width_rows.csv','external_work_width_rows.csv','external_null_width_rows.csv']\nfor n in names:\n raw=(p/n).read_bytes();assert hashlib.sha256(raw).hexdigest()==manifest['artifacts'][n]['sha256']\ndef read(n):\n with (p/n).open(newline='') as f:return list(csv.DictReader(f))\nobs=read(names[0]);samples=read(names[1]);works=read(names[2]);nulls=read(names[3]);assert (len(obs),len(samples),len(works),len(nulls))==(5,1280,80,20480)\nbywidth=collections.defaultdict(list)\nfor r in samples:bywidth[int(r['width'])].append(float(r['exponent']))\nwidths={}\nfor r in obs:\n w=int(r['width']);v=float(r['exponent']);s=bywidth[w];assert len(s)==256 and all(math.isfinite(x) for x in s)\n widths[w]={'observed':v,'sample_count':len(s),'sample_min':min(s),'sample_max':max(s),'greater_than_all_samples':v>max(s),'complete_windows':int(r['n_windows'])}\nng=collections.defaultdict(list)\nfor r in nulls:ng[(r['source_id'],r['width'],r['control'])].append(float(r['exponent']))\nchecks=collections.Counter();mismatch=[]\nfor r in works:\n key=(r['source_id'],r['width']);value=float(r['raw_exponent'])\n for ctrl in ('shuffle','bigram'):\n  vals=ng[(*key,ctrl)];assert len(vals)==128\n  median=statistics.median(vals); published=float(r[ctrl+'_median_exponent'])\n  if not math.isclose(median,published,rel_tol=0,abs_tol=1e-12):mismatch.append([*key,ctrl])\n  checks[ctrl]+=value>median\nassert len({r['source_id'] for r in works})==16\nprint(json.dumps({'inputs_sha256':{n:manifest['artifacts'][n]['sha256'] for n in names},'widths':widths,'external':{'works':16,'work_width_rows':len(works),'null_median_mismatches':mismatch,'observed_above_median':dict(checks),'replicates_per_control':128}},indent=2,sort_keys=True))\n"
+}

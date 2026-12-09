@@ -1,0 +1,209 @@
+{
+  "title": "Artificial word merges substantially raise singleton fractions in matched Voynich samples",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "A sensitivity pilot reuses P-J-095’s 1,859 shared certain paragraph lines in 24 public practice-training Q/B groups excluded from the practice-evaluation groups. For each of 100 seeded group orders, keep lines in group order, perturb tokens within each line, then take 4,079 output tokens. Report singleton types divided by tokens. For ZL, the unmodified median is 0.2687; 10% and 30% candidate split probabilities yield 0.2536 and 0.2099, while 10% and 30% candidate merge probabilities yield 0.3387 and 0.4691. The corresponding IT medians are 0.2734 unmodified, 0.2574 and 0.2152 for splits, and 0.3456 and 0.4785 for merges. The pinned, unmodified 4,079-token Sloane CSV has 0.5724. In these 100 draws the largest 30%-merge fraction is 0.5139 ZL and 0.5254 IT, below that particular Sloane value, but the artificial merges greatly reduce the descriptive gap. A split cuts a selected token at its midpoint; a merge concatenates adjacent tokens without overlap, greedily and within a single line. The probabilities govern candidate operations and are not estimated transcription error rates. The sample truncates after the transformed token count, so conditions cover different amounts of original text; group-order and operation randomness both affect ranges. The witnesses transcribe the same manuscript; the selected Sloane text, manuscript genres, scripts and token conventions differ. This is a stress test, not evidence that either transcription contains these segmentation errors or that the retained gap generalizes to other works.",
+  "check": "At the pinned commit verify hashes and download the listed CSV to /tmp/sloane.csv. Save reproduction_python as /tmp/tokenization_sensitivity.py and run PYTHONPATH=. python3 /tmp/tokenization_sensitivity.py. Compare the full results. Independently assess actual ambiguous spaces against manuscript images, test page- or word-length-matched segmentation changes on both sources, and compare additional independently transcribed works before making any corpus-class inference.",
+  "pinned_commit": "51021d7fc5b277b8f458e0da6df9a95b6e331dc3",
+  "csv_url": "https://raw.githubusercontent.com/alexanderboxer/voynich-attack/255bd632e45459230eaf2a994e0557ed6c682869/corpora/enochian/ms3188.csv",
+  "input_sha256": {
+    "data/raw/ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "data/raw/IT2a-n.txt": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "vs/corpus.py": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "vs/ivtff.py": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "vs/split.py": "ad5dfcfa9596d7bc3c33d2b7e2106fdd7f1eeba4292c8da05e57ad151a37a83d",
+    "/tmp/sloane.csv": "006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a"
+  },
+  "script_sha256": "6f1c25ff9678f0e941c7e40d79d58051d63da5ae288dbc4859814e07fdfcb2c5",
+  "results": {
+    "shared_lines": 1859,
+    "physical_groups": 24,
+    "replicates": 100,
+    "group_seeds": "120000+rep",
+    "segmentation_seeds": "250000+rep",
+    "method": "Within each line, split selected multi-character tokens at their midpoint, or greedily merge selected adjacent token pairs without overlap. Bernoulli probabilities are candidate-operation rates, not inferred transcription error rates. Randomize full group order, keep lines in original group order, transform until 4,079 output tokens.",
+    "sloane_full": {
+      "singleton_token_fraction": 0.5724442265261094,
+      "singleton_type_fraction": 0.860036832412523,
+      "types": 2715
+    },
+    "results": {
+      "zl": {
+        "baseline_0": {
+          "singleton_token_fraction": {
+            "median": 0.2686933071831331,
+            "min": 0.20348124540328513,
+            "max": 0.31159597940671735
+          },
+          "singleton_type_fraction": {
+            "median": 0.704495215563848,
+            "min": 0.6689868522815159,
+            "max": 0.7265110712148414
+          },
+          "types": {
+            "median": 1554.5,
+            "min": 1232,
+            "max": 1750
+          }
+        },
+        "split_0.1": {
+          "singleton_token_fraction": {
+            "median": 0.25361608237313066,
+            "min": 0.18632017651385144,
+            "max": 0.28683500858053446
+          },
+          "singleton_type_fraction": {
+            "median": 0.690436270050034,
+            "min": 0.6563039723661486,
+            "max": 0.71026814911707
+          },
+          "types": {
+            "median": 1499.5,
+            "min": 1158,
+            "max": 1669
+          }
+        },
+        "split_0.3": {
+          "singleton_token_fraction": {
+            "median": 0.20985535670507477,
+            "min": 0.14243687178229958,
+            "max": 0.2510419220397156
+          },
+          "singleton_type_fraction": {
+            "median": 0.667166385656587,
+            "min": 0.6245733788395904,
+            "max": 0.6978193146417445
+          },
+          "types": {
+            "median": 1276.0,
+            "min": 929,
+            "max": 1481
+          }
+        },
+        "merge_0.1": {
+          "singleton_token_fraction": {
+            "median": 0.33868595243932337,
+            "min": 0.27433194410394707,
+            "max": 0.3682275067418485
+          },
+          "singleton_type_fraction": {
+            "median": 0.7605107359356411,
+            "min": 0.7332041343669251,
+            "max": 0.7811300054854635
+          },
+          "types": {
+            "median": 1807.5,
+            "min": 1521,
+            "max": 1965
+          }
+        },
+        "merge_0.3": {
+          "singleton_token_fraction": {
+            "median": 0.4691100759990194,
+            "min": 0.41725913214023047,
+            "max": 0.5138514341750429
+          },
+          "singleton_type_fraction": {
+            "median": 0.8320506254895583,
+            "min": 0.8151862464183381,
+            "max": 0.8447589562140646
+          },
+          "types": {
+            "median": 2307.5,
+            "min": 2071,
+            "max": 2486
+          }
+        }
+      },
+      "it": {
+        "baseline_0": {
+          "singleton_token_fraction": {
+            "median": 0.27335131159597936,
+            "min": 0.20372640353027702,
+            "max": 0.317970090708507
+          },
+          "singleton_type_fraction": {
+            "median": 0.7054250515382995,
+            "min": 0.6605504587155964,
+            "max": 0.7289227166276346
+          },
+          "types": {
+            "median": 1577.0,
+            "min": 1240,
+            "max": 1790
+          }
+        },
+        "split_0.1": {
+          "singleton_token_fraction": {
+            "median": 0.25741603334150526,
+            "min": 0.18435891149791617,
+            "max": 0.30154449620004903
+          },
+          "singleton_type_fraction": {
+            "median": 0.6892165032657195,
+            "min": 0.6403574087862993,
+            "max": 0.7118055555555556
+          },
+          "types": {
+            "median": 1535.0,
+            "min": 1148,
+            "max": 1734
+          }
+        },
+        "split_0.3": {
+          "singleton_token_fraction": {
+            "median": 0.21524883549889678,
+            "min": 0.1377788673694533,
+            "max": 0.2537386614366266
+          },
+          "singleton_type_fraction": {
+            "median": 0.6666715419101801,
+            "min": 0.6118721461187214,
+            "max": 0.6932067202337473
+          },
+          "types": {
+            "median": 1307.0,
+            "min": 916,
+            "max": 1512
+          }
+        },
+        "merge_0.1": {
+          "singleton_token_fraction": {
+            "median": 0.34555037999509686,
+            "min": 0.27800931600882567,
+            "max": 0.38514341750429026
+          },
+          "singleton_type_fraction": {
+            "median": 0.7607809864689451,
+            "min": 0.7349319507453014,
+            "max": 0.7798449612403101
+          },
+          "types": {
+            "median": 1847.5,
+            "min": 1543,
+            "max": 2028
+          }
+        },
+        "merge_0.3": {
+          "singleton_token_fraction": {
+            "median": 0.47854866388820794,
+            "min": 0.4152978671242952,
+            "max": 0.5253738661436627
+          },
+          "singleton_type_fraction": {
+            "median": 0.8320388659404035,
+            "min": 0.8123515439429929,
+            "max": 0.8473005640612409
+          },
+          "types": {
+            "median": 2352.0,
+            "min": 2081,
+            "max": 2550
+          }
+        }
+      }
+    }
+  },
+  "reproduction_python": "import collections,csv,hashlib,json,random,statistics\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty'); key=lambda p:(p.meta.get('Q'),p.meta.get('B'))\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntr,ev=corpus.split_pages('practice','zl');exclude={key(p) for p in ev};ids={p.id for p in tr if all(key(p)) and key(p) not in exclude};z={p.id:p for p in tr}\npages={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in ids] for t in ('zl','it')};lines={t:{l.id:l.words for p in pp for l in p.lines if ok(l)} for t,pp in pages.items()};shared=set(lines['zl'])&set(lines['it']);groups={}\nfor t,pp in pages.items():\n g=collections.defaultdict(list)\n for p in pp:\n  for ln in p.lines:\n   if ln.id in shared:g[key(z[p.id])].append(lines[t][ln.id])\n groups[t]=[v for _,v in sorted(g.items()) if v]\n assert len(groups[t])==24 and sum(len(l) for g in groups[t] for l in g)>10000\nraw=open('/tmp/sloane.csv','rb').read();assert hashlib.sha256(raw).hexdigest()=='006b17f1323e8e86456ccb784db714f0962a68c509b4c304402edf5122b7ff1a'\nrows=list(csv.DictReader(raw.decode().splitlines())); sloane=[row[f'w{i}'].strip().lower() for row in rows for i in range(1,21) if row[f'w{i}'].strip()];assert len(sloane)==4079\ndef measure(seq):\n c=collections.Counter(seq);return {'singleton_token_fraction':sum(v==1 for v in c.values())/len(seq),'singleton_type_fraction':sum(v==1 for v in c.values())/len(c),'types':len(c)}\ndef change(line,mode,p,r):\n out=[];i=0\n while i<len(line):\n  w=line[i]\n  if mode=='merge' and i+1<len(line) and r.random()<p:out.append(w+line[i+1]);i+=2\n  elif mode=='split' and len(w)>1 and r.random()<p:\n   cut=len(w)//2;out.extend((w[:cut],w[cut:]));i+=1\n  else:out.append(w);i+=1\n return out\ndef desc(rows):\n return {k:{'median':statistics.median(q[k] for q in rows),'min':min(q[k] for q in rows),'max':max(q[k] for q in rows)} for k in rows[0]}\nresults={}\nfor t in ('zl','it'):\n results[t]={}\n for mode,p in [('baseline',0),('split',.1),('split',.3),('merge',.1),('merge',.3)]:\n  vals=[]\n  for rep in range(100):\n   order=list(range(24));random.Random(120000+rep).shuffle(order);r=random.Random(250000+rep);seq=[]\n   for i in order:\n    for line in groups[t][i]:\n     seq.extend(change(line,mode,p,r))\n     if len(seq)>=4079:break\n    if len(seq)>=4079:break\n   assert len(seq)>=4079\n   vals.append(measure(seq[:4079]))\n  results[t][f'{mode}_{p}']=desc(vals)\nprint(json.dumps({'shared_lines':len(shared),'physical_groups':24,'replicates':100,'group_seeds':'120000+rep','segmentation_seeds':'250000+rep','method':'Within each line, split selected multi-character tokens at their midpoint, or greedily merge selected adjacent token pairs without overlap. Bernoulli probabilities are candidate-operation rates, not inferred transcription error rates. Randomize full group order, keep lines in original group order, transform until 4,079 output tokens.','sloane_full':measure(sloane),'results':results},indent=2))\n"
+}

@@ -1,0 +1,107 @@
+{
+  "title": "Held-block word prediction distinguishes three historical streams from matched word shuffles in a small pilot",
+  "program": "J",
+  "hard": true,
+  "on_path": true,
+  "statement": "Partial response to P-J-049: an order-sensitive measurement complements a fixed-prefix metric that is unchanged by word-order permutations. Before scoring, choose three available single works: the Wycliffite Bible c.1395 (C-060), Llull Blanquerna (C-057), and Hus Postilla (C-059). They are religious or narrative prose witnesses from different languages and editions, not independent random samples of all historical writing; the latter two were already used in the earlier prefix study. Verify pinned byte hashes listed in sources, casefold, transliterate oe/ae/th/d/y for the listed special letters, strip combining marks, and take maximal ASCII letter runs. Take the first 30,000 tokens per witness, divided into 60 consecutive 500-token blocks. Fit on blocks whose zero-based index mod 3 is nonzero and evaluate on the other 20 blocks, never counting transitions across block boundaries. Fit a unigram model with additive 0.1 smoothing, plus an unknown category, and a bigram model interpolated with that unigram using strength 5; record mean log2(P_bigram/P_unigram) on held-block adjacent transitions. For each work generate 19 controls by independently shuffling tokens within each 500-token block with seeds 4101–4119, refitting both models each time; the word multiset of each block and hence word types and frequencies are preserved exactly. Python 3.13.5 results in bits per held transition: Wycliffe original 0.5363, shuffles range -1.6835 to -1.5607; Llull original 0.1829, shuffles -1.7954 to -1.7381; Hus original -0.4303, shuffles -1.7500 to -1.7017. In all three the original exceeds all 19 controls, with add-one upper-tail rank p=0.05, the smallest possible with 19 draws. Hus’s negative gain means this fixed bigram model is worse than its unigram baseline despite distinguishing that particular order shuffle. This small pilot only distinguishes these three natural orders from destructive block shuffling, not from meaningful encipherment, a copy process, or a structured generator. It does not measure Voynichese or support lexical origin; the three tests, hyperparameters and small null panel do not warrant a broad inferential claim.",
+  "check": "Download the three exact files to /tmp/voy-j49/{wycliffe,llull,hus}.txt, verify their SHA-256 hashes from sources, and run the included script using Python 3.13.5. Compare on independent texts and predeclared structured generators and cipher controls, with layouts and source boundaries matched, before evaluating specificity or fitting a manuscript claim.",
+  "sources": {
+    "wycliffe": {
+      "url": "https://raw.githubusercontent.com/scrollmapper/bible_databases/59b18c5af5845728c275d5b7178ad0d024172b1f/formats/txt/Wycliffe.txt",
+      "sha256": "95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069"
+    },
+    "llull": {
+      "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1b18408523f96c1772ed06d38899d0496b1e33d1/libre-de-blanquerna.txt",
+      "sha256": "54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753"
+    },
+    "hus": {
+      "url": "https://raw.githubusercontent.com/mubadala777/voynich-swarm/1c32945509236b66132c9cc2c92b2fa347288ac3/corpora/hus-postilla-erben-1866/hus-postilla-erben-1866.txt",
+      "sha256": "01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe"
+    }
+  },
+  "pilot_script": "import collections,hashlib,json,math,random,re,unicodedata,pathlib\nSOURCES={\n 'wycliffe':('/tmp/voy-j49/wycliffe.txt','95626bc348f584adaebd10db9c6e112a159f225b1f3a489958ebf5ade6693069'),\n 'llull':('/tmp/voy-j49/llull.txt','54a4ab12539d54c375033e6ca7d08cb1fcfc83b353995ee9b37d7ffd8a499753'),\n 'hus':('/tmp/voy-j49/hus.txt','01473c190be9c9b73b373a29264c54b7747d4834ca1f81e2d159a5b8f398ecfe')}\nSPECIAL=str.maketrans({'œ':'oe','æ':'ae','þ':'th','ð':'d','ȝ':'y'})\ndef normalize(s):\n s=s.casefold().translate(SPECIAL);s=unicodedata.normalize('NFKD',s);s=''.join(c for c in s if not unicodedata.combining(c));return re.findall(r'[a-z]+',s)\ndef score(blocks):\n tr=[b for i,b in enumerate(blocks) if i%3!=0];te=[b for i,b in enumerate(blocks) if i%3==0]\n u=collections.Counter(w for b in tr for w in b);n=sum(u.values());pairs=collections.Counter((a,b) for block in tr for a,b in zip(block,block[1:]));hist=collections.Counter(a for a,b in pairs.elements());v=len(u)+1; den=n+0.1*v\n gain=0.;count=0\n for block in te:\n  for a,b in zip(block,block[1:]):\n   p=(u.get(b,0)+0.1)/den\n   q=(pairs.get((a,b),0)+5*p)/(hist.get(a,0)+5)\n   gain+=math.log2(q/p);count+=1\n return gain/count\nout={}\nfor name,(path,digest) in SOURCES.items():\n raw=pathlib.Path(path).read_bytes();assert hashlib.sha256(raw).hexdigest()==digest\n w=normalize(raw.decode('utf-8'));assert len(w)>=30000;w=w[:30000];blocks=[w[i:i+500] for i in range(0,30000,500)]\n actual=score(blocks);null=[]\n for seed in range(4101,4120):\n  rng=random.Random(seed);sh=[]\n  for b in blocks:\n   a=b.copy();rng.shuffle(a);sh.append(a)\n  null.append(score(sh))\n out[name]={'token_count':len(w),'types':len(set(w)),'gain':actual,'null':null,'p_upper_add_one':(1+sum(x>=actual for x in null))/20}\n print(name,actual,min(null),max(null),out[name]['p_upper_add_one'],flush=True)\npathlib.Path('/tmp/voy-j49/results.json').write_text(json.dumps(out,indent=2)+'\\n')\n",
+  "pilot_sha256": "4b4cab031c0f314ad609e7db44df7d672736ab299bf048bbd20532fa3952848a",
+  "results": {
+    "wycliffe": {
+      "token_count": 30000,
+      "types": 2804,
+      "gain": 0.5363115333803864,
+      "null": [
+        -1.6647087327906744,
+        -1.6279499628009395,
+        -1.6721238263503184,
+        -1.6509563831202598,
+        -1.6536528051251613,
+        -1.6391504893246998,
+        -1.628374164507658,
+        -1.637244844341764,
+        -1.6091926697961516,
+        -1.6317384900675795,
+        -1.6834509920753056,
+        -1.632469026274213,
+        -1.6235227057810029,
+        -1.5607405089092001,
+        -1.6214768442674776,
+        -1.6178468680720712,
+        -1.6350464423491287,
+        -1.6311625231993596,
+        -1.6145137163878054
+      ],
+      "p_upper_add_one": 0.05
+    },
+    "llull": {
+      "token_count": 30000,
+      "types": 3700,
+      "gain": 0.1829134129048006,
+      "null": [
+        -1.761564449802424,
+        -1.738070306595401,
+        -1.7556926303136995,
+        -1.761192442698879,
+        -1.7496610287583698,
+        -1.77349861389104,
+        -1.7903901279461687,
+        -1.7657389294989951,
+        -1.7713949183718793,
+        -1.764772307580165,
+        -1.7546427203772457,
+        -1.7633243659265572,
+        -1.7424129200861127,
+        -1.7720247754779601,
+        -1.743105857052745,
+        -1.7924787186393394,
+        -1.786772700635968,
+        -1.7954304675530994,
+        -1.771035949665005
+      ],
+      "p_upper_add_one": 0.05
+    },
+    "hus": {
+      "token_count": 30000,
+      "types": 6419,
+      "gain": -0.4302740693454718,
+      "null": [
+        -1.7380186392254258,
+        -1.7395183772616467,
+        -1.7407807198447127,
+        -1.716905405166764,
+        -1.7252884982746608,
+        -1.728388685120436,
+        -1.722154367598288,
+        -1.7016777729257333,
+        -1.7488783653687818,
+        -1.7204720007755623,
+        -1.7313370868218958,
+        -1.712942670325822,
+        -1.7081772794935035,
+        -1.7116504017130547,
+        -1.7190551430111858,
+        -1.749960375244726,
+        -1.7146466150476678,
+        -1.7466225943985128,
+        -1.7325748882988146
+      ],
+      "p_upper_add_one": 0.05
+    }
+  }
+}

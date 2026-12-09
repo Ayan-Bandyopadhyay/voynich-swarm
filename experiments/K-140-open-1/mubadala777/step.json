@@ -1,0 +1,1060 @@
+{
+  "title": "Test word-context PCA on held physical groups with fixed page, line and hand composition",
+  "statement": "An independent reconstruction on 225 common ZL and IT panels fits vocabularies and two principal axes on one physical half at a time. In the primary radius-five frequent band, the held raw PCA scores are closely aligned with scores expected from exact page composition (cosines .940–.959). The signed train/test residual cosine is .500–.585 after page conditioning and .472–.600 after using exact line composition and within-line order, with nominal one-sided p=.005 in each of four witness/fold tests at either scope. The 20–49 target band gives mixed line-conditioned support (.005–.300). Excluding exact or one-edit type pairs leaves frequent within-line cosines .326–.504 (p=.005–.015). Removing all edy context columns still leaves general within-line agreement, while edy centroid discrimination drops below .5 AUC in three of four conditions. In a separate matched direct diagnostic, frequent edy targets exceed their within-line matched permutation by 2.08–4.22 percentage points at radius two, and by .07–.87 at radius five. With exact same-type edges removed, the four radius-two effects remain positive (1.54–3.68 points) with uneven nominal support. The original source supplies plotted clusters without a complete numeric reconstruction specification. The conditioned order signal has many possible local mechanisms and cannot identify syntax or a plaintext.",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "check": "First recover any original Fisk word-context input release, order, coordinates, feature normalization and complete PCA output for exact checking. Then repeat the frozen physical-group diagnostics with compatible training count policies and independently documented controls for local repetition, word shape and positional preferences.",
+  "method": {
+    "primary": {
+      "author": "Donald Fisk",
+      "year": 2017,
+      "title": "A Principal Component Analysis of the Voynich Manuscript Words",
+      "url": "https://www.fmjlang.co.uk/voynich/VoynichWordsPCA.html",
+      "sha256": "4bb45d3a2460ccc5894fc6dd32385f2cd873dd99c0afc1507380aa3d312dbc8d"
+    },
+    "source_plots_and_text_audit": "# Donald Fisk’s 2017 word PCA source audit\n\nDonald Fisk published *A Principal Component Analysis of the Voynich Manuscript Words* on 23 February 2017. The open [article](https://www.fmjlang.co.uk/voynich/VoynichWordsPCA.html) contains four raster plots. The methods section links to explanations of word2vec, multisets and EVA. The article, the author’s Voynich index, and the directly related essays inspected give no link to the input file, code, word vectors, basis list, or numerical coordinates.\n\n## Reported method\n\n| Figure | Targets | Context | Labels and colors |\n| --- | --- | --- | --- |\n| 1 | Types occurring 50–200 times | Five tokens on either side | Words ending in EVA `edy` are red |\n| 2 | Types occurring 20–50 times | Five tokens on either side | Words ending in EVA `edy` are red |\n| 3 | Types occurring at least 100 times | Two tokens on either side | Author-selected words associated with Currier A are blue and those associated with Currier B are red |\n| 4 | Pages | Separate page PCA | Page score is the difference of the chosen B and A word counts divided by all page words |\n\nFisk describes counting neighboring words in bags for word targets and placing each coordinate’s multiplicity in a vector. His example leaves one bag member out of the selected coordinate basis. The article does not specify the feature vocabulary or its frequency threshold, the treatment of the shared endpoint 50, context boundaries or truncation, locus selection, treatment of uncertain/deleted signs, normalization, column scaling, weighting, or software. It names EVA and no transcription release. The most direct reconstruction pools fixed-width neighbor counts across occurrences of each target. Retain raw counts as the main reading of the published multiplicities and label any relative-count or standardized variation explicitly. Additional choices such as a minimum frequency of five for context features or keeping windows within lines are reconstruction choices.\n\nFisk relates the `edy` grouping to page frequencies. He reports f26r as the first folio containing these words, pages with many such words as B, and zero-occurrence pages as A. The article gives no distances, sampling errors, randomizations or test of the visual grouping after holding page composition constant. The exact author-selected A markers are `daiin chol chor cthy s sho`. The exact B markers are words ending in `edy` and `qokeey qokey qol qokain qokaiin qokal qokar chey shey`. The lists were selected descriptively and the colors in Figure 4 express this lexical score. They do not independently diagnose manuscript meaning or the number of underlying linguistic varieties.\n\nThe companion [page PCA](https://www.fmjlang.co.uk/voynich/VoynichPagesPCA.html) of 28 January 2017 gives a 960-dimensional basis of types appearing at least five times, coordinates normalized by all words on each page, the first two principal components, and exclusion of f65r (`otaim dam alam`). The page analysis does not report its transcription version either. Its feature rule pertains to the page PCA. The later [word-order essay](https://www.fmjlang.co.uk/voynich/VoynichWordOrder.html) compares sequence counts against frequency-product expectations on pooled pages and provides no additional information about the PCA inputs.\n\n## Independent visual checks\n\nThe four source files are 900 × 900 rasters even though the article embeds them at 600 × 600. Figures 1–3 have axes at x=450 and y=450 and no quantitative scale. A pixel’s vertical coordinate increases toward the bottom. Pixel bounds are reported as `[minimum x, maximum x, minimum y, maximum y]`.\n\n| Color and panel | Pixels | Bounding box | Position relative to axes |\n| --- | --- | --- | --- |\n| Figure 1 red | 1,053 | `[383,709,302,372]` | All above the horizontal axis, 871 to the right of the vertical axis |\n| Figure 2 red | 2,396 | `[469,807,391,584]` | All to the right of the vertical axis, 1,866 above the horizontal axis |\n| Figure 3 red | 1,564 | `[370,749,204,452]` | 1,547 above the horizontal axis |\n| Figure 3 blue | 394 | `[359,883,524,849]` | All below the horizontal axis |\n\nThe color pixels are mainly letter strokes. They say where the visual grouping appears, without supplying underlying vectors, per-word coordinates, uncertainty or a clustering statistic. A few visually clear words are used as orthographic anchors in `fingerprints.json`. In Figure 1, `okeedy` is the red word to the right of the vertical axis, distinct from `qokeedy`. `dain` is a black label low in Figure 1 and exceeds 200 in the pinned ZL and IT witnesses under the policy below, which helps constrain equivalence to the original input. The reconstruction uses complete lexical lists from its declared input and frequency policy.\n\n## Candidate input fingerprints\n\n`fingerprints.py` reads five public EVA files. The project versions ZL3b, IT2a, and RF1b are pinned. The two archived Zandbergen/Landini files come from another local source audit. The 1b header dates it 24 September 2017, after Fisk’s article. For each file this check varied splitting or joining uncertain spaces, and used alphabetic tokens from all loci, alphabetic tokens from P loci, or all parser-returned tokens from all loci. For the split, all-locus, alphabetic-token policy:\n\n| Candidate witness | Tokens | Types at count ≥5 | Types at 50–200 | Types at 20–50 | Types at ≥100 |\n| --- | --- | --- | --- | --- | --- |\n| ZL3b | 38,190 | 974 | 92 | 172 | 61 |\n| IT2a | 37,759 | 988 | 94 | 177 | 60 |\n| RF1b | 34,038 | 902 | 88 | 148 | 52 |\n| Historical ZL 1b | 38,142 | 971 | 92 | 173 | 61 |\n| Historical ZL 1c | 38,142 | 971 | 92 | 173 | 61 |\n\nAll 30 policies reproduce f26r as the first `edy` folio, with `ypchedy` as the first matching token there. None yields exactly 960 types of count ≥5. Keeping all loci and splitting uncertain spaces gives the reported three f65r words across all candidates. P-only produces no f65r words. ZL's join policy instead yields `otaimdam alam`. These fingerprints narrow implementation choices and leave the exact original input undetermined.\n\nIn the split, all-locus, alphabetic-token policy, the raw counts of words ending in `edy` in Currier A/B pages are 23/11,499 and 4,024/23,421 for ZL3b, and 23/11,348 and 4,024/23,175 for IT2a. This confirms descriptive enrichment in B for both public transcriptions. Any blanket claim that A contains zero `edy` tokens would fail in this policy. The counts summarize the public transcription and have no association with withheld-page membership.\n\nReproduce the candidate tabulation with `python3 -B fingerprints.py /path/to/repo /path/to/k110/source-audit`. The JSON contains hashes of every token source, method axes and all candidate rows.\n\n## Preserved source hashes\n\n| File | SHA-256 |\n| --- | --- |\n| `VoynichWordsPCA.html` | `4bb45d3a2460ccc5894fc6dd32385f2cd873dd99c0afc1507380aa3d312dbc8d` |\n| `VoynichPagesPCA.html` | `033df6df15c331ee4f8cb237fd6f793b6e8a970c12456fe1c03ccf0a9524dee5` |\n| `common-words.png` | `7351235a153913cac744483fa86c919bf61bd490e618dcd22a6cec0d99861b05` |\n| `rare-words.png` | `c1dba223ebe681651b20083a13a2b8fbefa58c063971e59f32ff19fd1d0d2965` |\n| `very-common-words.png` | `c41598949a44e4248dc221781471c2e3246c7d68ee15e1b673d21c3558ef2257` |\n| `curriericity.png` | `edcbc0d855770609c301679fea0c979c11df34e8fd3acc83866c2a38a619f790` |\n",
+    "protocol": "# Public cross-fitted word-neighborhood PCA audit\n\nFreeze Fisk's reported target frequencies 20–49 and 50–200 as non-overlapping bands, primary radius five and a radius-two sensitivity. Select target vocabulary on the training half only. Freeze the context basis as the 120 most frequent certain training types, with unknown context contributing no coordinate. Use paragraph text in pinned ZL and IT, leave uncertain word positions as barriers and preserve punctuation crossing only in the declared page-window convention. Use paired common physical groups, with count-only balanced two folds and both train/test directions. Comparisons are of this independent reconstruction when the original data normalization is unknown.\n\nCount directed co-occurrence between certain positions within the same page, with radius measured in original token slots and no traversal of an uncertain slot. The stricter unit is an individual paragraph line. Record both denominators and missing strata. Normalize each target row by 2*radius times that target's occurrences; preserve empty contexts. For each unit, compute exact expected directed pair counts for a random permutation of its multiset. The hand-conditioned expectation pools source frequencies within known hand prior to assigning edges; unknown hand pages each get their own block. The page-conditioned expectation preserves each page's actual word-frequency vector and prevailing scribal hand. The line-conditioned expectation additionally preserves each line's observed multiset and uses no cross-line edges.\n\nFit the first two principal axes separately on training raw, hand-, page- and line-residual vectors. Carry only training-selected target rows, context basis and axes to test. Report test structure by signed cosine agreement of projected training and test rows, centered over observed target types, and an edy centroid discrimination score as a diagnostic only where enough target types are available. Conditional Monte Carlo permutes test sequences 199 times independently in each disjoint page or line without changing the certainty mask; no refitting the axes. Observe whether raw held projections can be reproduced by page composition alone. A separate per-physical-sheet bootstrap reports uncertainty of the frozen orientation. Suffix diagnostics are not causal grammar tests. No hidden page list is accessed.\n\nExploratory post-primary ablations refit radius-five residual PCA after excluding exact and edit-distance-one target/context type pairs as a group, or excluding all -edy context columns. Apply the same masks to held matrices, conditional expectations and every held null draw. These are robustness descriptions after the primary read, with no attempt to select a favorable scope.\n",
+    "independent_suffix_diagnostic": "# Direct edy-neighbor assortativity, physically separated\n\nThis independent diagnostic asks whether train-selected words ending in literal EVA edy are enriched for edy neighbors after conditioning on page or line composition. It does not estimate a PCA coordinate or identify a linguistic suffix. Prepare paragraph loci only, default IVTFF comma split and first alternate. Keep uncertain and nonalphabetic words as masked barriers, so deletion cannot create a pair. Evaluate distances one to two and one to five in either direction. A page network can join adjacent retained paragraph lines but no page boundary or uncertainty barrier. The stricter line network cannot cross a line boundary. For each network the null randomizes only the certain slots of the same unit (page or line) and freezes its barrier geometry, so it preserves each physical page, hand and Currier label and exact unit word counts.\n\nThe same count-only SHA-256 physical-sheet ordering, then greedy equal-size allocation using the minimum ZL and IT paragraph count in a sheet, defines two disjoint folds. Use each fold as train in turn. Within a witness and train fold, target words are literal edy-ending types observed 20–49 or 50–200 times. Inside each band choose one non-edy type without replacement per target by minimum distance on absolute log2 frequency ratio, scaled length difference and Hellinger distance between exposure across joint hand/Currier strata. Control pairs and vocabularies remain fixed on held sheets. Record count of missing types and unmatched targets. For comparing rates retain only evaluation pages containing at least one occurrence of each of the two train-fixed roles in a band. Code each certain neighbor only by its edy ending, without a test-selected context vocabulary.\n\nOn each held fold, benchmark E-target minus control mean neighbor-rate difference against 399 fixed-seed permutations and an analytic finite-unit balance of expected numerators and denominators under without-replacement draws. The latter is a ratio of expectations and is distinguished from the permutation distribution of the ratio. Report one-sided and centered two-sided permutation ranks, and empirical 95% resample intervals for the exact-null-centered difference by whole physical sheet. Interpret the two network permutation references and Currier-by-hand breakdown separately. Bootstrap uncertainty is coarse when few held physical groups contribute. Corrections for hand-based lexical inventory are imposed in the matched control definition and permutation units, without considering categories for the hidden evaluation system.\n\n## Supplemental sensitivity after the main results\n\nThe distinct-type test repeats the frequent-band within-line distance-two comparison after excluding identical full-word edges from both the observed statistic and all 399 reference permutations. It validates that the unfiltered observed comparison reproduces the primary report before making that exclusion. This was motivated after seeing the primary attenuation under line nulls and should be treated as a robustness check.\n\nTo reproduce use the pinned project checkout and public physical manifest with `python3 -B check_edy.py PROJECT_REPO K052_MANIFEST > results.json`. Then run `python3 -B check_repeats.py PROJECT_REPO K052_MANIFEST results.json > no-repeat-results.json`. The two analyses use NumPy and need no external runtime downloads. The measured outcome is a difference between the proportion of literal edy-ending neighbors around train-selected edy words and around train-matched controls. It is not a classification of the manuscript's language.\n",
+    "mathematical_sanity": "For a fixed mask adjacency graph, the expectation per eligible directed edge under within-unit permutation is (n_target*n_context - is_same_type*n_target)/(n*(n-1)). Exact enumeration of a 144-placement labelled two-block toy with duplicate words and a fixed uncertain barrier matched the vectorized analytic result to 1e-14.",
+    "original_bands_and_design": "The named context bands are applied to training counts here, not to the hidden original author's whole-word stream. The joint primary condition is the reported radius five and 50–200 training band. The 120-feature basis, row denominator, physical grouping and conditional validation are declared choices.",
+    "original_reference_manifest": {
+      "size_bytes": 170389,
+      "sha256": "998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72",
+      "format": "base64 encoding of gzip of exact JSON bytes",
+      "bytes_gzip_base64": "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"
+    },
+    "reproduce": [
+      "Save each code string into a file with the same name and use pinned Project repo commit 9d646370a0b06cc934c567f11941481cbe096a5c.",
+      "Run OPENBLAS_NUM_THREADS=1 python3 -B pca_replay.py PROJECT_REPO K052_MANIFEST > pca-results-final.json.",
+      "Run each auxiliary script with the reference manifest and recorded paths. See its local argument list and the matching protocol.",
+      "Exact JSON bytes from the compressed records are recoverable with gzip.decompress(base64.b64decode(record['bytes_gzip_base64']))."
+    ],
+    "scripts": {
+      "pca_replay.py": "\"\"\"Cross-fitted word-context PCA with exact conditional expectations.\"\"\"\nimport hashlib\nimport itertools\nimport json\nimport re\nimport sys\nfrom collections import Counter, defaultdict\nfrom pathlib import Path\n\nimport numpy as np\n\nrepo, manifest = map(Path, sys.argv[1:])\nsys.path.insert(0, str(repo))\nfrom vs import corpus\n\npins = {\n    \"ZL3b-n.txt\": \"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\",\n    \"IT2a-n.txt\": \"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\",\n}\nfor name, expected in pins.items():\n    assert hashlib.sha256((repo / \"data/raw\" / name).read_bytes()).hexdigest() == expected\nassert hashlib.sha256(manifest.read_bytes()).hexdigest() == \"998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72\"\npanel_to_sheet = {row[\"page_name\"]: row[\"group_key\"] for row in json.loads(manifest.read_text())[\"page_records\"]}\nall_pages = {s: [page for page in corpus.pages(s) if page.id in panel_to_sheet] for s in (\"zl\", \"it\")}\ncommon_panels = set.intersection(*(set(page.id for page in pages) for pages in all_pages.values()))\npages = {witness: [page for page in data if page.id in common_panels] for witness, data in all_pages.items()}\ncounts = {witness: Counter() for witness in pages}\nfor witness, data in pages.items():\n    for page in data:\n        counts[witness][panel_to_sheet[page.id]] += sum(\n            bool(re.fullmatch(r\"[a-z]+\", word)) for line in page.lines if line.unit == \"P\" for word in line.words)\ntotals = defaultdict(int)\nby_hand = defaultdict(Counter)\nfor page in pages[\"zl\"]:\n    key = panel_to_sheet[page.id]\n    hand = page.hand or \"unknown\"\n    n = sum(bool(re.fullmatch(r\"[a-z]+\", word)) for line in page.lines if line.unit == \"P\" for word in line.words)\n    by_hand[key][hand] += n\n    totals[key] += n\navailable = {sheet: min(counts[witness][sheet] for witness in pages) for sheet in totals}\nbins = defaultdict(list)\nfor sheet, count in available.items():\n    if count:\n        bins[by_hand[sheet].most_common(1)[0][0]].append((sheet, count))\nphysical_folds = [[], []]\noccupied = [0, 0]\nfor primary_hand, group_rows in sorted(bins.items()):\n    within = [0, 0]\n    for sheet, count in sorted(group_rows, key=lambda x: (-x[1], hashlib.sha256(x[0].encode()).digest())):\n        dest = min(range(2), key=lambda i: (within[i], occupied[i], i))\n        within[dest] += count\n        occupied[dest] += count\n        physical_folds[dest].append(sheet)\nassert set(physical_folds[0]).isdisjoint(physical_folds[1])\n\n\nclass ContextGraph:\n    def __init__(self, blocks, radius):\n        self.blocks = blocks\n        self.edge_sheet = []\n        self.edges_a = []\n        self.edges_b = []\n        self.offset = []\n        self.permitted = []\n        self.edge_by_block = []\n        self.sheet_names = sorted({block[\"sheet\"] for block in blocks})\n        sheet_ids = {sheet: i for i,sheet in enumerate(self.sheet_names)}\n        lengths = [len(block[\"tokens\"]) for block in blocks]\n        self.code = np.concatenate([block[\"tokens\"] for block in blocks])\n        offset = 0\n        for block, length in zip(blocks, lengths):\n            slots = block[\"tokens\"]\n            good = slots >= 0\n            self.offset.append(offset)\n            self.permitted.append(np.flatnonzero(good) + offset)\n            valid_pairs = 0\n            for shift in range(1, min(length, radius+1)):\n                permitted = good[:length-shift].copy()\n                for j in range(1, shift+1):\n                    permitted &= good[j:j+length-shift]\n                a = np.flatnonzero(permitted) + offset\n                b = a + shift\n                valid_pairs += 2 * len(a)\n                self.edges_a.extend((a, b))\n                self.edges_b.extend((b, a))\n                self.edge_sheet.append(np.full(2*len(a), sheet_ids[block[\"sheet\"]], dtype=np.int64))\n            self.edge_by_block.append(valid_pairs)\n            offset += length\n        self.edge_sheet = np.concatenate(self.edge_sheet)\n        self.edges_a = np.concatenate(self.edges_a)\n        self.edges_b = np.concatenate(self.edges_b)\n\n    def permutations(self, route):\n        moved = self.code.copy()\n        for where in self.permitted:\n            moved[where] = route.permutation(moved[where])\n        return moved\n\n    def matrices(self, targets, basis, values=None, subset=False):\n        if values is None:\n            values = self.code\n        left = targets[values[self.edges_a]]\n        right = basis[values[self.edges_b]]\n        ok = (left >= 0) & (right >= 0)\n        t, b = max(targets) + 1, max(basis) + 1\n        keys = left[ok] * b + right[ok]\n        if subset:\n            keys += self.edge_sheet[ok] * (t * b)\n            return np.bincount(keys, minlength=(len(self.sheet_names) * t * b)).reshape(len(self.sheet_names), t, b)\n        return np.bincount(keys, minlength=t*b).reshape(t,b)\n\n    def exposures(self, targets):\n        t = max(targets) + 1\n        output = defaultdict(lambda: np.zeros(t))\n        for block in self.blocks:\n            left = targets[block[\"tokens\"]]\n            output[block[\"sheet\"]] += np.bincount(left[left >= 0], minlength=t)\n        return np.array([output[sheet] for sheet in self.sheet_names])\n\n\ndef by_scope(graph, scope):\n    counts = defaultdict(Counter)\n    edges = defaultdict(Counter)\n    for block, weight in zip(graph.blocks, graph.edge_by_block):\n        if scope == \"hand\":\n            key = block[\"hand\"] or (block[\"page\"], \"unknown\")\n        else:\n            assert scope == \"unit\"\n            key = block[\"unit\"]\n        counts[key].update(value for value in block[\"tokens\"] if value >= 0)\n        edges[key][block[\"sheet\"]] += weight\n    return counts, edges\n\n\ndef expected(graph, scope, target_ids, basis_ids, pool_precomputed):\n    counts, edges = pool_precomputed\n    out = {sheet: np.zeros((len(target_ids),len(basis_ids))) for sheet in graph.sheet_names}\n    shared = np.array(target_ids)[:,None] == np.array(basis_ids)[None,:]\n    for key, labels in counts.items():\n        n = sum(labels.values())\n        if n < 2:\n            continue\n        left = np.array([labels[i] for i in target_ids], dtype=float)\n        right = np.array([labels[i] for i in basis_ids], dtype=float)\n        prob = (left[:,None] * right[None,:] - shared * left[:,None]) / (n * (n - 1))\n        for sheet, links in edges[key].items():\n            out[sheet] += links * prob\n    return np.array([out[sheet] for sheet in graph.sheet_names])\n\n\ndef normalize(count, exposure, radius):\n    return count / np.maximum(exposure * 2 * radius, 1)[:,None]\n\n\ndef center(matrix, mask):\n    return matrix[mask] - matrix[mask].mean(axis=0)\n\n\ndef ratio(a, b):\n    dn = np.linalg.norm(a) * np.linalg.norm(b)\n    return float(np.sum(a * b) / dn) if dn else 0.0\n\n\ndef auc(score, label):\n    positives, negatives = score[label], score[~label]\n    if min(len(positives),len(negatives)) < 2:\n        return None\n    d = positives[:,None] - negatives[None,:]\n    return float(np.mean(d > 0) + .5 * np.mean(d == 0))\n\n\ndef metrics(C, D, radius, axes, train_projection, direction, flag):\n    alive = D > 0\n    candidate = center(normalize(C, D, radius) @ axes, alive)\n    train = center(train_projection, alive)\n    score = ratio(train, candidate)\n    return score, auc(candidate @ direction, flag[alive])\n\n\ndef tail(watch, actual):\n    return (1 + sum(score >= actual - 1e-14 for score in watch)) / (len(watch)+1)\n\n\ndef bootstrap(C, E, D, radius, axes, train, direction, flag, route):\n    projection = (C-E) @ axes\n    size = len(C)\n    null_scores = []\n    auc_scores = []\n    for sampled in route.integers(size, size=(999,size)):\n        weighted = np.bincount(sampled, minlength=size)\n        totals = weighted @ D\n        alive = totals > 0\n        body = np.einsum(\"i,ijk->jk\", weighted, projection)\n        candidate = center(normalize(body, totals, radius), alive)\n        null_scores.append(ratio(center(train, alive), candidate))\n        held_auc = auc(candidate @ direction, flag[alive])\n        if held_auc is not None:\n            auc_scores.append(held_auc)\n    return {\"cosine_95\": np.quantile(null_scores,[.025,.975]).tolist(),\n            \"edy_auc_95\": np.quantile(auc_scores,[.025,.975]).tolist() if auc_scores else None}\n\n\ndef one_edit_or_equal(first, second):\n    if len(first) == len(second):\n        return sum(a != b for a,b in zip(first, second)) <= 1\n    short, long = sorted((first, second), key=len)\n    if len(long) != len(short) + 1:\n        return False\n    return any(long[:index] + long[index+1:] == short for index in range(len(long)))\n\n\nresults = {}\nfor witness, page_list in pages.items():\n    known = sorted({word for page in page_list for line in page.lines if line.unit == \"P\"\n                    for word in line.words if re.fullmatch(r\"[a-z]+\", word)})\n    id_of = {word:index for index,word in enumerate(known)}\n    tagged = defaultdict(list)\n    for page in page_list:\n        for line in page.lines:\n            if line.unit == \"P\" and line.words:\n                tagged[page.id].append(np.array([id_of.get(word, -1) for word in line.words], dtype=np.int64))\n\n    def make_blocks(grp, variant):\n        chosen = set(grp)\n        store = []\n        for page in page_list:\n            sheet = panel_to_sheet[page.id]\n            units = tagged[page.id]\n            if sheet not in chosen or not units:\n                continue\n            if variant == \"page\":\n                units = [np.concatenate(units)]\n            for index, block in enumerate(units):\n                store.append({\"tokens\": block, \"page\": page.id, \"sheet\": sheet,\n                              \"hand\": page.hand, \"unit\": (page.id, index)})\n        return store\n\n    for fold_number in (0, 1):\n        folds = [physical_folds[fold_number], physical_folds[1-fold_number]]\n        train_blocks = make_blocks(folds[0], \"page\")\n        hist = Counter(i for unit in train_blocks for i in unit[\"tokens\"] if i >= 0)\n        context_ids = [i for i,n in sorted(hist.items(), key=lambda row: (-row[1], known[row[0]]))[:120]]\n        basis = np.full(len(known)+1, -1, dtype=int)\n        basis[context_ids] = np.arange(len(context_ids))\n        for unit, radius in itertools.product((\"page\", \"line\"), (5, 2)):\n            train, test = [ContextGraph(make_blocks(fold, unit), radius) for fold in folds]\n            conditioning = (\"raw\", \"hand\", \"unit\") if unit == \"page\" else (\"unit\",)\n            pooled_train = {scope: by_scope(train, scope) for scope in (\"unit\", \"hand\")}\n            pooled_test = {scope: by_scope(test, scope) for scope in (\"unit\", \"hand\")}\n            prefix = f\"{witness}/train{fold_number}/{unit}/radius{radius}\"\n            for lo,hi in ((20,49),(50,200)):\n                target_ids = sorted(i for i,n in hist.items() if lo <= n <= hi)\n                if len(target_ids) < 3:\n                    continue\n                target = np.full(len(known)+1, -1, dtype=int)\n                target[target_ids] = np.arange(len(target_ids))\n                names = [known[i] for i in target_ids]\n                labels = np.array([word.endswith(\"edy\") for word in names])\n                T = train.matrices(target, basis, subset=True)\n                V = test.matrices(target, basis, subset=True)\n                Dtrain = train.exposures(target).sum(axis=0)\n                Dtest_sheet = test.exposures(target)\n                Dtest = Dtest_sheet.sum(axis=0)\n                active = Dtest > 0\n                Texp = {scope: expected(train, scope, target_ids, context_ids, pooled_train[scope])\n                        for scope in (\"hand\", \"unit\")}\n                Vexp = {scope: expected(test, scope, target_ids, context_ids, pooled_test[scope])\n                        for scope in (\"hand\", \"unit\")}\n                route = np.random.default_rng(140002)\n                sims = [test.matrices(target, basis, values=test.permutations(route))\n                        for _ in range(199)]\n                for scope in conditioning:\n                    Tpred = Texp[scope] if scope != \"raw\" else np.zeros_like(T)\n                    Vpred = Vexp[scope] if scope != \"raw\" else np.zeros_like(V)\n                    train_matrix = normalize((T-Tpred).sum(axis=0), Dtrain, radius)\n                    u, singular, vt = np.linalg.svd(train_matrix-train_matrix.mean(axis=0), full_matrices=False)\n                    axes = vt[:2].T\n                    reduced_train = train_matrix @ axes\n                    if min(labels.sum(),(~labels).sum()) >= 2:\n                        direction = reduced_train[labels].mean(axis=0) - reduced_train[~labels].mean(axis=0)\n                    else:\n                        direction = np.zeros(2)\n                    test_exp = Vpred.sum(axis=0)\n                    observation = V.sum(axis=0)\n                    raw_val = metrics(observation-test_exp,Dtest,radius,axes,reduced_train,direction,labels)\n                    nulls = [metrics(each-test_exp,Dtest,radius,axes,reduced_train,direction,labels) for each in sims]\n                    boot = bootstrap(V, Vpred, Dtest_sheet, radius, axes, reduced_train, direction, labels,\n                                     np.random.default_rng(140003))\n                    expected_page = metrics(Vexp[\"unit\"].sum(axis=0)-test_exp,Dtest,radius,axes,reduced_train,direction,labels)\n                    # Compare how faithfully page composition alone reproduces raw test PC scores, on the fitted axes.\n                    observed_pc = center(normalize(observation,Dtest,radius) @ axes, active)\n                    predicted_pc = center(normalize(Vexp[\"unit\"].sum(axis=0),Dtest,radius) @ axes, active)\n                    name = f\"{prefix}/{lo}-{hi}/{scope}\"\n                    results[name] = {\n                        \"train_target_types\": len(names), \"test_supported_target_types\": int(active.sum()),\n                        \"train_edy_types\": int(labels.sum()), \"test_edy_types\": int(np.sum(active & labels)),\n                        \"context_types\": len(context_ids), \"training_two_axis_variance_fraction\": float(\n                            np.sum(singular[:2] ** 2) / np.sum(singular**2)) if np.sum(singular**2) else 0.0,\n                        \"held_out_cosine\": raw_val[0], \"permutation_mean_cosine\": float(np.mean([x[0] for x in nulls])),\n                        \"permutation_cosine_p\": tail([x[0] for x in nulls], raw_val[0]),\n                        \"held_out_edy_auc\": raw_val[1], \"permutation_auc_p\": tail([x[1] for x in nulls if x[1] is not None],raw_val[1]) if raw_val[1] is not None else None,\n                        \"expected_composition_only\": {\"cosine\": expected_page[0], \"edy_auc\": expected_page[1]},\n                        \"raw_held_pc_alignment_page_composition\": ratio(predicted_pc, observed_pc),\n                        \"raw_held_residual_rms_relative\": float(np.linalg.norm(observed_pc-predicted_pc) /\n                                                                     np.linalg.norm(observed_pc)) if np.linalg.norm(observed_pc) else None,\n                        \"projected_bootstrap\": boot, \"training_test_sheet_counts\": [len(train.sheet_names),len(test.sheet_names)],\n                        \"test_consecutive_edges\": len(test.edges_a), \"target_vocabulary\": names,\n                        \"context_vocabulary\": [known[i] for i in context_ids],\n                    }\n                    if scope == \"unit\" and radius == 5:\n                        modalities = {\n                            \"no_exact_or_edit1_pairs\": np.array([[not one_edit_or_equal(word,known[j]) for j in context_ids] for word in names]),\n                            \"no_edy_context_columns\": np.array([[not known[j].endswith(\"edy\") for j in context_ids]]),\n                        }\n                        diagnostics = {}\n                        for label, keep in modalities.items():\n                            new_T = normalize((T-Tpred).sum(axis=0)*keep,Dtrain,radius)\n                            _, scaled, vectors = np.linalg.svd(new_T-new_T.mean(axis=0),full_matrices=False)\n                            new_axes = vectors[:2].T\n                            small = new_T @ new_axes\n                            target_direction = small[labels].mean(axis=0) - small[~labels].mean(axis=0)\n                            observed = metrics((observation-test_exp)*keep,Dtest,radius,new_axes,small,target_direction,labels)\n                            precomputed = [\n                                metrics((each-test_exp)*keep,Dtest,radius,new_axes,small,target_direction,labels)\n                                for each in sims\n                            ]\n                            diagnostics[label] = {\"cosine\": observed[0], \"nominal_p\": tail([item[0] for item in precomputed],observed[0]),\n                                                  \"edy_auc\": observed[1], \"axis_variance_fraction\": float(\n                                                        np.sum(scaled[:2] ** 2) / np.sum(scaled ** 2))\n                                                        if np.sum(scaled ** 2) else 0.0}\n                        results[name][\"post_primary_feature_ablation\"] = diagnostics\n    print(f\"Finished {witness}: {len(results)} conditions.\", file=sys.stderr, flush=True)\n\nprint(json.dumps({\"data_sha256\": pins, \"physical_folds\": physical_folds, \"fold_min_witness_counts\": occupied,\n                  \"N_common_panels\": len(common_panels), \"N_permutations\": 199,\n                  \"normalization\": \"context row divided by twice radius times its target occurrence count\",\n                  \"results\": results}, indent=2, ensure_ascii=False))\n",
+      "source-audit/fingerprints.py": "\"\"\"Read public transcription text, checking approximate textual fingerprints from Fisk.\"\"\"\nfrom collections import Counter\nfrom pathlib import Path\nimport hashlib\nimport json\nimport re\nimport sys\n\nrepo = Path(sys.argv[1])\nolder = Path(sys.argv[2])\nsys.path.insert(0, str(repo))\nfrom vs import ivtff\n\npaths = {filename: repo / 'data/raw' / filename\n         for filename in ['ZL3b-n.txt', 'IT2a-n.txt', 'RF1b-e.txt']}\nfor name in ['ZL_ivtff_1b.txt', 'ZL_ivtff_1c.txt']:\n    if (older / name).is_file():\n        paths[name] = older / name\n\nanchors = {\n    'common': ['qoteedy','sheedy','okeedy','lchedy','qotedy','otedy','qokal','qol','dain','cthy','chy','sho','shol','qokar'],\n    'rare': ['lkeedy','otchedy','dchedy','kedy','tedy','ytaiin','ykaiin','chaiin','olkeey','sheckhy','rol','kain'],\n    'very_common': ['daiin','chol','chor','cthy','s','sho','shedy','chedy','qokeedy','qokedy','qokain','qokeey','qokey','qol','qokal','qokaiin','qokar','shey','chey','ol','aiin','or'],\n}\n\ndef suffix_rows(pool):\n    answer = []\n    for page, words in pool:\n        counter = Counter(word for word in words if word.endswith('edy'))\n        if counter:\n            answer.append({'folio': page.id, 'currier': page.language, 'hit_n': sum(counter.values()), 'example': next(iter(counter))})\n    return answer\n\nbaseline = {}\nfor name, path in paths.items():\n    for spaces in ('split','join'):\n        pages = ivtff.parse(path, uncertain_space=spaces)\n        for loci, certain in (('all', True), ('P', True), ('all', False)):\n            pool = [(page, [word for word in page.words({'P'} if loci == 'P' else None) if not certain or re.fullmatch('[a-z]+', word)]) for page in pages]\n            counts = Counter(word for _, words in pool for word in words)\n            lexical = {bucket: {word: counts[word] for word in words} for bucket, words in anchors.items()}\n            same = next((words for page, words in pool if page.id == 'f65r'), [])\n            rays = suffix_rows(pool)\n            currier_totals = Counter()\n            for page, words in pool:\n                currier_totals[page.language or 'unknown'] += len(words)\n            currier_hits = Counter()\n            for row in rays:\n                currier_hits[row['currier'] or 'unknown'] += row['hit_n']\n            baseline[f'{name}/{spaces}/{loci}/{\"certain\" if certain else \"all\"}'] = {\n                'words': counts.total(), 'types': len(counts), 'types_ge_5': sum(count >= 5 for count in counts.values()),\n                'target_count_50_to_200': sum(50 <= count <= 200 for count in counts.values()),\n                'target_count_20_to_50': sum(20 <= count <= 50 for count in counts.values()),\n                'target_count_ge_100': sum(count >= 100 for count in counts.values()),\n                'figures_text_anchors_and_frequency': lexical, 'f65r': same,\n                'edy_nonzero_pages': len(rays), 'first_edy_page_examples': rays[:8],\n                'currier_tokens': dict(currier_totals), 'currier_edy': dict(currier_hits),\n            }\n\ndata = {'sha256': {name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in paths.items()},\n        'anchors_scope': 'Partial manual read of clearly separated plotted labels plus selected words in author text. Rare labels disputed by overlapping text are not completeness claims.',\n        'original_fingerprints': {'page_PCA_basis_ge_5_types':960,'page_PCA_f65r_words':['otaim','dam','alam'],'word_PCA_first_edy_page':'f26r'},\n        'alternative_pipelines': baseline}\nprint(json.dumps(data, indent=2, sort_keys=True))\n",
+      "stratified-control/check_edy.py": "\"\"\"Frozen type comparison for local edy assortativity on physical test sheets.\"\"\"\nimport hashlib\nimport itertools\nimport json\nimport math\nimport re\nimport sys\nfrom collections import Counter, defaultdict\nfrom pathlib import Path\n\nimport numpy as np\n\nrepo, manifest = map(Path, sys.argv[1:])\nsys.path.insert(0, str(repo))\nfrom vs import corpus, ivtff\n\nHASHES = {\n    \"ZL3b-n.txt\": \"bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc\",\n    \"IT2a-n.txt\": \"7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5\",\n}\nBANDS = ((20,49), (50,200))\nDRAWS = 399\nBOOTSTRAP = 999\n\n\ndef sha(path):\n    return hashlib.sha256(path.read_bytes()).hexdigest()\n\n\ndef rng(*keys):\n    seed = int.from_bytes(hashlib.sha256(json.dumps(keys).encode()).digest()[:16], \"big\")\n    return np.random.default_rng(seed)\n\n\nassert sha(manifest) == \"998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72\"\npanel_to_sheet = {row[\"page_name\"]: row[\"group_key\"]\n                  for row in json.loads(manifest.read_text())[\"page_records\"]}\ndata = {}\nfor witness in (\"zl\",\"it\"):\n    path = repo / \"data/raw\" / corpus.TRANSLITERATIONS[witness]\n    assert sha(path) == HASHES[path.name]\n    data[witness] = {page.id: page for page in ivtff.parse(path) if page.id in panel_to_sheet}\npanels = sorted(set(data[\"zl\"]) & set(data[\"it\"]))\n\n\ndef valid(word):\n    return re.fullmatch(r\"[a-z]+\", word) is not None\n\n\ndef paragraph(page):\n    return [line.words for line in page.lines if line.unit == \"P\" and line.words]\n\n\ncounts = {w: Counter() for w in data}\nfor witness, rows in data.items():\n    for panel in panels:\n        counts[witness][panel_to_sheet[panel]] += sum(valid(w) for line in paragraph(rows[panel]) for w in line)\nshared = sorted(group for group in set(panel_to_sheet.values())\n                if all(which[group] for which in counts.values()))\nfolds = [[], []]\ntotals = [0, 0]\nfor group in sorted(shared, key=lambda group: hashlib.sha256((\"K140-edy/\" + group).encode()).digest()):\n    fold = min(range(2), key=lambda k: (totals[k], k))\n    folds[fold].append(group)\n    totals[fold] += min(which[group] for which in counts.values())\n\n\ndef hand_linguistic_stratum(page):\n    hand = page.hand or \"unknown\"\n    language = page.language if page.language in (\"A\",\"B\") else \"unknown\"\n    return hand + \"/\" + language\n\n\ndef is_edy(word):\n    return word.endswith(\"edy\")\n\n\ndef profile_distance(a, b):\n    x, y = sum(a.values()), sum(b.values())\n    return math.sqrt(sum((math.sqrt(a[k]/x)-math.sqrt(b[k]/y))**2 for k in a.keys()|b.keys())/2)\n\n\ndef make_matching(witness, phase):\n    typology = defaultdict(Counter)\n    train = set(folds[phase])\n    for panel in panels:\n        if panel_to_sheet[panel] not in train:\n            continue\n        page = data[witness][panel]\n        stratum = hand_linguistic_stratum(page)\n        for word in itertools.chain.from_iterable(paragraph(page)):\n            if valid(word):\n                typology[word][stratum] += 1\n    totals = {w: sum(hist.values()) for w, hist in typology.items()}\n\n    def distance(a, b):\n        return (abs(math.log2(totals[a] / totals[b])) +\n                abs(len(a)-len(b))/4 +\n                profile_distance(typology[a],typology[b]))\n\n    codes, lists = {}, []\n    for idx, (lo, hi) in enumerate(BANDS):\n        cohort = [w for w, count in totals.items() if lo <= count <= hi]\n        selected = sorted((w for w in cohort if is_edy(w)), key=lambda w: (-totals[w],w))\n        controls = {w for w in cohort if not is_edy(w)}\n        paired = []\n        absent = []\n        for word in selected:\n            if not controls:\n                absent.append(word)\n                continue\n            twin = min(controls, key=lambda other: (distance(word,other), other))\n            controls.remove(twin)\n            codes[word], codes[twin] = idx*2+1, idx*2+2\n            paired.append({\n                \"edy\": word, \"control\": twin,\n                \"edy_train_n\": totals[word], \"control_train_n\": totals[twin],\n                \"edy_train_exposure\": typology[word], \"control_train_exposure\": typology[twin],\n                \"match_distance\": distance(word,twin)})\n        lists.append({\"lo_inclusive\":lo, \"hi_inclusive\":hi, \"selected_edy_count\":len(selected),\n                      \"matched_types\": paired, \"unmatched_edy_types\": absent})\n    return codes, lists\n\n\ndef graph(witness, phase, mode, d, codes):\n    test = set(folds[1-phase])\n    metadata, positions, units = [], [], []\n    source, target, edge_groups = [], [], []\n    n_slots = 0\n\n    def add_group(all_words, panel_index):\n        nonlocal n_slots\n        units.append((n_slots, n_slots + sum(valid(w) for w in all_words), panel_index))\n        alive = np.array([valid(w) for w in all_words], dtype=bool)\n        indices = n_slots + np.cumsum(alive) - 1\n        positions.extend((codes.get(w,0)*2+int(is_edy(w))) for w in all_words if valid(w))\n        if not len(all_words):\n            return\n        barriers = np.cumsum(~alive)\n        for offset in range(1, min(d+1, len(all_words))):\n            i = np.nonzero(alive[:-offset] & alive[offset:] & (barriers[:-offset]==barriers[offset:]))[0]\n            a,b = indices[i],indices[i+offset]\n            source.extend([*a,*b])\n            target.extend([*b,*a])\n            edge_groups.extend([len(units)-1] * (len(a)+len(b)))\n        n_slots += int(alive.sum())\n\n    for panel in panels:\n        if panel_to_sheet[panel] not in test:\n            continue\n        page = data[witness][panel]\n        lines = paragraph(page)\n        if not lines:\n            continue\n        metadata.append({\"page\":panel,\"sheet\":panel_to_sheet[panel],\"stratum\":hand_linguistic_stratum(page)})\n        panel_index = len(metadata)-1\n        if mode == \"page\":\n            add_group(list(itertools.chain.from_iterable(lines)), panel_index)\n        else:\n            for line in lines:\n                add_group(line, panel_index)\n    return (metadata,np.array(positions,dtype=np.int8),units,np.array(source,dtype=np.int64),\n            np.array(target,dtype=np.int64),np.array(edge_groups,dtype=np.int64))\n\n\ndef calculate(witness, phase, mode, d, codes, pairs):\n    metadata,tokens,units,src,dst,edge_units=graph(witness,phase,mode,d,codes)\n    page_count = len(metadata)\n    unit_pages = np.array([p for _,_,p in units],dtype=np.int64)\n    edge_pages = unit_pages[edge_units]\n    weights = np.bincount(edge_units,minlength=len(units))\n    panel_slots = np.zeros((page_count,5),dtype=float)\n    expected = np.zeros((page_count,5,2))\n    names = (\"numerator\",\"denominator\")\n    for idx,(a,b,pg) in enumerate(units):\n        z=tokens[a:b]\n        n=len(z)\n        labels=np.bincount(z//2,minlength=5)\n        panel_slots[pg]+=labels\n        if n>1 and weights[idx]:\n            ending=np.bincount((z//2)[z%2==1],minlength=5)\n            right=int(ending.sum())\n            expected[pg,:,0]+=weights[idx]*(labels*right-ending)/(n*(n-1))\n            expected[pg,:,1]+=weights[idx]*labels/n\n\n    def tallies(values):\n        bins = edge_pages*5 + values[src]//2\n        n = np.bincount(bins,minlength=page_count*5).reshape((page_count,5))\n        e = np.bincount(bins[values[dst]%2==1],minlength=page_count*5).reshape((page_count,5))\n        return np.stack((e,n),axis=-1)\n\n    def difference(table, pages, cat):\n        totals=table[pages,cat:cat+2].sum(axis=0)\n        if not np.all(totals[:,1]>0):\n            return None\n        a,b = totals[:,0]/totals[:,1]\n        return float(a-b)\n\n    actual = tallies(tokens)\n    usable = [(panel_slots[:,cat]>0)&(panel_slots[:,cat+1]>0) for cat in (1,3)]\n    deterministic = [difference(expected,pages,cat) for pages,cat in zip(usable,(1,3))]\n    raw = [difference(actual,pages,cat) for pages,cat in zip(usable,(1,3))]\n    null = [[],[]]\n    gen = rng(\"K140-edy local order\",witness,phase,mode,d)\n    work=tokens.copy()\n    for _ in range(DRAWS):\n        for a,b,_ in units:\n            work[a:b]=gen.permutation(tokens[a:b])\n        matrix=tallies(work)\n        for i,(page_set,cat) in enumerate(zip(usable,(1,3))):\n            diff=difference(matrix,page_set,cat)\n            if diff is not None:\n                null[i].append(diff)\n\n    report = []\n    for i,(page_set,category,*_) in enumerate(zip(usable,(1,3),BANDS)):\n        group_indices = defaultdict(list)\n        for idx,page in enumerate(metadata):\n            if page_set[idx]:\n                group_indices[page[\"sheet\"]].append(idx)\n        measured = actual[page_set,category:category+2].sum(axis=0)\n        perm=np.array(null[i])\n        if raw[i] is None or deterministic[i] is None or not len(perm):\n            report.append({\"n_pages\":int(page_set.sum()),\"n_sheets\":len(group_indices),\"band\":BANDS[i],\n                           \"matched_pairs\":len(pairs[i][\"matched_types\"]),\"controlled_difference\":None})\n            continue\n        strata = {}\n        for stratum in sorted(set(row[\"stratum\"] for row in metadata)):\n            mask=np.array([row[\"stratum\"]==stratum for row in metadata])&page_set\n            values=actual[mask,category:category+2].sum(axis=0)\n            obs=difference(actual,mask,category)\n            exp=difference(expected,mask,category)\n            if obs is None or exp is None:\n                continue\n            ng=len({row[\"sheet\"] for j,row in enumerate(metadata) if mask[j]})\n            strata[stratum]={\"observed_difference\":obs,\"analytic_centered_difference\":obs-exp,\n                             \"pages\":int(mask.sum()),\"sheets\":ng,\"two_role_slots\":values[:,1].tolist(),\n                             \"scope_ok_for_descriptive_comparison\":bool(ng>=3 and min(values[:,1])>=100)}\n        group_views=np.array([\n            np.array([table[page_idx,category:category+2].sum(axis=0) for table in (actual,expected)])\n            for _,page_idx in sorted(group_indices.items())\n        ])\n        size=len(group_views)\n        b_rng=rng(\"K140 bootstrap\",witness,phase,mode,d,i)\n        b_sum=group_views[b_rng.integers(size,size=(BOOTSTRAP,size))].sum(axis=1)\n        usable_rep=np.all(b_sum[:,:,:,1]>0,axis=(1,2))\n        if np.any(usable_rep):\n            shares=b_sum[usable_rep,:,:,0]/b_sum[usable_rep,:,:,1]\n            differences=(shares[:,0,0]-shares[:,0,1])-(shares[:,1,0]-shares[:,1,1])\n            interval=np.quantile(differences,[.025,.975]).tolist()\n        else:\n            interval=None\n        center=float(np.mean(perm))\n        report.append({\n            \"band\":BANDS[i], \"matched_pairs\":len(pairs[i][\"matched_types\"]),\n            \"n_pages\":int(page_set.sum()), \"n_sheets\":size,\n            \"edy_and_matched_control_neighbor_slots\":measured[:,1].tolist(),\n            \"observed_edy_neighbor_count\":measured[:,0].tolist(),\n            \"observed_difference\":raw[i], \"analytic_ratio_of_expected_counts_difference\":deterministic[i],\n            \"controlled_difference\":raw[i]-deterministic[i],\n            \"permutation_mean_difference\":center,\n            \"permutation_mean_centered_difference\":raw[i]-center,\n            \"permutation_q025_q975\":np.quantile(perm,[.025,.975]).tolist(),\n            \"one_sided_positive_add_one\":(int(np.sum(perm>=raw[i]-1e-14))+1)/(len(perm)+1),\n            \"two_sided_add_one\":(int(np.sum(np.abs(perm-center)>=abs(raw[i]-center)-1e-14))+1)/(len(perm)+1),\n            \"contributing_permutations\":len(perm),\n            \"whole_sheet_bootstrap_analytic_centered_q025_q975\":interval,\n            \"successful_bootstrap_draws\":int(np.sum(usable_rep)),\n            \"hand_Currier_descriptives\":strata,\n        })\n    return report\n\n\nresults={}\nmatches={}\nfor witness,phase in itertools.product((\"zl\",\"it\"),range(2)):\n    voc,pairs=make_matching(witness,phase)\n    matches[f\"{witness}/train{phase}\"]=pairs\n    for mode,d in itertools.product((\"page\",\"line\"),(2,5)):\n        results[f\"{witness}/train{phase}/{mode}/{d}\"]=calculate(witness,phase,mode,d,voc,pairs)\noutput={\"data_sha256\":HASHES,\"manifest_sha256\":sha(manifest),\"k_folds\":folds,\n        \"fold_words_by_witness\":{w:[sum(c[group] for group in f) for f in folds] for w,c in counts.items()},\n        \"frozen_vocabulary_and_control_pairs\":matches,\"distance_metrics\":results,\"count_unit_totals\":{w:dict(c) for w,c in counts.items()},\n        \"permutations\":DRAWS,\"cluster_bootstrap_draws\":BOOTSTRAP}\nprint(json.dumps(output,indent=2,sort_keys=True,allow_nan=False))\n",
+      "stratified-control/check_repeats.py": "\"\"\"Post hoc sensitivity of the frozen frequent band, excluding identical full words.\"\"\"\nimport hashlib\nimport itertools\nimport json\nimport re\nimport sys\nfrom pathlib import Path\n\nimport numpy as np\n\nrepo, manifest, first = map(Path, sys.argv[1:])\nsys.path.insert(0,str(repo))\nfrom vs import corpus, ivtff\n\nrecords=json.loads(manifest.read_text())\nassert hashlib.sha256(manifest.read_bytes()).hexdigest()==\"998cb3d6c8327ff0bdf786d52968fa3bec9f5fa9b05ba7ae56065fc9639fad72\"\nfold_result=json.loads(first.read_text())\nsheet_of={row[\"page_name\"]:row[\"group_key\"] for row in records[\"page_records\"]}\ndata={}\nfor witness in (\"zl\",\"it\"):\n    source=repo/\"data/raw\"/corpus.TRANSLITERATIONS[witness]\n    assert hashlib.sha256(source.read_bytes()).hexdigest()==fold_result[\"data_sha256\"][source.name]\n    data[witness]={pg.id:pg for pg in ivtff.parse(source) if pg.id in sheet_of}\npanels=sorted(set(data[\"zl\"]) & set(data[\"it\"]))\n\ndef valid(word):\n    return re.fullmatch(r\"[a-z]+\",word) is not None\n\noutput={}\nfor witness, train in itertools.product((\"zl\",\"it\"),(0,1)):\n    key=f\"{witness}/train{train}\"\n    fold=set(fold_result[\"k_folds\"][1-train])\n    roles={}\n    for pair in fold_result[\"frozen_vocabulary_and_control_pairs\"][key][1][\"matched_types\"]:\n        roles[pair[\"edy\"]]=1\n        roles[pair[\"control\"]]=2\n    vocabulary={}\n    word_role=[]\n    edy=[]\n    tokens=[]\n    units=[]\n    source=[]\n    target=[]\n    alive_roles=set()\n    pages=0\n    for panel in panels:\n        if sheet_of[panel] not in fold:\n            continue\n        lines=[line.words for line in data[witness][panel].lines if line.unit==\"P\" and line.words]\n        present={roles[word] for seq in lines for word in seq if word in roles}\n        if present!={1,2}:\n            continue\n        pages+=1\n        for seq in lines:\n            alive=np.array([valid(w) for w in seq],dtype=bool)\n            index=len(tokens) + np.cumsum(alive) - 1\n            start=len(tokens)\n            for w in seq:\n                if not valid(w):\n                    continue\n                code=vocabulary.get(w)\n                if code is None:\n                    code=vocabulary[w]=len(vocabulary)\n                    word_role.append(roles.get(w,0))\n                    edy.append(int(w.endswith(\"edy\")))\n                tokens.append(code)\n            units.append((start,len(tokens)))\n            barriers=np.cumsum(~alive)\n            for d in (1,2):\n                at=np.flatnonzero(alive[:-d]&alive[d:]&(barriers[:-d]==barriers[d:]))\n                a,b=index[at],index[at+d]\n                source.extend([*a,*b])\n                target.extend([*b,*a])\n    tokens=np.asarray(tokens)\n    source,target=np.asarray(source),np.asarray(target)\n    word_role,edy=np.asarray(word_role),np.asarray(edy)\n    def statistic(p,distinct):\n        a,b=p[source],p[target]\n        valid=a!=b if distinct else np.ones(len(a),dtype=bool)\n        rules, hits=word_role[a[valid]],edy[b[valid]]\n        den=np.bincount(rules,minlength=3)[1:]\n        yes=np.bincount(rules,weights=hits,minlength=3)[1:]\n        shares=yes/den\n        return float(shares[0]-shares[1]),den,yes\n    full, slots, hits=statistic(tokens,False)\n    expected=fold_result[\"distance_metrics\"][key+\"/line/2\"][1]\n    assert abs(full-expected[\"observed_difference\"])<1e-14\n    assert pages==expected[\"n_pages\"]\n    observed, distinct_slots, distinct_hits=statistic(tokens,True)\n    h=int.from_bytes(hashlib.sha256(json.dumps((\"K140-edy local order\",witness,train,\"line\",2)).encode()).digest()[:16],\"big\")\n    rng=np.random.default_rng(h)\n    work=tokens.copy()\n    sims=[]\n    for _ in range(399):\n        for a,b in units:\n            work[a:b]=rng.permutation(tokens[a:b])\n        sims.append(statistic(work,True)[0])\n    draws=np.array(sims)\n    center=draws.mean()\n    output[key]={\n        \"pages\":pages,\"without_exclusion_raw_difference\":full,\n        \"distinct_word_neighbor_slots\":distinct_slots.tolist(),\"distinct_word_edy_neighbors\":distinct_hits.tolist(),\n        \"removed_identical_word_slots\":(slots-distinct_slots).tolist(),\n        \"removed_identical_word_edy_neighbors\":(hits-distinct_hits).tolist(),\n        \"distinct_neighbor_difference\":observed,\"distinct_null_mean\":float(center),\n        \"distinct_null_centered_difference\":float(observed-center),\n        \"distinct_p_positive\":float((1+np.sum(draws>=observed-1e-14))/400),\n        \"distinct_p_two_sided\":float((1+np.sum(abs(draws-center)>=abs(observed-center)-1e-14))/400),\n    }\nprint(json.dumps({\"original_results_sha256\":hashlib.sha256(first.read_bytes()).hexdigest(),\"results\":output},indent=2))\n"
+    }
+  },
+  "results": {
+    "folds": [
+      [
+        "O/2",
+        "S/2",
+        "G/1",
+        "A/3",
+        "Q/1",
+        "C/2",
+        "C/3",
+        "B/1",
+        "B/2",
+        "E/4",
+        "A/2",
+        "D/1",
+        "B/3",
+        "N/1",
+        "M/1",
+        "M/3",
+        "E/2",
+        "E/1",
+        "T/6",
+        "T/2",
+        "T/1",
+        "Q/2",
+        "I/1",
+        "H/1"
+      ],
+      [
+        "S/1",
+        "A/1",
+        "O/1",
+        "F/2",
+        "C/1",
+        "G/3",
+        "F/4",
+        "C/4",
+        "D/3",
+        "D/4",
+        "E/3",
+        "G/4",
+        "A/4",
+        "B/4",
+        "M/5",
+        "M/2",
+        "M/4",
+        "F/3",
+        "G/2",
+        "D/2",
+        "T/4",
+        "T/5",
+        "T/3",
+        "H/2",
+        "J/1",
+        "F/1"
+      ]
+    ],
+    "fold_min_witness_counts": [
+      17159,
+      17213
+    ],
+    "primary_and_sensitivities": {
+      "zl/train0/page/radius5/50-200/raw": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.4534791138417654,
+        "held_out_cosine": 0.8718657152378992,
+        "permutation_mean_cosine": 0.8411889496892779,
+        "permutation_cosine_p": 0.03,
+        "held_out_edy_auc": 0.967391304347826,
+        "permutation_auc_p": 0.23,
+        "expected_composition_only": {
+          "cosine": 0.8712967158930153,
+          "edy_auc": 0.967391304347826
+        },
+        "raw_held_pc_alignment_page_composition": 0.9404793403927516,
+        "raw_held_residual_rms_relative": 0.3697953387725294,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.7155802959659976,
+            0.8646324083478077
+          ],
+          "edy_auc_95": [
+            0.8768115942028986,
+            0.9782608695652174
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168390
+      },
+      "zl/train0/page/radius5/50-200/hand": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.3277720937899759,
+        "held_out_cosine": 0.7974923098476212,
+        "permutation_mean_cosine": 0.6079291722109812,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.967391304347826,
+        "permutation_auc_p": 0.08,
+        "expected_composition_only": {
+          "cosine": 0.7732919097662517,
+          "edy_auc": 0.9746376811594203
+        },
+        "raw_held_pc_alignment_page_composition": 0.8818649386445176,
+        "raw_held_residual_rms_relative": 0.5428360226456274,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.32229424725244554,
+            0.7876439775296649
+          ],
+          "edy_auc_95": [
+            0.7643115942028985,
+            0.9855072463768116
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168390
+      },
+      "zl/train0/page/radius5/50-200/unit": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.21702262647216586,
+        "held_out_cosine": 0.5807145777907184,
+        "permutation_mean_cosine": -0.01223838408087448,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.8768115942028986,
+        "permutation_auc_p": 0.005,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.8338124029026605,
+        "raw_held_residual_rms_relative": 0.6853087707650838,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.34321541666322863,
+            0.5814384829331763
+          ],
+          "edy_auc_95": [
+            0.8077898550724638,
+            0.9710144927536232
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168390,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.5356836145822382,
+            "nominal_p": 0.005,
+            "edy_auc": 0.8333333333333334,
+            "axis_variance_fraction": 0.20187429411825583
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.43766598360942405,
+            "nominal_p": 0.005,
+            "edy_auc": 0.8442028985507246,
+            "axis_variance_fraction": 0.20429867078671424
+          }
+        }
+      },
+      "zl/train0/line/radius5/50-200/unit": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.17427007827958182,
+        "held_out_cosine": 0.5995049576524712,
+        "permutation_mean_cosine": 0.00965658939682723,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.8876811594202898,
+        "permutation_auc_p": 0.005,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.9754376181870091,
+        "raw_held_residual_rms_relative": 0.2616822583818977,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.30872273755634316,
+            0.5952433381324181
+          ],
+          "edy_auc_95": [
+            0.5469202898550725,
+            0.9420289855072463
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 111960,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.5044851062862074,
+            "nominal_p": 0.005,
+            "edy_auc": 0.8007246376811594,
+            "axis_variance_fraction": 0.1689083179725614
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.505339484903036,
+            "nominal_p": 0.005,
+            "edy_auc": 0.75,
+            "axis_variance_fraction": 0.17588733889891844
+          }
+        }
+      },
+      "zl/train1/page/radius5/50-200/raw": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 5,
+        "test_edy_types": 5,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.42310607993332766,
+        "held_out_cosine": 0.8814327088703954,
+        "permutation_mean_cosine": 0.8617246614743034,
+        "permutation_cosine_p": 0.1,
+        "held_out_edy_auc": 0.9617021276595744,
+        "permutation_auc_p": 0.17,
+        "expected_composition_only": {
+          "cosine": 0.8822634894113374,
+          "edy_auc": 0.9404255319148936
+        },
+        "raw_held_pc_alignment_page_composition": 0.9510617226419137,
+        "raw_held_residual_rms_relative": 0.3198049765307763,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.6999182790057678,
+            0.8733569645954138
+          ],
+          "edy_auc_95": [
+            0.8976595744680851,
+            0.9829787234042553
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 168472
+      },
+      "zl/train1/page/radius5/50-200/hand": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 5,
+        "test_edy_types": 5,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.22814733871826362,
+        "held_out_cosine": 0.7507770524685664,
+        "permutation_mean_cosine": 0.5924385860338749,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.9914893617021276,
+        "permutation_auc_p": 0.06,
+        "expected_composition_only": {
+          "cosine": 0.6708108615473102,
+          "edy_auc": 0.9872340425531915
+        },
+        "raw_held_pc_alignment_page_composition": 0.9029132401760709,
+        "raw_held_residual_rms_relative": 0.48339179750249345,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.20397421156264786,
+            0.7320371505901515
+          ],
+          "edy_auc_95": [
+            0.45085106382978724,
+            1.0
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 168472
+      },
+      "zl/train1/page/radius5/50-200/unit": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 5,
+        "test_edy_types": 5,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.18060822484887712,
+        "held_out_cosine": 0.5001268092662645,
+        "permutation_mean_cosine": 0.0011848796157770873,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.9574468085106383,
+        "permutation_auc_p": 0.005,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.8395356977877542,
+        "raw_held_residual_rms_relative": 0.5947947390985513,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.26361067615362505,
+            0.5112406555717178
+          ],
+          "edy_auc_95": [
+            0.7063829787234043,
+            0.9702127659574468
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 168472,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.4434834064192922,
+            "nominal_p": 0.005,
+            "edy_auc": 0.9106382978723404,
+            "axis_variance_fraction": 0.16472811222706035
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.41679645980892716,
+            "nominal_p": 0.005,
+            "edy_auc": 0.9744680851063829,
+            "axis_variance_fraction": 0.1702081338912193
+          }
+        }
+      },
+      "zl/train1/line/radius5/50-200/unit": {
+        "train_target_types": 52,
+        "test_supported_target_types": 52,
+        "train_edy_types": 5,
+        "test_edy_types": 5,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.17220265043918492,
+        "held_out_cosine": 0.47737319122433336,
+        "permutation_mean_cosine": 0.0007497534567563253,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.8595744680851064,
+        "permutation_auc_p": 0.005,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.9864035606660602,
+        "raw_held_residual_rms_relative": 0.22146119552777746,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.20383725068373804,
+            0.49694953034676137
+          ],
+          "edy_auc_95": [
+            0.5191489361702127,
+            0.9234042553191489
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 113240,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.4335708850558705,
+            "nominal_p": 0.005,
+            "edy_auc": 0.7787234042553192,
+            "axis_variance_fraction": 0.1674491504695527
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.3700985220061863,
+            "nominal_p": 0.005,
+            "edy_auc": 0.3872340425531915,
+            "axis_variance_fraction": 0.183726925783344
+          }
+        }
+      },
+      "it/train0/page/radius5/50-200/raw": {
+        "train_target_types": 51,
+        "test_supported_target_types": 51,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.4865454313941797,
+        "held_out_cosine": 0.8989695685684981,
+        "permutation_mean_cosine": 0.8610155143306174,
+        "permutation_cosine_p": 0.01,
+        "held_out_edy_auc": 0.9666666666666667,
+        "permutation_auc_p": 0.21,
+        "expected_composition_only": {
+          "cosine": 0.8913473361106439,
+          "edy_auc": 0.9629629629629629
+        },
+        "raw_held_pc_alignment_page_composition": 0.9432772784553747,
+        "raw_held_residual_rms_relative": 0.3549863195463994,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.6998708114165693,
+            0.8876597897048288
+          ],
+          "edy_auc_95": [
+            0.8590740740740741,
+            0.9777777777777777
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168284
+      },
+      "it/train0/page/radius5/50-200/hand": {
+        "train_target_types": 51,
+        "test_supported_target_types": 51,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.34560808361618933,
+        "held_out_cosine": 0.7971039859458908,
+        "permutation_mean_cosine": 0.6063701139622826,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.9592592592592593,
+        "permutation_auc_p": 0.135,
+        "expected_composition_only": {
+          "cosine": 0.7585065921909169,
+          "edy_auc": 0.9703703703703703
+        },
+        "raw_held_pc_alignment_page_composition": 0.8892958775846259,
+        "raw_held_residual_rms_relative": 0.5236054742585066,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.2424612238197957,
+            0.7853715412346637
+          ],
+          "edy_auc_95": [
+            0.6924074074074074,
+            0.9814814814814815
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168284
+      },
+      "it/train0/page/radius5/50-200/unit": {
+        "train_target_types": 51,
+        "test_supported_target_types": 51,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.22352378710782445,
+        "held_out_cosine": 0.5849255985450799,
+        "permutation_mean_cosine": -0.004093185624462626,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.837037037037037,
+        "permutation_auc_p": 0.01,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.8145457466724698,
+        "raw_held_residual_rms_relative": 0.673696512890356,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.33397377639445064,
+            0.5727417782579161
+          ],
+          "edy_auc_95": [
+            0.725925925925926,
+            0.9074074074074074
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 168284,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.4613874257132251,
+            "nominal_p": 0.005,
+            "edy_auc": 0.7925925925925926,
+            "axis_variance_fraction": 0.19883389474837207
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.4498546779045572,
+            "nominal_p": 0.005,
+            "edy_auc": 0.774074074074074,
+            "axis_variance_fraction": 0.1955301433833451
+          }
+        }
+      },
+      "it/train0/line/radius5/50-200/unit": {
+        "train_target_types": 51,
+        "test_supported_target_types": 51,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.18106114450396596,
+        "held_out_cosine": 0.4721180060836294,
+        "permutation_mean_cosine": 0.0037649101024423656,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.7962962962962963,
+        "permutation_auc_p": 0.045,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.9744947278713443,
+        "raw_held_residual_rms_relative": 0.2527650454975242,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.1921062428135544,
+            0.4724547201543695
+          ],
+          "edy_auc_95": [
+            0.5518518518518518,
+            0.9111111111111111
+          ]
+        },
+        "training_test_sheet_counts": [
+          24,
+          26
+        ],
+        "test_consecutive_edges": 110918,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.32590161479502183,
+            "nominal_p": 0.015,
+            "edy_auc": 0.6259259259259259,
+            "axis_variance_fraction": 0.18048542518083166
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.37691789606603177,
+            "nominal_p": 0.005,
+            "edy_auc": 0.46296296296296297,
+            "axis_variance_fraction": 0.1802781301799971
+          }
+        }
+      },
+      "it/train1/page/radius5/50-200/raw": {
+        "train_target_types": 48,
+        "test_supported_target_types": 48,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.43376167267177723,
+        "held_out_cosine": 0.8955181560383056,
+        "permutation_mean_cosine": 0.8793407978523174,
+        "permutation_cosine_p": 0.09,
+        "held_out_edy_auc": 0.9563492063492064,
+        "permutation_auc_p": 0.13,
+        "expected_composition_only": {
+          "cosine": 0.8982635254829632,
+          "edy_auc": 0.9325396825396826
+        },
+        "raw_held_pc_alignment_page_composition": 0.9588541760503946,
+        "raw_held_residual_rms_relative": 0.2950643254318894,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.7075612404471152,
+            0.8863716087405511
+          ],
+          "edy_auc_95": [
+            0.9047619047619048,
+            0.9761904761904762
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 167660
+      },
+      "it/train1/page/radius5/50-200/hand": {
+        "train_target_types": 48,
+        "test_supported_target_types": 48,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.250423877586242,
+        "held_out_cosine": 0.7811789102457432,
+        "permutation_mean_cosine": 0.6234649489382714,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.9801587301587301,
+        "permutation_auc_p": 0.13,
+        "expected_composition_only": {
+          "cosine": 0.7000915744313606,
+          "edy_auc": 0.9841269841269841
+        },
+        "raw_held_pc_alignment_page_composition": 0.9246147294187198,
+        "raw_held_residual_rms_relative": 0.42380734378764173,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.17258157238868527,
+            0.7675848874788158
+          ],
+          "edy_auc_95": [
+            0.5311507936507937,
+            0.9841269841269841
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 167660
+      },
+      "it/train1/page/radius5/50-200/unit": {
+        "train_target_types": 48,
+        "test_supported_target_types": 48,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.1945914442166066,
+        "held_out_cosine": 0.5573343449234617,
+        "permutation_mean_cosine": -0.0013483540062979213,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.9563492063492064,
+        "permutation_auc_p": 0.005,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.8612548380121793,
+        "raw_held_residual_rms_relative": 0.5576242214350392,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.2621910694881394,
+            0.5562347884177922
+          ],
+          "edy_auc_95": [
+            0.7299603174603174,
+            0.9563492063492064
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 167660,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.4476577060164646,
+            "nominal_p": 0.005,
+            "edy_auc": 0.8928571428571429,
+            "axis_variance_fraction": 0.17138187814489003
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.26130242660603337,
+            "nominal_p": 0.015,
+            "edy_auc": 0.9206349206349206,
+            "axis_variance_fraction": 0.17920338178223316
+          }
+        }
+      },
+      "it/train1/line/radius5/50-200/unit": {
+        "train_target_types": 48,
+        "test_supported_target_types": 48,
+        "train_edy_types": 6,
+        "test_edy_types": 6,
+        "context_types": 120,
+        "training_two_axis_variance_fraction": 0.17130459625507846,
+        "held_out_cosine": 0.5156681605020474,
+        "permutation_mean_cosine": -0.007700667986558836,
+        "permutation_cosine_p": 0.005,
+        "held_out_edy_auc": 0.7777777777777778,
+        "permutation_auc_p": 0.025,
+        "expected_composition_only": {
+          "cosine": 0.0,
+          "edy_auc": 0.5
+        },
+        "raw_held_pc_alignment_page_composition": 0.987336981546257,
+        "raw_held_residual_rms_relative": 0.20866315297438162,
+        "projected_bootstrap": {
+          "cosine_95": [
+            0.21094688230592146,
+            0.5512821995931663
+          ],
+          "edy_auc_95": [
+            0.5275793650793651,
+            0.8849206349206349
+          ]
+        },
+        "training_test_sheet_counts": [
+          26,
+          24
+        ],
+        "test_consecutive_edges": 111316,
+        "post_primary_feature_ablation": {
+          "no_exact_or_edit1_pairs": {
+            "cosine": 0.35507814185810443,
+            "nominal_p": 0.005,
+            "edy_auc": 0.5198412698412699,
+            "axis_variance_fraction": 0.17282235028346096
+          },
+          "no_edy_context_columns": {
+            "cosine": 0.39787578579270355,
+            "nominal_p": 0.005,
+            "edy_auc": 0.3412698412698413,
+            "axis_variance_fraction": 0.18209783554374095
+          }
+        }
+      }
+    },
+    "all_frozen_pca_projections": {
+      "size_bytes": 281326,
+      "sha256": "94d1297fbf9cae2be9218277c2a77a51adbf1f38e79d57c7687e746c8f43afcf",
+      "format": "base64 encoding of gzip of exact JSON bytes",
+      "bytes_gzip_base64": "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"
+    },
+    "independent_frozen_direct_suffix_pairing": {
+      "size_bytes": 131593,
+      "sha256": "b23aea3181523c6e8e3cca85b81673a99ebdfe781b85fb7fa417a743339e8b7f",
+      "format": "base64 encoding of gzip of exact JSON bytes",
+      "bytes_gzip_base64": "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"
+    },
+    "posthoc_direct_exact_repeats_removed": {
+      "original_results_sha256": "b23aea3181523c6e8e3cca85b81673a99ebdfe781b85fb7fa417a743339e8b7f",
+      "results": {
+        "zl/train0": {
+          "pages": 39,
+          "without_exclusion_raw_difference": 0.14070156179831345,
+          "distinct_word_neighbor_slots": [
+            1582,
+            1912
+          ],
+          "distinct_word_edy_neighbors": [
+            470.0,
+            352.0
+          ],
+          "removed_identical_word_slots": [
+            54,
+            48
+          ],
+          "removed_identical_word_edy_neighbors": [
+            54.0,
+            0.0
+          ],
+          "distinct_neighbor_difference": 0.11299186983268886,
+          "distinct_null_mean": 0.0762121844709235,
+          "distinct_null_centered_difference": 0.03677968536176536,
+          "distinct_p_positive": 0.0025,
+          "distinct_p_two_sided": 0.005
+        },
+        "zl/train1": {
+          "pages": 35,
+          "without_exclusion_raw_difference": 0.11096546034807264,
+          "distinct_word_neighbor_slots": [
+            2288,
+            1841
+          ],
+          "distinct_word_edy_neighbors": [
+            649.0,
+            383.0
+          ],
+          "removed_identical_word_slots": [
+            98,
+            54
+          ],
+          "removed_identical_word_edy_neighbors": [
+            98.0,
+            0.0
+          ],
+          "distinct_neighbor_difference": 0.07561473697405255,
+          "distinct_null_mean": 0.05386453170430536,
+          "distinct_null_centered_difference": 0.02175020526974719,
+          "distinct_p_positive": 0.03,
+          "distinct_p_two_sided": 0.0475
+        },
+        "it/train0": {
+          "pages": 40,
+          "without_exclusion_raw_difference": 0.12868190321138348,
+          "distinct_word_neighbor_slots": [
+            1607,
+            2059
+          ],
+          "distinct_word_edy_neighbors": [
+            466.0,
+            385.0
+          ],
+          "removed_identical_word_slots": [
+            50,
+            48
+          ],
+          "removed_identical_word_edy_neighbors": [
+            50.0,
+            0.0
+          ],
+          "distinct_neighbor_difference": 0.10299735887159536,
+          "distinct_null_mean": 0.07881846346881706,
+          "distinct_null_centered_difference": 0.024178895402778303,
+          "distinct_p_positive": 0.0125,
+          "distinct_p_two_sided": 0.0325
+        },
+        "it/train1": {
+          "pages": 35,
+          "without_exclusion_raw_difference": 0.10347490347490348,
+          "distinct_word_neighbor_slots": [
+            2307,
+            1861
+          ],
+          "distinct_word_edy_neighbors": [
+            653.0,
+            399.0
+          ],
+          "removed_identical_word_slots": [
+            98,
+            50
+          ],
+          "removed_identical_word_edy_neighbors": [
+            98.0,
+            0.0
+          ],
+          "distinct_neighbor_difference": 0.06865072238848799,
+          "distinct_null_mean": 0.05328093358878734,
+          "distinct_null_centered_difference": 0.015369788799700648,
+          "distinct_p_positive": 0.0875,
+          "distinct_p_two_sided": 0.165
+        }
+      }
+    },
+    "primary_source_fingerprints_and_topology": {
+      "size_bytes": 85446,
+      "sha256": "8896077fb5e12d2e52235130efbfbbbd5f633d913c2abd6055713f5c658cec26",
+      "format": "base64 encoding of gzip of exact JSON bytes",
+      "bytes_gzip_base64": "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"
+    },
+    "primary_source_plot_anchors": {
+      "author": "Donald Fisk",
+      "title": "A Principal Component Analysis of the Voynich Manuscript Words",
+      "published": "2017-02-23",
+      "url": "https://www.fmjlang.co.uk/voynich/VoynichWordsPCA.html",
+      "method": "Principal components of target-word neighborhood bags with raw multiplicities as the reported feature values.",
+      "unspecified": [
+        "transcript/version",
+        "coordinate vocabulary and selection threshold",
+        "assignment of target frequency 50",
+        "line and page boundaries",
+        "handling of incomplete windows",
+        "normalization or column scaling",
+        "locus and ambiguity policy",
+        "software and data download"
+      ],
+      "figures": [
+        {
+          "figure": 1,
+          "url": "https://www.fmjlang.co.uk/voynich/common-words.png",
+          "sha256": "7351235a153913cac744483fa86c919bf61bd490e618dcd22a6cec0d99861b05",
+          "size_pixels": [
+            900,
+            900
+          ],
+          "reported_target_count_range": [
+            50,
+            200
+          ],
+          "neighbor_tokens_per_side": 5,
+          "partial_orthographic_anchors": [
+            "qoteedy",
+            "sheedy",
+            "okeedy",
+            "lchedy",
+            "qotedy",
+            "otedy",
+            "qokal",
+            "qol",
+            "dain",
+            "cthy",
+            "chy",
+            "sho",
+            "shol",
+            "qokar"
+          ]
+        },
+        {
+          "figure": 2,
+          "url": "https://www.fmjlang.co.uk/voynich/rare-words.png",
+          "sha256": "c1dba223ebe681651b20083a13a2b8fbefa58c063971e59f32ff19fd1d0d2965",
+          "size_pixels": [
+            900,
+            900
+          ],
+          "reported_target_count_range": [
+            20,
+            50
+          ],
+          "neighbor_tokens_per_side": 5,
+          "partial_orthographic_anchors": [
+            "lkeedy",
+            "otchedy",
+            "dchedy",
+            "kedy",
+            "tedy",
+            "ytaiin",
+            "ykaiin",
+            "chaiin",
+            "olkeey",
+            "sheckhy",
+            "rol",
+            "kain"
+          ]
+        },
+        {
+          "figure": 3,
+          "url": "https://www.fmjlang.co.uk/voynich/very-common-words.png",
+          "sha256": "c41598949a44e4248dc221781471c2e3246c7d68ee15e1b673d21c3558ef2257",
+          "size_pixels": [
+            900,
+            900
+          ],
+          "reported_target_count_range": [
+            100,
+            null
+          ],
+          "neighbor_tokens_per_side": 2,
+          "partial_orthographic_anchors": [
+            "daiin",
+            "chol",
+            "chor",
+            "cthy",
+            "s",
+            "sho",
+            "shedy",
+            "chedy",
+            "qokeedy",
+            "qokedy",
+            "qokain",
+            "qokeey",
+            "qokey",
+            "qol",
+            "qokal",
+            "qokaiin",
+            "qokar",
+            "shey",
+            "chey",
+            "ol",
+            "aiin",
+            "or"
+          ]
+        },
+        {
+          "figure": 4,
+          "url": "https://www.fmjlang.co.uk/voynich/curriericity.png",
+          "sha256": "edcbc0d855770609c301679fea0c979c11df34e8fd3acc83866c2a38a619f790",
+          "size_pixels": [
+            900,
+            900
+          ],
+          "reported_target_count_range": null,
+          "neighbor_tokens_per_side": null,
+          "partial_orthographic_anchors": null
+        }
+      ],
+      "first_reported_folio_with_edy": "f26r",
+      "currier_page_score": {
+        "A_exact": [
+          "daiin",
+          "chol",
+          "chor",
+          "cthy",
+          "s",
+          "sho"
+        ],
+        "B_exact": [
+          "qokeey",
+          "qokey",
+          "qol",
+          "qokain",
+          "qokaiin",
+          "qokal",
+          "qokar",
+          "chey",
+          "shey"
+        ],
+        "B_suffix": [
+          "edy"
+        ],
+        "score": "(B-token count - A-token count) / all tokens on page"
+      },
+      "companion_page_article": {
+        "url": "https://www.fmjlang.co.uk/voynich/VoynichPagesPCA.html",
+        "published": "2017-01-28",
+        "vocabulary_minimum_count": 5,
+        "vocabulary_size": 960,
+        "excluded_outlier": "f65r",
+        "excluded_outlier_words": [
+          "otaim",
+          "dam",
+          "alam"
+        ],
+        "normalization": "type occurrences on page / all words on page",
+        "components": [
+          1,
+          2
+        ]
+      },
+      "interpretation": "Descriptive visible grouping attributed by Fisk to page-level frequency. No reported numerical grouping test or within-page control."
+    },
+    "limitations": [
+      "PCA cosines are agreements of oriented row profiles. They are not percentages of explained covariance attributed to page composition.",
+      "The two witnesses transcribe one object, and the two study directions exchange the same public sheet sets. Their nominal tails do not form independent p-values.",
+      "The within-line null preserves word counts and missing slots but destroys their positions. Effects can reflect position, morphology, copy patterns and layout besides contextual ordering.",
+      "The direct matched diagnostic has only five to seven supported frequent edy/control pairs per direction on eleven to twelve sheets. It measures a narrower endpoint than the overall PCA."
+    ]
+  }
+}

@@ -1,0 +1,6188 @@
+{
+  "title": "Joined spaces weaken three frozen edge effects; drawing barriers have smaller effects on reused public pages",
+  "program": "L2",
+  "hard": false,
+  "on_path": false,
+  "statement": "Partial exploratory follow-up to P-L2-046, reusing the same 34 public practice-evaluation pages, not an independently allocated set or hidden pages. Freeze its six training-selected EVA-basic boundary pairs y/q, r/a, y/sh, y/a, n/ch and n/q. For each ZL and Takahashi transcription compare four conditions: uncertain spaces split or joined, and drawing breaks <->/<~> treated either as ordinary spaces or as explicit adjacency barriers. In the barrier condition, shuffle groups cannot move words across a drawing break, while initial/interior/final position remains defined relative to the physical line; uncertain words remain barriers to pair counting. Within each page and physical line, permute intact certain words within exact glyph-length and line-position groups, using 199 draws per page with fixed page-specific seeds. Report the sum across pages of observed pair counts minus the Monte Carlo null mean. With drawing barriers, 93 break markers in 78 ZL lines and 91 in 76 IT lines were recognized in the selected paragraph pages. All six effects retain their originally frozen signs in every condition. A 5,999-draw whole-page bootstrap conditional on those null means gives nominal 99.167% marginal intervals (Bonferroni allocation of 0.05 over six pairs per condition); five of six intervals exclude zero in every condition, while n/ch spans zero throughout. This allocation does not control the many additional conditions, transcription choices or prior exploratory analyses, and the bootstrap assumes pages are suitable resampling units; physical bifolios and transcription dependence remain relevant. Paired descriptive 95% page-bootstrap intervals show that, in ZL with breaks treated as spaces, joining instead of splitting changes y/q by -13.6 [-24.2,-4.8], r/a by -9.0 [-18.4,-1.5], and y/a by +10.6 [4.5,17.9] counts; these three paired intervals are not multiplicity-adjusted. IT’s joined and split results coincide numerically here. For split spaces, changing the drawing handling and constraining shuffles by segment changes each summed effect by at most 1.1 counts in ZL and 2.0 in IT. Paired intervals and all per-page effects are embedded; conditional Monte Carlo noise is not separately included. These are count differences rather than rates, and a sensitivity analysis on pages already used for evaluation does not replicate the result on independent text.",
+  "check": "At commit 9a54220cc39a532ea878cbb7b1dd6301d026a342 verify the ZL and IT source hashes and the listed corpus/IVTFF parser hashes, then run the included script from the repo root with PYTHONPATH=. using Python 3.13.5. Reproduce training selection and the earlier page-level null as separately requested, then evaluate the frozen pairs on independently allocated physical leaves, with preregistered uncertainty treatment, multiple-comparison adjustment and actual transcription-disagreement analysis.",
+  "sources": {
+    "reference_commit": "9a54220cc39a532ea878cbb7b1dd6301d026a342",
+    "corpus_py_sha256": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "ivtff_py_sha256": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "zl_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "it_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "prior": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/967"
+  },
+  "pilot_script": "import collections,json,random,re\nfrom pathlib import Path\nfrom vs import corpus,ivtff,path\nPAIRS=[('y','q'),('r','a'),('y','sh'),('y','a'),('n','ch'),('n','q')]\nDRAWS=199;B=5999;MARK='drawbreakmarker';DRAW=object()\n\ndef getpages(trans,space,barrier):\n ids={p.id for p in corpus.split_pages('practice',trans)[1]}\n original=ivtff.clean_text\n def marked(text,uncertain_space='split',**kwargs):\n  assert MARK not in text.lower()\n  text=re.sub(r'<[-~]>',f'.{MARK}.',text)\n  return original(text,uncertain_space,**kwargs)\n try:\n  if barrier:ivtff.clean_text=marked\n  pages=ivtff.parse(path('data','raw',corpus.TRANSLITERATIONS[trans]),uncertain_space=space)\n finally:ivtff.clean_text=original\n out=[];breaks=0;lines_breaks=0\n for p in pages:\n  if p.id not in ids:continue\n  lines=[]\n  for ln in p.lines:\n   if ln.unit!='P':continue\n   words=ln.words[:]\n   if MARK in words:\n    breaks+=words.count(MARK);lines_breaks+=1\n    while words and words[0]==MARK:words.pop(0)\n    while words and words[-1]==MARK:words.pop()\n   z=[DRAW if w==MARK else None if ivtff.uncertain(w) else tuple(ivtff.segment(w)) for w in words]\n   if len(z)>1:lines.append(z)\n  out.append((p.id,lines))\n assert {i for i,_ in out}==ids\n return out,breaks,lines_breaks\n\ndef count(lines,shuffle,rng):\n a=[x[:] for x in lines];groups=collections.defaultdict(list)\n if shuffle:\n  for j,l in enumerate(a):\n   slots=[k for k,w in enumerate(l) if w is not DRAW];seg=0\n   for k,w in enumerate(l):\n    if w is DRAW:seg+=1;continue\n    if w is not None:\n     pos=0 if k==slots[0] else 2 if k==slots[-1] else 1\n     groups[(j,seg,len(w),pos)].append((j,k))\n  for inds in groups.values():\n   vals=[a[j][k] for j,k in inds];rng.shuffle(vals)\n   for (j,k),w in zip(inds,vals):a[j][k]=w\n c=collections.Counter()\n for ln in a:\n  for x,y in zip(ln,ln[1:]):\n   if isinstance(x,tuple) and isinstance(y,tuple):c[x[-1],y[0]]+=1\n return c\n\ndef quantile(xs,q):\n xs=sorted(xs);x=q*(len(xs)-1);lo=int(x);hi=min(lo+1,len(xs)-1);return xs[lo]+(x-lo)*(xs[hi]-xs[lo])\nresult={}\nfor trans in ('zl','it'):\n for space in ('split','join'):\n  for barrier in (False,True):\n   pages,breaks,lines_breaks=getpages(trans,space,barrier);by=[]\n   for i,(pid,lines) in enumerate(pages):\n    rng=random.Random(4823+i*100003);obs=count(lines,False,rng);null=collections.Counter()\n    for _ in range(DRAWS):null.update(count(lines,True,rng))\n    by.append({'page':pid,'effects':[obs[k]-null[k]/DRAWS for k in PAIRS],'observed':[obs[k] for k in PAIRS]})\n   boot=random.Random(99218);indices=[[boot.randrange(len(by)) for _ in by] for _ in range(B)];table=[]\n   for j,pair in enumerate(PAIRS):\n    v=[a['effects'][j] for a in by];sims=[sum(v[i] for i in draw) for draw in indices]\n    table.append({'pair':pair,'effect':sum(v),'ci95':[quantile(sims,.025),quantile(sims,.975)],'bonferroni_6_ci':[quantile(sims,.05/12),quantile(sims,1-.05/12)]})\n   key=f'{trans}_{space}_{\"barrier\" if barrier else \"space\"}';result[key]={'pages':len(by),'drawing_markers':breaks,'drawing_lines':lines_breaks,'pairs':table,'page_values':by}\n   print(key,'pages',len(by),'breaks',breaks,'effects',[(t['pair'],round(t['effect'],1),[round(v,1) for v in t['bonferroni_6_ci']]) for t in table],flush=True)\npaired={}\nfor a,b in (('zl_split_space','zl_join_space'),('zl_split_space','zl_split_barrier'),('it_split_space','it_split_barrier')):\n A=result[a]['page_values'];Z=result[b]['page_values'];assert [x['page'] for x in A]==[x['page'] for x in Z]\n rng=random.Random(99218);draws=[[rng.randrange(len(A)) for _ in A] for _ in range(B)];arr=[]\n for j,pair in enumerate(PAIRS):\n  v=[z['effects'][j]-a['effects'][j] for a,z in zip(A,Z)];sims=[sum(v[i] for i in ix) for ix in draws]\n  arr.append({'pair':pair,'difference':sum(v),'ci95':[quantile(sims,.025),quantile(sims,.975)]})\n paired[a+'_to_'+b]=arr\nPath('/tmp/voy-l246/results.json').write_text(json.dumps({'conditions':result,'paired':paired},indent=2)+'\\n')\n",
+  "pilot_sha256": "43f8d33e938ed6c79273e5e440b21f906ff8b7694fdcbc10877798c4e3775c0c",
+  "results": {
+    "conditions": {
+      "zl_split_space": {
+        "pages": 34,
+        "drawing_markers": 0,
+        "drawing_lines": 0,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 102.13065326633166,
+            "ci95": [
+              45.607788944723616,
+              169.06507537688444
+            ],
+            "bonferroni_6_ci": [
+              31.740452261306537,
+              191.8586683417085
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 39.26130653266332,
+            "ci95": [
+              15.004773869346733,
+              69.47261306532663
+            ],
+            "bonferroni_6_ci": [
+              8.693341708542713,
+              79.54920435510886
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -33.291457286432156,
+            "ci95": [
+              -56.94170854271356,
+              -11.537437185929647
+            ],
+            "bonferroni_6_ci": [
+              -65.07826633165828,
+              -5.095100502512566
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -42.366834170854275,
+            "ci95": [
+              -69.10175879396985,
+              -19.291206030150754
+            ],
+            "bonferroni_6_ci": [
+              -78.68337520938024,
+              -13.567462311557795
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 39.5929648241206,
+            "ci95": [
+              6.191959798994975,
+              82.69020100502516
+            ],
+            "bonferroni_6_ci": [
+              -0.18115577889447218,
+              99.80251256281402
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -32.346733668341706,
+            "ci95": [
+              -56.483417085427135,
+              -11.3464824120603
+            ],
+            "bonferroni_6_ci": [
+              -66.8209380234506,
+              -5.942629815745424
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              0.11055276381909551,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              0.17085427135678388,
+              0.0,
+              0.31658291457286436,
+              0.0,
+              0.2361809045226133,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              1.2613065326633166,
+              0.0,
+              0.40201005025125625,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.22613065326633164,
+              0.6934673366834171,
+              0.46733668341708534,
+              0.0,
+              -0.507537688442211,
+              0.34170854271356776
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              -0.170854271356784,
+              0.0,
+              -0.31658291457286425,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              0.5527638190954773,
+              0.0,
+              1.7688442211055277,
+              0.0,
+              -0.32663316582914576,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.1909547738693469,
+              0.0,
+              -0.16582914572864338,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.29648241206030157,
+              0.0,
+              0.10552763819095468,
+              0.0,
+              0.25628140703517577,
+              -0.49246231155778897
+            ],
+            "observed": [
+              1,
+              0,
+              2,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -1.3015075376884422,
+              0.0,
+              -0.5778894472361813,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              4,
+              0,
+              5,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.1608040201005023,
+              0.0,
+              -0.09547738693467345,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.4321608040201005,
+              -0.5226130653266332,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.5477386934673358,
+              0.6733668341708543,
+              0.16582914572864338,
+              -0.7839195979899497,
+              0.14070351758793975,
+              0.0
+            ],
+            "observed": [
+              17,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.698492462311558,
+              0.0,
+              -0.40703517587939686,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              1,
+              0,
+              9,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.7286432160804024,
+              0.0,
+              -0.5075376884422111,
+              0.0,
+              -1.3065326633165828,
+              0.7336683417085428
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.3366834170854274,
+              -0.18592964824120606,
+              -1.9597989949748742,
+              -0.35678391959798994,
+              -0.8040201005025125,
+              -0.6783919597989949
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.9698492462311554,
+              0.0,
+              -1.1306532663316582,
+              -0.2562814070351759,
+              -0.3768844221105528,
+              0.5778894472361809
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.1909547738693469,
+              0.0,
+              0.2160804020100504,
+              0.0,
+              -0.23115577889447236,
+              1.1457286432160805
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.8190954773869343,
+              0.2160804020100503,
+              0.0,
+              -0.7386934673366834,
+              0.4723618090452262,
+              -0.7537688442211055
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.613065326633166,
+              7.577889447236181,
+              -1.2361809045226133,
+              -5.432160804020101,
+              1.8542713567839195,
+              -1.8140703517587937
+            ],
+            "observed": [
+              28,
+              24,
+              6,
+              1,
+              7,
+              8
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.457286432160804,
+              -0.2814070351758794,
+              -1.6381909547738696,
+              -0.18090452261306533,
+              0.24623115577889443,
+              -0.3768844221105528
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.1356783919597988,
+              1.2060301507537687,
+              0.4321608040201006,
+              -1.050251256281407,
+              -0.5226130653266332,
+              0.10552763819095468
+            ],
+            "observed": [
+              3,
+              8,
+              2,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              0.8492462311557789,
+              0.005025125628140614,
+              1.28643216080402,
+              -2.2964824120603016,
+              0.005025125628140614,
+              -0.9899497487437185
+            ],
+            "observed": [
+              3,
+              4,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.844221105527637,
+              4.326633165829145,
+              -6.226130653266331,
+              -5.85427135678392,
+              8.889447236180903,
+              -7.974874371859297
+            ],
+            "observed": [
+              85,
+              13,
+              24,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              4.773869346733669,
+              0.512562814070352,
+              -0.3869346733668344,
+              -0.5125628140703518,
+              2.492462311557789,
+              -2.07035175879397
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              8.015075376884425,
+              1.5276381909547738,
+              -3.1457286432160796,
+              -2.0653266331658293,
+              -0.12562814070351758,
+              -2.6180904522613067
+            ],
+            "observed": [
+              41,
+              3,
+              6,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              14.396984924623112,
+              2.582914572864322,
+              -5.844221105527637,
+              -2.251256281407035,
+              -0.39698492462311563,
+              -5.231155778894473
+            ],
+            "observed": [
+              72,
+              7,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              0.1507537688442211,
+              1.0854271356783918,
+              -0.6733668341708543,
+              0.0,
+              -0.29648241206030157,
+              0.08040201005025127
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.8190954773869343,
+              -0.1407035175879397,
+              -0.25125628140703515,
+              -0.33668341708542715,
+              1.5778894472361809,
+              0.562814070351759
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              5,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.85929648241206,
+              7.859296482412061,
+              -2.492462311557789,
+              -7.668341708542714,
+              6.899497487437184,
+              -4.010050251256281
+            ],
+            "observed": [
+              40,
+              22,
+              4,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.381909547738694,
+              9.095477386934673,
+              -5.633165829145728,
+              -6.391959798994975,
+              15.507537688442213,
+              -4.884422110552762
+            ],
+            "observed": [
+              65,
+              23,
+              8,
+              1,
+              61,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              13.145728643216081,
+              2.939698492462311,
+              -4.597989949748744,
+              -6.190954773869347,
+              6.904522613065328,
+              -4.0
+            ],
+            "observed": [
+              44,
+              15,
+              16,
+              2,
+              36,
+              8
+            ]
+          }
+        ]
+      },
+      "zl_split_barrier": {
+        "pages": 34,
+        "drawing_markers": 93,
+        "drawing_lines": 78,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 101.44221105527637,
+            "ci95": [
+              44.70603015075377,
+              168.46231155778892
+            ],
+            "bonferroni_6_ci": [
+              30.5358877721943,
+              192.1088358458961
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 38.97989949748744,
+            "ci95": [
+              14.661306532663316,
+              69.10251256281407
+            ],
+            "bonferroni_6_ci": [
+              8.586515912897823,
+              79.27759631490785
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -34.120603015075375,
+            "ci95": [
+              -57.403517587939696,
+              -13.32110552763819
+            ],
+            "bonferroni_6_ci": [
+              -65.90523450586265,
+              -6.7436348408710245
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -41.79396984924623,
+            "ci95": [
+              -68.5286432160804,
+              -18.717085427135675
+            ],
+            "bonferroni_6_ci": [
+              -78.49426298157454,
+              -12.627093802345073
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 38.47738693467337,
+            "ci95": [
+              4.898743718592967,
+              81.6103015075377
+            ],
+            "bonferroni_6_ci": [
+              -1.50251256281407,
+              99.05665829145727
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -32.43718592964824,
+            "ci95": [
+              -56.59949748743718,
+              -11.527638190954754
+            ],
+            "bonferroni_6_ci": [
+              -66.84124790619765,
+              -5.854061976549416
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              0.09547738693467345,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              -0.0201005025125629,
+              0.0,
+              0.49246231155778897,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              1.2261306532663316,
+              0.0,
+              0.2160804020100504,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.33668341708542715,
+              0.6381909547738693,
+              0.4522613065326633,
+              0.0,
+              -0.5226130653266332,
+              0.33668341708542715
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              -0.170854271356784,
+              0.0,
+              -0.31658291457286425,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              0.6633165829145731,
+              0.0,
+              0.4723618090452262,
+              0.0,
+              -0.31155778894472363,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              3,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.0402010050251258,
+              0.0,
+              0.48743718592964824,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.25125628140703515,
+              0.0,
+              -0.4572864321608041,
+              0.0,
+              0.2814070351758793,
+              -0.5125628140703518
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              -1.0301507537688446,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              2,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.1608040201005023,
+              0.0,
+              -0.09547738693467345,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.4321608040201005,
+              -0.5226130653266332,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              0.8341708542713562,
+              0.46733668341708545,
+              0.0,
+              -0.5326633165829145,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              15,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.477386934673367,
+              0.0,
+              -0.5276381909547734,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              1,
+              0,
+              9,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.7286432160804024,
+              0.0,
+              -0.5075376884422111,
+              0.0,
+              -1.3065326633165828,
+              0.7336683417085428
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.4773869346733672,
+              -0.18090452261306522,
+              -1.8391959798994977,
+              -0.37185929648241206,
+              -0.8090452261306533,
+              -0.7336683417085426
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.4120603015075375,
+              0.0,
+              -1.3467336683417086,
+              0.0,
+              -0.2663316582914573,
+              0.6532663316582914
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.1909547738693469,
+              0.0,
+              0.2160804020100504,
+              0.0,
+              -0.23115577889447236,
+              1.1457286432160805
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.8190954773869343,
+              0.2160804020100503,
+              0.0,
+              -0.7386934673366834,
+              0.4723618090452262,
+              -0.7537688442211055
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.613065326633166,
+              7.577889447236181,
+              -1.2361809045226133,
+              -5.432160804020101,
+              1.8542713567839195,
+              -1.8140703517587937
+            ],
+            "observed": [
+              28,
+              24,
+              6,
+              1,
+              7,
+              8
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.492462311557789,
+              -0.3417085427135678,
+              -1.633165829145729,
+              -0.1407035175879397,
+              0.2864321608040201,
+              -0.49748743718592964
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.1356783919597988,
+              1.2060301507537687,
+              0.4321608040201006,
+              -1.050251256281407,
+              -0.5226130653266332,
+              0.10552763819095468
+            ],
+            "observed": [
+              3,
+              8,
+              2,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              0.8492462311557789,
+              0.005025125628140614,
+              1.28643216080402,
+              -2.2964824120603016,
+              0.005025125628140614,
+              -0.9899497487437185
+            ],
+            "observed": [
+              3,
+              4,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.844221105527637,
+              4.326633165829145,
+              -6.226130653266331,
+              -5.85427135678392,
+              8.889447236180903,
+              -7.974874371859297
+            ],
+            "observed": [
+              85,
+              13,
+              24,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              4.94472361809045,
+              0.4924623115577891,
+              -0.36683417085427106,
+              -0.49246231155778897,
+              2.381909547738694,
+              -2.0150753768844223
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              8.326633165829143,
+              1.5829145728643217,
+              -3.165829145728644,
+              -2.0452261306532664,
+              -0.16582914572864316,
+              -2.6381909547738696
+            ],
+            "observed": [
+              41,
+              3,
+              6,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              14.396984924623112,
+              2.582914572864322,
+              -5.844221105527637,
+              -2.251256281407035,
+              -0.39698492462311563,
+              -5.231155778894473
+            ],
+            "observed": [
+              72,
+              7,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              0.1507537688442211,
+              1.0854271356783918,
+              -0.6733668341708543,
+              0.0,
+              -0.29648241206030157,
+              0.08040201005025127
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.8190954773869343,
+              -0.1407035175879397,
+              -0.25125628140703515,
+              -0.33668341708542715,
+              1.5778894472361809,
+              0.562814070351759
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              5,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.85929648241206,
+              7.859296482412061,
+              -2.492462311557789,
+              -7.668341708542714,
+              6.899497487437184,
+              -4.010050251256281
+            ],
+            "observed": [
+              40,
+              22,
+              4,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.381909547738694,
+              9.095477386934673,
+              -5.633165829145728,
+              -6.391959798994975,
+              15.507537688442213,
+              -4.884422110552762
+            ],
+            "observed": [
+              65,
+              23,
+              8,
+              1,
+              61,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              13.145728643216081,
+              2.939698492462311,
+              -4.597989949748744,
+              -6.190954773869347,
+              6.904522613065328,
+              -4.0
+            ],
+            "observed": [
+              44,
+              15,
+              16,
+              2,
+              36,
+              8
+            ]
+          }
+        ]
+      },
+      "zl_join_space": {
+        "pages": 34,
+        "drawing_markers": 0,
+        "drawing_lines": 0,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 88.53266331658293,
+            "ci95": [
+              38.08768844221107,
+              147.6092964824121
+            ],
+            "bonferroni_6_ci": [
+              25.996817420435516,
+              168.22755443886092
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 30.27638190954774,
+            "ci95": [
+              12.066582914572866,
+              53.331155778894484
+            ],
+            "bonferroni_6_ci": [
+              7.285510887772195,
+              61.698492462311556
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -29.783919597989946,
+            "ci95": [
+              -51.92462311557788,
+              -10.044472361809046
+            ],
+            "bonferroni_6_ci": [
+              -60.534422110552754,
+              -5.035050251256284
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -31.758793969849243,
+            "ci95": [
+              -53.09221105527638,
+              -13.814070351758794
+            ],
+            "bonferroni_6_ci": [
+              -61.63572026800669,
+              -9.155485762144057
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 34.04522613065327,
+            "ci95": [
+              5.336432160804018,
+              69.97989949748744
+            ],
+            "bonferroni_6_ci": [
+              -0.6536432160804018,
+              85.19045226130648
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -31.38693467336683,
+            "ci95": [
+              -55.47763819095477,
+              -10.278894472361799
+            ],
+            "bonferroni_6_ci": [
+              -65.77361809045226,
+              -4.7987855946398685
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              0.08040201005025116,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              0.5226130653266332,
+              0.0,
+              -0.5628140703517588,
+              0.0,
+              -0.2613065326633164,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.7336683417085428,
+              0.0,
+              0.44221105527638205,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              -0.18592964824120584,
+              0.6532663316582914,
+              0.5075376884422111,
+              0.0,
+              -0.4723618090452261,
+              0.2864321608040201
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.23115577889447236,
+              0.0,
+              -0.1557788944723617,
+              0.0,
+              -0.2864321608040201,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              0.9095477386934672,
+              0.0,
+              1.3015075376884422,
+              0.0,
+              -0.3417085427135678,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.0402010050251258,
+              0.0,
+              0.306532663316583,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.7085427135678393,
+              0.0,
+              0.42713567839195976,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              2,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -1.291457286432161,
+              0.0,
+              -0.6030150753768844,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              3,
+              0,
+              5,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              0.658291457286432,
+              0.0,
+              -0.12562814070351802,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.457286432160804,
+              -0.49748743718592964,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.2060301507537687,
+              0.0,
+              0.16582914572864338,
+              0.0,
+              0.15577889447236182,
+              0.0
+            ],
+            "observed": [
+              17,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.0552763819095476,
+              0.0,
+              -0.4974874371859297,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              1,
+              0,
+              9,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.341708542713568,
+              -0.19095477386934667,
+              -1.778894472361809,
+              -0.34673366834170855,
+              -0.7537688442211055,
+              -0.6733668341708543
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.7989949748743719,
+              0.0,
+              -0.8844221105527639,
+              -0.2814070351758794,
+              -0.32663316582914576,
+              0.6381909547738693
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.17085427135678355,
+              0.0,
+              0.170854271356784,
+              0.0,
+              -0.21608040201005024,
+              0.9849246231155777
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.8391959798994977,
+              0.457286432160804,
+              0.0,
+              -0.5175879396984925,
+              0.512562814070352,
+              -0.8492462311557789
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              4.140703517587941,
+              5.221105527638191,
+              -0.11055276381909529,
+              -3.8391959798994977,
+              1.9095477386934672,
+              -1.7035175879396984
+            ],
+            "observed": [
+              28,
+              16,
+              6,
+              1,
+              7,
+              8
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.5226130653266328,
+              -0.2964824120603015,
+              -1.0703517587939695,
+              -0.12060301507537688,
+              0.26633165829145733,
+              0.0
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.1507537688442211,
+              1.1959798994974875,
+              0.0,
+              -0.7236180904522613,
+              -0.5226130653266332,
+              0.13567839195979903
+            ],
+            "observed": [
+              3,
+              8,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              0.8542713567839195,
+              -0.010050251256281229,
+              0.6633165829145726,
+              -1.185929648241206,
+              -0.015075376884422287,
+              -1.0
+            ],
+            "observed": [
+              3,
+              4,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              17.638190954773876,
+              4.175879396984925,
+              -5.572864321608041,
+              -4.939698492462311,
+              8.633165829145728,
+              -7.9447236180904515
+            ],
+            "observed": [
+              83,
+              9,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              4.909547738693469,
+              0.5075376884422109,
+              0.2713567839195976,
+              -0.7788944723618091,
+              1.7437185929648233,
+              -2.251256281407035
+            ],
+            "observed": [
+              44,
+              3,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.025125628140707,
+              1.6331658291457287,
+              -2.3718592964824117,
+              -2.020100502512563,
+              0.12060301507537685,
+              -2.5326633165829144
+            ],
+            "observed": [
+              40,
+              2,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.467336683417088,
+              1.0402010050251258,
+              -6.738693467336683,
+              -0.864321608040201,
+              -0.6432160804020093,
+              -4.060301507537688
+            ],
+            "observed": [
+              72,
+              4,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.608040201005025,
+              1.5678391959798994,
+              -1.1055276381909547,
+              0.0,
+              0.391959798994975,
+              0.1758793969849246
+            ],
+            "observed": [
+              3,
+              3,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.3869346733668344,
+              0.0,
+              0.11055276381909529,
+              0.0,
+              2.0753768844221105,
+              0.5879396984924625
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              5,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              9.07537688442211,
+              4.71859296482412,
+              -2.025125628140704,
+              -5.35678391959799,
+              4.5628140703517595,
+              -4.005025125628141
+            ],
+            "observed": [
+              40,
+              14,
+              4,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              14.713567839195981,
+              7.793969849246231,
+              -4.316582914572864,
+              -5.065326633165829,
+              12.437185929648244,
+              -4.698492462311556
+            ],
+            "observed": [
+              65,
+              17,
+              7,
+              1,
+              61,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.195979899497488,
+              2.266331658291458,
+              -4.492462311557787,
+              -5.71859296482412,
+              7.175879396984925,
+              -5.261306532663317
+            ],
+            "observed": [
+              44,
+              11,
+              12,
+              2,
+              36,
+              8
+            ]
+          }
+        ]
+      },
+      "zl_join_barrier": {
+        "pages": 34,
+        "drawing_markers": 93,
+        "drawing_lines": 78,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 87.85929648241206,
+            "ci95": [
+              37.473115577889445,
+              147.2462311557789
+            ],
+            "bonferroni_6_ci": [
+              25.005904522613065,
+              168.00753768844214
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 30.14572864321608,
+            "ci95": [
+              11.948743718592967,
+              53.20854271356785
+            ],
+            "bonferroni_6_ci": [
+              7.075125628140704,
+              61.5680904522613
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -30.537688442211053,
+            "ci95": [
+              -52.56432160804019,
+              -11.321105527638187
+            ],
+            "bonferroni_6_ci": [
+              -61.1930067001675,
+              -6.190829145728645
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -31.396984924623116,
+            "ci95": [
+              -52.664070351758795,
+              -13.436934673366833
+            ],
+            "bonferroni_6_ci": [
+              -61.46289782244556,
+              -8.738609715242882
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 33.070351758793976,
+            "ci95": [
+              4.0570351758794,
+              69.28668341708543
+            ],
+            "bonferroni_6_ci": [
+              -1.9258793969849228,
+              84.536809045226
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -31.1608040201005,
+            "ci95": [
+              -55.2072864321608,
+              -10.109547738693461
+            ],
+            "bonferroni_6_ci": [
+              -65.54526800670016,
+              -4.612395309882755
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              0.5527638190954773,
+              0.0,
+              0.0,
+              0.0,
+              -0.5527638190954773,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.7939698492462313,
+              0.0,
+              0.2814070351758793,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              -0.18592964824120584,
+              0.6532663316582914,
+              0.5075376884422111,
+              0.0,
+              -0.4723618090452261,
+              0.2864321608040201
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.23115577889447236,
+              0.0,
+              -0.1557788944723617,
+              0.0,
+              -0.2864321608040201,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              0.7035175879396984,
+              0.0,
+              0.5025125628140703,
+              0.0,
+              -0.3417085427135678,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              3,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.010050251256281229,
+              0.0,
+              0.46733668341708534,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.693467336683417,
+              0.0,
+              -0.085427135678392,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -1.1809045226130652,
+              0.0,
+              -0.974874371859296,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              0.658291457286432,
+              0.0,
+              -0.12562814070351802,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.457286432160804,
+              -0.49748743718592964,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              0.8140703517587937,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              15,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.0452261306532664,
+              0.0,
+              -0.5427135678391952,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              1,
+              0,
+              9,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.341708542713568,
+              -0.19095477386934667,
+              -1.778894472361809,
+              -0.34673366834170855,
+              -0.7537688442211055,
+              -0.6733668341708543
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.3467336683417086,
+              0.0,
+              -1.100502512562814,
+              0.0,
+              -0.25125628140703515,
+              0.6984924623115578
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.17085427135678355,
+              0.0,
+              0.170854271356784,
+              0.0,
+              -0.21608040201005024,
+              0.9849246231155777
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.8391959798994977,
+              0.457286432160804,
+              0.0,
+              -0.5175879396984925,
+              0.512562814070352,
+              -0.8492462311557789
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              4.140703517587941,
+              5.221105527638191,
+              -0.11055276381909529,
+              -3.8391959798994977,
+              1.9095477386934672,
+              -1.7035175879396984
+            ],
+            "observed": [
+              28,
+              16,
+              6,
+              1,
+              7,
+              8
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.6984924623115578,
+              -0.2964824120603015,
+              -1.0954773869346734,
+              -0.12060301507537688,
+              0.2613065326633166,
+              0.0
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.1507537688442211,
+              1.1959798994974875,
+              0.0,
+              -0.7236180904522613,
+              -0.5226130653266332,
+              0.13567839195979903
+            ],
+            "observed": [
+              3,
+              8,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              0.8542713567839195,
+              -0.010050251256281229,
+              0.6633165829145726,
+              -1.185929648241206,
+              -0.015075376884422287,
+              -1.0
+            ],
+            "observed": [
+              3,
+              4,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              17.638190954773876,
+              4.175879396984925,
+              -5.572864321608041,
+              -4.939698492462311,
+              8.633165829145728,
+              -7.9447236180904515
+            ],
+            "observed": [
+              83,
+              9,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              5.040201005025125,
+              0.4773869346733668,
+              0.3467336683417086,
+              -0.7989949748743719,
+              1.8442211055276374,
+              -2.321608040201005
+            ],
+            "observed": [
+              44,
+              3,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.08040201005025,
+              1.5326633165829144,
+              -2.306532663316583,
+              -1.9195979899497488,
+              0.0,
+              -2.2964824120603016
+            ],
+            "observed": [
+              40,
+              2,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.467336683417088,
+              1.0402010050251258,
+              -6.738693467336683,
+              -0.864321608040201,
+              -0.6432160804020093,
+              -4.060301507537688
+            ],
+            "observed": [
+              72,
+              4,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.608040201005025,
+              1.5678391959798994,
+              -1.1055276381909547,
+              0.0,
+              0.391959798994975,
+              0.1758793969849246
+            ],
+            "observed": [
+              3,
+              3,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.3869346733668344,
+              0.0,
+              0.11055276381909529,
+              0.0,
+              2.0753768844221105,
+              0.5879396984924625
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              5,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              9.07537688442211,
+              4.71859296482412,
+              -2.025125628140704,
+              -5.35678391959799,
+              4.5628140703517595,
+              -4.005025125628141
+            ],
+            "observed": [
+              40,
+              14,
+              4,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              14.713567839195981,
+              7.793969849246231,
+              -4.316582914572864,
+              -5.065326633165829,
+              12.437185929648244,
+              -4.698492462311556
+            ],
+            "observed": [
+              65,
+              17,
+              7,
+              1,
+              61,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.195979899497488,
+              2.266331658291458,
+              -4.492462311557787,
+              -5.71859296482412,
+              7.175879396984925,
+              -5.261306532663317
+            ],
+            "observed": [
+              44,
+              11,
+              12,
+              2,
+              36,
+              8
+            ]
+          }
+        ]
+      },
+      "it_split_space": {
+        "pages": 34,
+        "drawing_markers": 0,
+        "drawing_lines": 0,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 99.83919597989949,
+            "ci95": [
+              44.680402010050244,
+              164.19949748743718
+            ],
+            "bonferroni_6_ci": [
+              31.223408710217754,
+              186.44275544388606
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 40.120603015075375,
+            "ci95": [
+              14.078643216080401,
+              72.49648241206032
+            ],
+            "bonferroni_6_ci": [
+              7.908500837520938,
+              86.00510887772194
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -36.02512562814071,
+            "ci95": [
+              -60.28391959798995,
+              -14.325879396984922
+            ],
+            "bonferroni_6_ci": [
+              -68.84782244556114,
+              -8.355778894472378
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -41.65326633165829,
+            "ci95": [
+              -71.01582914572865,
+              -17.13341708542713
+            ],
+            "bonferroni_6_ci": [
+              -81.70435510887772,
+              -11.682412060301523
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 38.68341708542714,
+            "ci95": [
+              5.1271356783919595,
+              83.19145728643217
+            ],
+            "bonferroni_6_ci": [
+              -1.7143634840871014,
+              100.60649078726965
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -30.527638190954775,
+            "ci95": [
+              -54.96708542713567,
+              -9.658291457286435
+            ],
+            "bonferroni_6_ci": [
+              -64.74840871021776,
+              -3.9485762144053775
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.20603015075376874,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              0.14572864321608037,
+              0.0,
+              0.2864321608040201,
+              0.0,
+              0.4221105527638187,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.10552763819095468,
+              0.0,
+              0.36180904522613044,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.09547738693467345,
+              0.5477386934673367,
+              0.5025125628140703,
+              0.0,
+              -0.015075376884422065,
+              0.3015075376884422
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              -0.3216080402010051,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              1.1557788944723617,
+              0.0,
+              1.5829145728643215,
+              0.0,
+              -0.2914572864321608,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.2864321608040199,
+              0.0,
+              -0.2160804020100504,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.25125628140703515,
+              0.0,
+              -0.20100502512562812,
+              0.0,
+              0.28643216080402034,
+              -0.5125628140703518
+            ],
+            "observed": [
+              1,
+              0,
+              2,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.7437185929648242,
+              0.0,
+              -0.9698492462311554,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              4,
+              0,
+              5,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.0301507537688441,
+              0.0,
+              -0.7939698492462313,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              3,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.49748743718592964,
+              -0.5577889447236181,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              6,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.115577889447236,
+              0.7688442211055276,
+              0.0,
+              -0.8542713567839196,
+              0.11557788944723613,
+              0.0
+            ],
+            "observed": [
+              15,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.422110552763819,
+              0.0,
+              0.12060301507537652,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              0,
+              0,
+              10,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.4974874371859297,
+              0.0,
+              -1.8341708542713566,
+              0.0,
+              -0.6231155778894473,
+              -0.6934673366834172
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              1.391959798994975,
+              0.0,
+              -1.050251256281407,
+              -0.25125628140703515,
+              -0.32663316582914576,
+              0.6783919597989949
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.14572864321608048,
+              0.0,
+              0.14572864321608048,
+              0.0,
+              -0.20603015075376885,
+              0.8944723618090453
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.824120603015075,
+              0.18592964824120606,
+              0.0,
+              -0.8693467336683417,
+              0.010050251256281229,
+              -1.025125628140704
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.075376884422109,
+              7.170854271356784,
+              -1.8643216080402008,
+              -4.793969849246231,
+              0.5778894472361813,
+              -0.683417085427136
+            ],
+            "observed": [
+              29,
+              19,
+              6,
+              1,
+              6,
+              9
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.683417085427136,
+              -0.3165829145728643,
+              -2.1859296482412063,
+              -0.1658291457286432,
+              0.22613065326633164,
+              -0.09045226130653267
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.12562814070351758,
+              0.39698492462311563,
+              0.0,
+              -0.5326633165829147,
+              -0.5025125628140703,
+              0.25125628140703515
+            ],
+            "observed": [
+              3,
+              6,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              1.0753768844221105,
+              -0.015075376884422287,
+              1.3065326633165828,
+              -2.030150753768844,
+              0.31658291457286425,
+              -1.020100502512563
+            ],
+            "observed": [
+              3,
+              3,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.53768844221105,
+              3.5979899497487438,
+              -6.78391959798995,
+              -4.030150753768844,
+              8.984924623115578,
+              -8.22110552763819
+            ],
+            "observed": [
+              85,
+              11,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              6.361809045226131,
+              0.46733668341708556,
+              -1.3015075376884422,
+              -0.8040201005025126,
+              2.1859296482412063,
+              -2.949748743718593
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.391959798994975,
+              1.6281407035175879,
+              -2.42713567839196,
+              -2.1557788944723617,
+              -0.24623115577889454,
+              -2.5477386934673367
+            ],
+            "observed": [
+              42,
+              4,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.673366834170857,
+              0.9849246231155777,
+              -6.482412060301508,
+              -1.135678391959799,
+              -0.6281407035175874,
+              -4.010050251256281
+            ],
+            "observed": [
+              72,
+              3,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.2160804020100504,
+              1.7738693467336684,
+              -0.9246231155778895,
+              0.0,
+              0.3266331658291457,
+              0.1959798994974874
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -1.150753768844222,
+              0.0,
+              0.4221105527638187,
+              0.0,
+              1.5226130653266328,
+              1.2110552763819094
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              6,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.08542713567839,
+              8.678391959798995,
+              -2.5125628140703515,
+              -8.547738693467336,
+              6.542713567839197,
+              -3.748743718592964
+            ],
+            "observed": [
+              40,
+              22,
+              5,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.55778894472362,
+              10.819095477386934,
+              -4.35175879396985,
+              -8.50251256281407,
+              16.28140703517588,
+              -4.768844221105528
+            ],
+            "observed": [
+              65,
+              23,
+              7,
+              0,
+              64,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.462311557788944,
+              3.9296482412060296,
+              -5.452261306532662,
+              -6.9798994974874375,
+              6.643216080402009,
+              -4.572864321608041
+            ],
+            "observed": [
+              44,
+              16,
+              13,
+              1,
+              37,
+              8
+            ]
+          }
+        ]
+      },
+      "it_split_barrier": {
+        "pages": 34,
+        "drawing_markers": 91,
+        "drawing_lines": 76,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 98.81909547738692,
+            "ci95": [
+              43.76281407035175,
+              163.33994974874375
+            ],
+            "bonferroni_6_ci": [
+              29.922948073701836,
+              185.63722780569506
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 40.15075376884422,
+            "ci95": [
+              14.03743718592965,
+              72.48567839195982
+            ],
+            "bonferroni_6_ci": [
+              7.943592964824121,
+              86.12608877721942
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -35.18090452261307,
+            "ci95": [
+              -59.10653266331658,
+              -14.158793969849242
+            ],
+            "bonferroni_6_ci": [
+              -67.60108877721943,
+              -8.276298157453938
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -41.27638190954774,
+            "ci95": [
+              -70.56030150753769,
+              -16.70075376884421
+            ],
+            "bonferroni_6_ci": [
+              -81.63823283082077,
+              -11.215452261306542
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 36.72361809045226,
+            "ci95": [
+              2.852261306532665,
+              81.4527638190955
+            ],
+            "bonferroni_6_ci": [
+              -4.306616415410386,
+              98.62449748743717
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -30.532663316582916,
+            "ci95": [
+              -54.96331658291457,
+              -9.667085427135673
+            ],
+            "bonferroni_6_ci": [
+              -64.67399497487438,
+              -3.9795226130653343
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.045226130653266416,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              -0.05025125628140703,
+              0.0,
+              0.542713567839196,
+              0.0,
+              0.055276381909547645,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.20603015075376874,
+              0.0,
+              0.26633165829145744,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.10050251256281406,
+              0.7135678391959799,
+              0.4623115577889447,
+              0.0,
+              -0.8241206030150754,
+              0.29145728643216073
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              -0.3216080402010051,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              1.0100502512562812,
+              0.0,
+              0.44723618090452266,
+              0.0,
+              -0.3316582914572864,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              3,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.05025125628140703,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.2663316582914572,
+              0.0,
+              0.05025125628140703,
+              0.0,
+              0.341708542713568,
+              -0.49748743718592964
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              0.170854271356784,
+              0.0,
+              -1.507537688442211,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              2,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.0301507537688441,
+              0.0,
+              -0.7939698492462313,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              3,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.49748743718592964,
+              -0.5577889447236181,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              6,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.1457286432160796,
+              0.6934673366834171,
+              0.0,
+              -0.7487437185929648,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              13,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.1959798994974875,
+              0.0,
+              0.17085427135678444,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              0,
+              0,
+              10,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.3216080402010046,
+              0.0,
+              -1.8140703517587942,
+              0.0,
+              -0.7688442211055277,
+              -0.6482412060301508
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.6934673366834172,
+              0.0,
+              -1.0904522613065328,
+              0.0,
+              -0.22613065326633167,
+              0.6934673366834171
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.14572864321608048,
+              0.0,
+              0.14572864321608048,
+              0.0,
+              -0.20603015075376885,
+              0.8944723618090453
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.824120603015075,
+              0.18592964824120606,
+              0.0,
+              -0.8693467336683417,
+              0.010050251256281229,
+              -1.025125628140704
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.075376884422109,
+              7.170854271356784,
+              -1.8643216080402008,
+              -4.793969849246231,
+              0.5778894472361813,
+              -0.683417085427136
+            ],
+            "observed": [
+              29,
+              19,
+              6,
+              1,
+              6,
+              9
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.7135678391959797,
+              -0.3768844221105528,
+              -2.1105527638190953,
+              -0.1457286432160804,
+              0.1959798994974874,
+              -0.07537688442211055
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.12562814070351758,
+              0.39698492462311563,
+              0.0,
+              -0.5326633165829147,
+              -0.5025125628140703,
+              0.25125628140703515
+            ],
+            "observed": [
+              3,
+              6,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              1.0753768844221105,
+              -0.015075376884422287,
+              1.3065326633165828,
+              -2.030150753768844,
+              0.31658291457286425,
+              -1.020100502512563
+            ],
+            "observed": [
+              3,
+              3,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.53768844221105,
+              3.5979899497487438,
+              -6.78391959798995,
+              -4.030150753768844,
+              8.984924623115578,
+              -8.22110552763819
+            ],
+            "observed": [
+              85,
+              11,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              6.361809045226131,
+              0.46733668341708556,
+              -1.3015075376884422,
+              -0.8040201005025126,
+              2.1859296482412063,
+              -2.949748743718593
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.391959798994975,
+              1.6281407035175879,
+              -2.42713567839196,
+              -2.1557788944723617,
+              -0.24623115577889454,
+              -2.5477386934673367
+            ],
+            "observed": [
+              42,
+              4,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.673366834170857,
+              0.9849246231155777,
+              -6.482412060301508,
+              -1.135678391959799,
+              -0.6281407035175874,
+              -4.010050251256281
+            ],
+            "observed": [
+              72,
+              3,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.2160804020100504,
+              1.7738693467336684,
+              -0.9246231155778895,
+              0.0,
+              0.3266331658291457,
+              0.1959798994974874
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.7688442211055282,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              1.4974874371859297,
+              1.1256281407035176
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              6,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.08542713567839,
+              8.678391959798995,
+              -2.5125628140703515,
+              -8.547738693467336,
+              6.542713567839197,
+              -3.748743718592964
+            ],
+            "observed": [
+              40,
+              22,
+              5,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.55778894472362,
+              10.819095477386934,
+              -4.35175879396985,
+              -8.50251256281407,
+              16.28140703517588,
+              -4.768844221105528
+            ],
+            "observed": [
+              65,
+              23,
+              7,
+              0,
+              64,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.462311557788944,
+              3.9296482412060296,
+              -5.452261306532662,
+              -6.9798994974874375,
+              6.643216080402009,
+              -4.572864321608041
+            ],
+            "observed": [
+              44,
+              16,
+              13,
+              1,
+              37,
+              8
+            ]
+          }
+        ]
+      },
+      "it_join_space": {
+        "pages": 34,
+        "drawing_markers": 0,
+        "drawing_lines": 0,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 99.83919597989949,
+            "ci95": [
+              44.680402010050244,
+              164.19949748743718
+            ],
+            "bonferroni_6_ci": [
+              31.223408710217754,
+              186.44275544388606
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 40.120603015075375,
+            "ci95": [
+              14.078643216080401,
+              72.49648241206032
+            ],
+            "bonferroni_6_ci": [
+              7.908500837520938,
+              86.00510887772194
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -36.02512562814071,
+            "ci95": [
+              -60.28391959798995,
+              -14.325879396984922
+            ],
+            "bonferroni_6_ci": [
+              -68.84782244556114,
+              -8.355778894472378
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -41.65326633165829,
+            "ci95": [
+              -71.01582914572865,
+              -17.13341708542713
+            ],
+            "bonferroni_6_ci": [
+              -81.70435510887772,
+              -11.682412060301523
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 38.68341708542714,
+            "ci95": [
+              5.1271356783919595,
+              83.19145728643217
+            ],
+            "bonferroni_6_ci": [
+              -1.7143634840871014,
+              100.60649078726965
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -30.527638190954775,
+            "ci95": [
+              -54.96708542713567,
+              -9.658291457286435
+            ],
+            "bonferroni_6_ci": [
+              -64.74840871021776,
+              -3.9485762144053775
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.20603015075376874,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              0.14572864321608037,
+              0.0,
+              0.2864321608040201,
+              0.0,
+              0.4221105527638187,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.10552763819095468,
+              0.0,
+              0.36180904522613044,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.09547738693467345,
+              0.5477386934673367,
+              0.5025125628140703,
+              0.0,
+              -0.015075376884422065,
+              0.3015075376884422
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              -0.3216080402010051,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              1.1557788944723617,
+              0.0,
+              1.5829145728643215,
+              0.0,
+              -0.2914572864321608,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.2864321608040199,
+              0.0,
+              -0.2160804020100504,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.25125628140703515,
+              0.0,
+              -0.20100502512562812,
+              0.0,
+              0.28643216080402034,
+              -0.5125628140703518
+            ],
+            "observed": [
+              1,
+              0,
+              2,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.7437185929648242,
+              0.0,
+              -0.9698492462311554,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              4,
+              0,
+              5,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.0301507537688441,
+              0.0,
+              -0.7939698492462313,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              3,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.49748743718592964,
+              -0.5577889447236181,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              6,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.115577889447236,
+              0.7688442211055276,
+              0.0,
+              -0.8542713567839196,
+              0.11557788944723613,
+              0.0
+            ],
+            "observed": [
+              15,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.422110552763819,
+              0.0,
+              0.12060301507537652,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              0,
+              0,
+              10,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.4974874371859297,
+              0.0,
+              -1.8341708542713566,
+              0.0,
+              -0.6231155778894473,
+              -0.6934673366834172
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              1.391959798994975,
+              0.0,
+              -1.050251256281407,
+              -0.25125628140703515,
+              -0.32663316582914576,
+              0.6783919597989949
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.14572864321608048,
+              0.0,
+              0.14572864321608048,
+              0.0,
+              -0.20603015075376885,
+              0.8944723618090453
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.824120603015075,
+              0.18592964824120606,
+              0.0,
+              -0.8693467336683417,
+              0.010050251256281229,
+              -1.025125628140704
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.075376884422109,
+              7.170854271356784,
+              -1.8643216080402008,
+              -4.793969849246231,
+              0.5778894472361813,
+              -0.683417085427136
+            ],
+            "observed": [
+              29,
+              19,
+              6,
+              1,
+              6,
+              9
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.683417085427136,
+              -0.3165829145728643,
+              -2.1859296482412063,
+              -0.1658291457286432,
+              0.22613065326633164,
+              -0.09045226130653267
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.12562814070351758,
+              0.39698492462311563,
+              0.0,
+              -0.5326633165829147,
+              -0.5025125628140703,
+              0.25125628140703515
+            ],
+            "observed": [
+              3,
+              6,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              1.0753768844221105,
+              -0.015075376884422287,
+              1.3065326633165828,
+              -2.030150753768844,
+              0.31658291457286425,
+              -1.020100502512563
+            ],
+            "observed": [
+              3,
+              3,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.53768844221105,
+              3.5979899497487438,
+              -6.78391959798995,
+              -4.030150753768844,
+              8.984924623115578,
+              -8.22110552763819
+            ],
+            "observed": [
+              85,
+              11,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              6.361809045226131,
+              0.46733668341708556,
+              -1.3015075376884422,
+              -0.8040201005025126,
+              2.1859296482412063,
+              -2.949748743718593
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.391959798994975,
+              1.6281407035175879,
+              -2.42713567839196,
+              -2.1557788944723617,
+              -0.24623115577889454,
+              -2.5477386934673367
+            ],
+            "observed": [
+              42,
+              4,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.673366834170857,
+              0.9849246231155777,
+              -6.482412060301508,
+              -1.135678391959799,
+              -0.6281407035175874,
+              -4.010050251256281
+            ],
+            "observed": [
+              72,
+              3,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.2160804020100504,
+              1.7738693467336684,
+              -0.9246231155778895,
+              0.0,
+              0.3266331658291457,
+              0.1959798994974874
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -1.150753768844222,
+              0.0,
+              0.4221105527638187,
+              0.0,
+              1.5226130653266328,
+              1.2110552763819094
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              6,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.08542713567839,
+              8.678391959798995,
+              -2.5125628140703515,
+              -8.547738693467336,
+              6.542713567839197,
+              -3.748743718592964
+            ],
+            "observed": [
+              40,
+              22,
+              5,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.55778894472362,
+              10.819095477386934,
+              -4.35175879396985,
+              -8.50251256281407,
+              16.28140703517588,
+              -4.768844221105528
+            ],
+            "observed": [
+              65,
+              23,
+              7,
+              0,
+              64,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.462311557788944,
+              3.9296482412060296,
+              -5.452261306532662,
+              -6.9798994974874375,
+              6.643216080402009,
+              -4.572864321608041
+            ],
+            "observed": [
+              44,
+              16,
+              13,
+              1,
+              37,
+              8
+            ]
+          }
+        ]
+      },
+      "it_join_barrier": {
+        "pages": 34,
+        "drawing_markers": 91,
+        "drawing_lines": 76,
+        "pairs": [
+          {
+            "pair": [
+              "y",
+              "q"
+            ],
+            "effect": 98.81909547738692,
+            "ci95": [
+              43.76281407035175,
+              163.33994974874375
+            ],
+            "bonferroni_6_ci": [
+              29.922948073701836,
+              185.63722780569506
+            ]
+          },
+          {
+            "pair": [
+              "r",
+              "a"
+            ],
+            "effect": 40.15075376884422,
+            "ci95": [
+              14.03743718592965,
+              72.48567839195982
+            ],
+            "bonferroni_6_ci": [
+              7.943592964824121,
+              86.12608877721942
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "sh"
+            ],
+            "effect": -35.18090452261307,
+            "ci95": [
+              -59.10653266331658,
+              -14.158793969849242
+            ],
+            "bonferroni_6_ci": [
+              -67.60108877721943,
+              -8.276298157453938
+            ]
+          },
+          {
+            "pair": [
+              "y",
+              "a"
+            ],
+            "effect": -41.27638190954774,
+            "ci95": [
+              -70.56030150753769,
+              -16.70075376884421
+            ],
+            "bonferroni_6_ci": [
+              -81.63823283082077,
+              -11.215452261306542
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "ch"
+            ],
+            "effect": 36.72361809045226,
+            "ci95": [
+              2.852261306532665,
+              81.4527638190955
+            ],
+            "bonferroni_6_ci": [
+              -4.306616415410386,
+              98.62449748743717
+            ]
+          },
+          {
+            "pair": [
+              "n",
+              "q"
+            ],
+            "effect": -30.532663316582916,
+            "ci95": [
+              -54.96331658291457,
+              -9.667085427135673
+            ],
+            "bonferroni_6_ci": [
+              -64.67399497487438,
+              -3.9795226130653343
+            ]
+          }
+        ],
+        "page_values": [
+          {
+            "page": "f1v",
+            "effects": [
+              0.0,
+              0.0,
+              -0.045226130653266416,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f2v",
+            "effects": [
+              -0.05025125628140703,
+              0.0,
+              0.542713567839196,
+              0.0,
+              0.055276381909547645,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              4,
+              0
+            ]
+          },
+          {
+            "page": "f6r",
+            "effects": [
+              0.0,
+              0.0,
+              0.20603015075376874,
+              0.0,
+              0.26633165829145744,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              2,
+              0,
+              3,
+              1
+            ]
+          },
+          {
+            "page": "f7v",
+            "effects": [
+              0.10050251256281406,
+              0.7135678391959799,
+              0.4623115577889447,
+              0.0,
+              -0.8241206030150754,
+              0.29145728643216073
+            ],
+            "observed": [
+              2,
+              1,
+              2,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f11r",
+            "effects": [
+              0.0,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              -0.3216080402010051,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f11v",
+            "effects": [
+              1.0100502512562812,
+              0.0,
+              0.44723618090452266,
+              0.0,
+              -0.3316582914572864,
+              0.0
+            ],
+            "observed": [
+              4,
+              0,
+              3,
+              1,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f13v",
+            "effects": [
+              0.05025125628140703,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              3,
+              0,
+              2,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f14r",
+            "effects": [
+              -0.2663316582914572,
+              0.0,
+              0.05025125628140703,
+              0.0,
+              0.341708542713568,
+              -0.49748743718592964
+            ],
+            "observed": [
+              1,
+              0,
+              1,
+              0,
+              5,
+              0
+            ]
+          },
+          {
+            "page": "f29v",
+            "effects": [
+              0.0,
+              0.0,
+              0.170854271356784,
+              0.0,
+              -1.507537688442211,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              2,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f30v",
+            "effects": [
+              0.0,
+              0.0,
+              1.0301507537688441,
+              0.0,
+              -0.7939698492462313,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              4,
+              0,
+              3,
+              0
+            ]
+          },
+          {
+            "page": "f35v",
+            "effects": [
+              0.0,
+              -0.49748743718592964,
+              -0.5577889447236181,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              1,
+              0,
+              0,
+              0,
+              6,
+              1
+            ]
+          },
+          {
+            "page": "f41r",
+            "effects": [
+              1.1457286432160796,
+              0.6934673366834171,
+              0.0,
+              -0.7487437185929648,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              13,
+              1,
+              4,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f42r",
+            "effects": [
+              0.0,
+              0.0,
+              -2.1959798994974875,
+              0.0,
+              0.17085427135678444,
+              0.0
+            ],
+            "observed": [
+              0,
+              1,
+              0,
+              0,
+              10,
+              0
+            ]
+          },
+          {
+            "page": "f45r",
+            "effects": [
+              -0.6884422110552766,
+              0.0,
+              -0.1507537688442211,
+              0.0,
+              -1.3165829145728645,
+              0.7839195979899498
+            ],
+            "observed": [
+              5,
+              0,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f50v",
+            "effects": [
+              2.3216080402010046,
+              0.0,
+              -1.8140703517587942,
+              0.0,
+              -0.7688442211055277,
+              -0.6482412060301508
+            ],
+            "observed": [
+              8,
+              1,
+              1,
+              0,
+              1,
+              2
+            ]
+          },
+          {
+            "page": "f52r",
+            "effects": [
+              0.6934673366834172,
+              0.0,
+              -1.0904522613065328,
+              0.0,
+              -0.22613065326633167,
+              0.6934673366834171
+            ],
+            "observed": [
+              6,
+              0,
+              1,
+              0,
+              0,
+              1
+            ]
+          },
+          {
+            "page": "f53v",
+            "effects": [
+              -0.14572864321608048,
+              0.0,
+              0.14572864321608048,
+              0.0,
+              -0.20603015075376885,
+              0.8944723618090453
+            ],
+            "observed": [
+              4,
+              0,
+              4,
+              0,
+              0,
+              3
+            ]
+          },
+          {
+            "page": "f54v",
+            "effects": [
+              0.824120603015075,
+              0.18592964824120606,
+              0.0,
+              -0.8693467336683417,
+              0.010050251256281229,
+              -1.025125628140704
+            ],
+            "observed": [
+              5,
+              1,
+              0,
+              0,
+              3,
+              4
+            ]
+          },
+          {
+            "page": "f58v",
+            "effects": [
+              7.075376884422109,
+              7.170854271356784,
+              -1.8643216080402008,
+              -4.793969849246231,
+              0.5778894472361813,
+              -0.683417085427136
+            ],
+            "observed": [
+              29,
+              19,
+              6,
+              1,
+              6,
+              9
+            ]
+          },
+          {
+            "page": "f66v",
+            "effects": [
+              1.7135678391959797,
+              -0.3768844221105528,
+              -2.1105527638190953,
+              -0.1457286432160804,
+              0.1959798994974874,
+              -0.07537688442211055
+            ],
+            "observed": [
+              6,
+              0,
+              3,
+              0,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f67r2",
+            "effects": [
+              -0.12562814070351758,
+              0.39698492462311563,
+              0.0,
+              -0.5326633165829147,
+              -0.5025125628140703,
+              0.25125628140703515
+            ],
+            "observed": [
+              3,
+              6,
+              1,
+              1,
+              0,
+              2
+            ]
+          },
+          {
+            "page": "f70r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f70r2",
+            "effects": [
+              1.0753768844221105,
+              -0.015075376884422287,
+              1.3065326633165828,
+              -2.030150753768844,
+              0.31658291457286425,
+              -1.020100502512563
+            ],
+            "observed": [
+              3,
+              3,
+              5,
+              0,
+              2,
+              0
+            ]
+          },
+          {
+            "page": "f72r1",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f72v2",
+            "effects": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "observed": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "page": "f76r",
+            "effects": [
+              19.53768844221105,
+              3.5979899497487438,
+              -6.78391959798995,
+              -4.030150753768844,
+              8.984924623115578,
+              -8.22110552763819
+            ],
+            "observed": [
+              85,
+              11,
+              23,
+              4,
+              28,
+              4
+            ]
+          },
+          {
+            "page": "f78r",
+            "effects": [
+              6.361809045226131,
+              0.46733668341708556,
+              -1.3015075376884422,
+              -0.8040201005025126,
+              2.1859296482412063,
+              -2.949748743718593
+            ],
+            "observed": [
+              45,
+              4,
+              6,
+              0,
+              13,
+              1
+            ]
+          },
+          {
+            "page": "f78v",
+            "effects": [
+              7.391959798994975,
+              1.6281407035175879,
+              -2.42713567839196,
+              -2.1557788944723617,
+              -0.24623115577889454,
+              -2.5477386934673367
+            ],
+            "observed": [
+              42,
+              4,
+              5,
+              1,
+              1,
+              0
+            ]
+          },
+          {
+            "page": "f82v",
+            "effects": [
+              12.673366834170857,
+              0.9849246231155777,
+              -6.482412060301508,
+              -1.135678391959799,
+              -0.6281407035175874,
+              -4.010050251256281
+            ],
+            "observed": [
+              72,
+              3,
+              4,
+              0,
+              9,
+              2
+            ]
+          },
+          {
+            "page": "f88r",
+            "effects": [
+              -0.2160804020100504,
+              1.7738693467336684,
+              -0.9246231155778895,
+              0.0,
+              0.3266331658291457,
+              0.1959798994974874
+            ],
+            "observed": [
+              3,
+              4,
+              1,
+              0,
+              4,
+              1
+            ]
+          },
+          {
+            "page": "f102v1",
+            "effects": [
+              -0.7688442211055282,
+              0.0,
+              0.2613065326633164,
+              0.0,
+              1.4974874371859297,
+              1.1256281407035176
+            ],
+            "observed": [
+              9,
+              0,
+              5,
+              0,
+              6,
+              4
+            ]
+          },
+          {
+            "page": "f107r",
+            "effects": [
+              10.08542713567839,
+              8.678391959798995,
+              -2.5125628140703515,
+              -8.547738693467336,
+              6.542713567839197,
+              -3.748743718592964
+            ],
+            "observed": [
+              40,
+              22,
+              5,
+              1,
+              29,
+              9
+            ]
+          },
+          {
+            "page": "f111v",
+            "effects": [
+              16.55778894472362,
+              10.819095477386934,
+              -4.35175879396985,
+              -8.50251256281407,
+              16.28140703517588,
+              -4.768844221105528
+            ],
+            "observed": [
+              65,
+              23,
+              7,
+              0,
+              64,
+              12
+            ]
+          },
+          {
+            "page": "f113r",
+            "effects": [
+              12.462311557788944,
+              3.9296482412060296,
+              -5.452261306532662,
+              -6.9798994974874375,
+              6.643216080402009,
+              -4.572864321608041
+            ],
+            "observed": [
+              44,
+              16,
+              13,
+              1,
+              37,
+              8
+            ]
+          }
+        ]
+      }
+    },
+    "paired": {
+      "zl_split_space_to_zl_join_space": [
+        {
+          "pair": [
+            "y",
+            "q"
+          ],
+          "difference": -13.597989949748726,
+          "ci95": [
+            -24.211809045226094,
+            -4.833417085427125
+          ]
+        },
+        {
+          "pair": [
+            "r",
+            "a"
+          ],
+          "difference": -8.984924623115578,
+          "ci95": [
+            -18.42814070351759,
+            -1.5319095477386901
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "sh"
+          ],
+          "difference": 3.5075376884422114,
+          "ci95": [
+            -2.2613065326633155,
+            9.422110552763817
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "a"
+          ],
+          "difference": 10.608040201005029,
+          "ci95": [
+            4.53743718592965,
+            17.859296482412063
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "ch"
+          ],
+          "difference": -5.547738693467333,
+          "ci95": [
+            -14.383165829145721,
+            1.2180904522613125
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "q"
+          ],
+          "difference": 0.9597989949748755,
+          "ci95": [
+            -2.8195979899497505,
+            4.5379396984924645
+          ]
+        }
+      ],
+      "zl_split_space_to_zl_split_barrier": [
+        {
+          "pair": [
+            "y",
+            "q"
+          ],
+          "difference": -0.6884422110552838,
+          "ci95": [
+            -2.8894472361809074,
+            1.0756281407035089
+          ]
+        },
+        {
+          "pair": [
+            "r",
+            "a"
+          ],
+          "difference": -0.2814070351758792,
+          "ci95": [
+            -0.7839195979899496,
+            0.060301507537688925
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "sh"
+          ],
+          "difference": -0.8291457286432176,
+          "ci95": [
+            -4.291457286432161,
+            1.984924623115574
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "a"
+          ],
+          "difference": 0.5728643216080402,
+          "ci95": [
+            0.02512562814070357,
+            1.3419597989949759
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "ch"
+          ],
+          "difference": -1.1155778894472357,
+          "ci95": [
+            -2.3168341708542712,
+            -0.15075376884422115
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "q"
+          ],
+          "difference": -0.09045226130653261,
+          "ci95": [
+            -0.43216080402010026,
+            0.21105527638190946
+          ]
+        }
+      ],
+      "it_split_space_to_it_split_barrier": [
+        {
+          "pair": [
+            "y",
+            "q"
+          ],
+          "difference": -1.0201005025125638,
+          "ci95": [
+            -2.8442211055276383,
+            0.4824120603015067
+          ]
+        },
+        {
+          "pair": [
+            "r",
+            "a"
+          ],
+          "difference": 0.03015075376884413,
+          "ci95": [
+            -0.2864321608040201,
+            0.437185929648241
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "sh"
+          ],
+          "difference": 0.8442211055276386,
+          "ci95": [
+            -2.356783919597988,
+            3.7638190954773867
+          ]
+        },
+        {
+          "pair": [
+            "y",
+            "a"
+          ],
+          "difference": 0.37688442211055273,
+          "ci95": [
+            0.0,
+            0.9849246231155778
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "ch"
+          ],
+          "difference": -1.9597989949748729,
+          "ci95": [
+            -4.171356783919598,
+            -0.2510050251256244
+          ]
+        },
+        {
+          "pair": [
+            "n",
+            "q"
+          ],
+          "difference": -0.005025125628140392,
+          "ci95": [
+            -0.22613065326633103,
+            0.16582914572864355
+          ]
+        }
+      ]
+    }
+  }
+}

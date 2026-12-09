@@ -1,0 +1,202 @@
+{
+  "title": "EVA-basic lengths of adjacent interior words show dependence",
+  "statement": "Among certain interior words of paragraph lines, the built-in adjacent-length mutual information after subtracting its fixed within-run shuffle is greater than expected after shuffling whole words within each original line and reselecting the same interior positions. Uncertain words break adjacency in each selection, and line breaks are never traversed.",
+  "source": "K-093/F-04 motivates within-line length association and K-093-open-1 compares raw EVA count Moran estimates across witnesses and measures physical widths separately. This proposal instead uses mutual information of EVA-basic length on actual adjacent interior positions. The registered null can exchange end and interior words or move uncertain tokens before re-selection. This is a line-inventory-controlled test and does not directly test the size of the line-return contrast. This follows the public comparison of EVA counts and physical widths in https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1630. In a separate practice-only control with edges and excluded slots fixed, raw length MI exceeded all 399 eligible interior-run permutations in ZL, Takahashi and RF. That control holds occurrence-pair support fixed. Neither contrast makes a claim unique to Voynich or about ink widths.",
+  "spec": {
+    "select": {
+      "unit": [
+        "P"
+      ],
+      "position": "mid_line",
+      "certain": true
+    },
+    "statistic": {
+      "adjacent_mi": "length"
+    },
+    "compare": [
+      {
+        "null": "shuffle_within_line",
+        "perms": 199,
+        "direction": "greater",
+        "p": 0.01
+      }
+    ]
+  },
+  "public_practice_control": {
+    "purpose": "Compare raw length mutual information under permutations that keep each uncertain gap and line edge fixed.",
+    "runtime_base": "9d646370",
+    "setup": "Use the pinned public inputs and run the decoded control script from the repository root with PYTHONPATH set to the repo and PYTHONDONTWRITEBYTECODE=1.",
+    "script": "\"\"\"Public practice only. Shuffle lengths within contiguous certain interior runs.\"\"\"\nfrom collections import Counter\nimport json\nfrom random import Random\nfrom statistics import median\n\nfrom vs import corpus, dsl\n\nWITNESSES = (\"zl\", \"it\", \"rf\")\nDIALECTS = (None, \"A\", \"B\")\nSEED = 408\nDRAWS = 399\nSELECTION = {\"unit\": [\"P\"], \"certain\": True, \"position\": \"mid_line\"}\n\n\ndef mutual_information(length_runs):\n    return dsl._mi([pair for run in length_runs for pair in zip(run, run[1:])])\n\n\ndef fixed_interior_control(pages, scope):\n    selected = dsl.select(dsl.tokens(pages, scope), SELECTION)\n    runs = [tuple(len(dsl.SEG(token[\"w\"])) for token in run)\n            for run in dsl.runs_of(selected) if len(run) > 1]\n    observed = mutual_information(runs)\n    rng = Random(SEED)\n    null = [mutual_information([rng.sample(run, k=len(run)) for run in runs])\n            for _ in range(DRAWS)]\n    null_median = median(null)\n    as_or_more_extreme = sum(value >= observed for value in null)\n    pair_count = sum(len(run) - 1 for run in runs)\n    return {\n        \"selected_tokens\": len(selected),\n        \"eligible_contiguous_runs\": len(runs),\n        \"adjacent_pairs\": pair_count,\n        \"distinct_length_pairs\": len(Counter(pair for run in runs for pair in zip(run, run[1:]))),\n        \"observed_mi_bits\": observed,\n        \"null_median_bits\": null_median,\n        \"observed_minus_null_median_bits\": observed - null_median,\n        \"at_least_as_high\": as_or_more_extreme,\n        \"onesided_plus_one_p\": (1 + as_or_more_extreme) / (DRAWS + 1),\n    }\n\n\ndef main():\n    report = {\"split\": \"practice\", \"selection\": SELECTION, \"seed\": SEED, \"permutations\": DRAWS}\n    report[\"witnesses\"] = {}\n    for witness in WITNESSES:\n        _, pages = corpus.split_pages(\"practice\", witness)\n        results = report[\"witnesses\"][witness] = {}\n        for dialect in DIALECTS:\n            scope = {\"language\": dialect} if dialect else {}\n            results[dialect or \"pooled\"] = fixed_interior_control(pages, scope)\n    print(json.dumps(report, indent=2))\n\n\nif __name__ == \"__main__\":\n    main()\n",
+    "script_sha256": "76b4ee829bd25863520536d8c5015fde4df578ae8b7413e3993931dd2bc53b81",
+    "result_sha256": "8ca7a01e84d235c56c9fdea5ee90699a44655bc01738a8658016dd85539a38e1",
+    "results": {
+      "split": "practice",
+      "selection": {
+        "unit": [
+          "P"
+        ],
+        "certain": true,
+        "position": "mid_line"
+      },
+      "seed": 408,
+      "permutations": 399,
+      "witnesses": {
+        "zl": {
+          "pooled": {
+            "selected_tokens": 4169,
+            "eligible_contiguous_runs": 610,
+            "adjacent_pairs": 3523,
+            "distinct_length_pairs": 82,
+            "observed_mi_bits": 0.05167322725186819,
+            "null_median_bits": 0.02624107490575159,
+            "observed_minus_null_median_bits": 0.025432152346116597,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          },
+          "A": {
+            "selected_tokens": 1379,
+            "eligible_contiguous_runs": 249,
+            "adjacent_pairs": 1116,
+            "distinct_length_pairs": 64,
+            "observed_mi_bits": 0.08585805783934083,
+            "null_median_bits": 0.05302115001569326,
+            "observed_minus_null_median_bits": 0.03283690782364757,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          },
+          "B": {
+            "selected_tokens": 2659,
+            "eligible_contiguous_runs": 338,
+            "adjacent_pairs": 2315,
+            "distinct_length_pairs": 78,
+            "observed_mi_bits": 0.0520738105495855,
+            "null_median_bits": 0.029749011310578534,
+            "observed_minus_null_median_bits": 0.022324799239006966,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          }
+        },
+        "it": {
+          "pooled": {
+            "selected_tokens": 4094,
+            "eligible_contiguous_runs": 605,
+            "adjacent_pairs": 3457,
+            "distinct_length_pairs": 77,
+            "observed_mi_bits": 0.04847493434935722,
+            "null_median_bits": 0.02643193506726615,
+            "observed_minus_null_median_bits": 0.02204299928209107,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          },
+          "A": {
+            "selected_tokens": 1355,
+            "eligible_contiguous_runs": 245,
+            "adjacent_pairs": 1097,
+            "distinct_length_pairs": 66,
+            "observed_mi_bits": 0.07847745858442168,
+            "null_median_bits": 0.05733280151198833,
+            "observed_minus_null_median_bits": 0.021144657072433348,
+            "at_least_as_high": 4,
+            "onesided_plus_one_p": 0.0125
+          },
+          "B": {
+            "selected_tokens": 2615,
+            "eligible_contiguous_runs": 339,
+            "adjacent_pairs": 2274,
+            "distinct_length_pairs": 72,
+            "observed_mi_bits": 0.04347061110943051,
+            "null_median_bits": 0.0272679689895148,
+            "observed_minus_null_median_bits": 0.016202642119915713,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          }
+        },
+        "rf": {
+          "pooled": {
+            "selected_tokens": 3715,
+            "eligible_contiguous_runs": 703,
+            "adjacent_pairs": 2868,
+            "distinct_length_pairs": 82,
+            "observed_mi_bits": 0.05292981270991375,
+            "null_median_bits": 0.029997118863950654,
+            "observed_minus_null_median_bits": 0.0229326938459631,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          },
+          "A": {
+            "selected_tokens": 1264,
+            "eligible_contiguous_runs": 258,
+            "adjacent_pairs": 967,
+            "distinct_length_pairs": 65,
+            "observed_mi_bits": 0.09220639264810496,
+            "null_median_bits": 0.06793613416580176,
+            "observed_minus_null_median_bits": 0.0242702584823032,
+            "at_least_as_high": 2,
+            "onesided_plus_one_p": 0.0075
+          },
+          "B": {
+            "selected_tokens": 2331,
+            "eligible_contiguous_runs": 422,
+            "adjacent_pairs": 1819,
+            "distinct_length_pairs": 75,
+            "observed_mi_bits": 0.06136491742539157,
+            "null_median_bits": 0.038712947558539254,
+            "observed_minus_null_median_bits": 0.022651969866852313,
+            "at_least_as_high": 0,
+            "onesided_plus_one_p": 0.0025
+          }
+        }
+      }
+    }
+  },
+  "public_practice_registered_null": {
+    "zl": {
+      "value": 0.023675,
+      "pass": true,
+      "detail": {
+        "tokens": 4169,
+        "shuffle_within_line": {
+          "p": 0.005,
+          "perms": 199
+        }
+      },
+      "layout_matched_reference_range": [
+        0.00017,
+        0.09088
+      ],
+      "reference_count": 56
+    },
+    "it": {
+      "value": 0.014699,
+      "pass": true,
+      "detail": {
+        "tokens": 4094,
+        "shuffle_within_line": {
+          "p": 0.005,
+          "perms": 199
+        }
+      },
+      "layout_matched_reference_range": [
+        0.00135,
+        0.09064
+      ],
+      "reference_count": 57
+    },
+    "rf": {
+      "value": 0.018553,
+      "pass": true,
+      "detail": {
+        "tokens": 3715,
+        "shuffle_within_line": {
+          "p": 0.005,
+          "perms": 199
+        }
+      },
+      "layout_matched_reference_range": [
+        -0.00068,
+        0.14548
+      ],
+      "reference_count": 59
+    }
+  }
+}

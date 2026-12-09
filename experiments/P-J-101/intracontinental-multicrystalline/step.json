@@ -1,0 +1,216 @@
+{
+  "title": "Increase within-section sheet support for Currier transfer calibration",
+  "program": "J",
+  "on_path": false,
+  "hard": false,
+  "statement": "P-J-101 public calibration refits the published input-only word TF-IDF/logistic classifier on 24 discovery bifolios and tests on eight separately allocated bifolios, excluding the earlier K-052 reserve. The original K-067 study used the broader public material, so this is a new split rather than untouched independent data. Across 36 ZL panels, real balanced accuracy is 0.9375 (A 20/20, B 14/16); section-only word-sampling controls average 0.750 because section composition predicts dialect, while section-plus-dialect positive controls average 1.0. On 18 herbal panels from four sheets, real balanced accuracy is 0.875 (A 10/10, B 6/8), section-only controls average 0.501, and section-plus-dialect controls 0.999. The section-stratified whole-sheet label permutation tails are 0.158 overall and 0.156 within herbal with 500 Monte Carlo draws; only four herbal sheets can exchange labels, so evidence beyond section is weak at the sheet level. Independent paired readings, more sheets and richer topic-matched controls remain necessary.",
+  "check": "Replicate on independently selected physical bifolios and both aligned readings, with predeclared section strata and enough mixed-dialect sheets to make group label permutations informative. Preserve panel lengths, lineation and topic structure in several control families, compare balanced accuracy and confusion counts, and avoid treating a positive-control classifier as evidence of natural language.",
+  "method": {
+    "source": "K-067-open-1 classifier definition and public paired corpus: https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1239; paired cohort SHA-256 2d3be07c9e255bc4477c32d21e68ad0474780aecb1325c635ef79060364e59cb from K-052-open-2.",
+    "split": "Remove prior K-052 reserve folds 0\u20132; choose remaining sheets with SHA-256 P-J-101-v1:<sheet> modulo four equals zero for evaluation and the remainder for discovery. This split reuses public material previously analyzed in K-067 and cannot be claimed as a fully fresh holdout. ZL panels with at least 20 words of length >=2 use the original five-section mapping; alternate transcription was not tested.",
+    "classifier": "Discovery-fitted word unigram/bigram TF-IDF, 2,000 features, logistic regression C=1, random_state=42, max_iter=1000; evaluation labels are untouched during fitting. The same fixed classifier scores real and all generated panels.",
+    "controls": "Draw 100 matched-length panels from discovery word marginals conditioned on section, or section and known dialect. The latter is an intentionally label-informed positive control. Within-section sheet-label permutations preserve sheet assignment and class counts within each section, but class totals per panel can vary with sheet size. Herbal has only four sheets; p is an exploratory one-sided Monte Carlo tail and is not a precise significance claim.",
+    "limitations": "Panel samples in one sheet and ZL/IT witnesses are not independent manuscripts. Section/dialect confounding outside herbal is structural. Word resampling does not reproduce lineation, document topics or a full generator. Only one public witness was scored, so the full requested cross-witness replication remains open.",
+    "reproduce": "Use the pinned K-052 cohort, save script as study.py, install numpy and scikit-learn (tested sklearn 1.8.0), set OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 and run python study.py paired-cohort.json.",
+    "script": "import json,hashlib,collections,random,statistics,sys\nfrom pathlib import Path\nfrom sklearn.feature_extraction.text import TfidfVectorizer\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.metrics import balanced_accuracy_score,confusion_matrix\np=Path(sys.argv[1]);assert hashlib.sha256(p.read_bytes()).hexdigest()=='2d3be07c9e255bc4477c32d21e68ad0474780aecb1325c635ef79060364e59cb';rows=json.loads(p.read_text())['rows']\nCAT={'H':'herbal','A':'astronomical','C':'astronomical','B':'biological','P':'pharmaceutical','S':'recipes'}\ndef chosen(s):return int.from_bytes(hashlib.sha256(('P-J-101-v1:'+s).encode()).digest()[:8],'big')%4==0\npanels={}\nfor r in rows:\n if r['fold'] in (0,1,2) or r['dialect'] not in ('A','B') or r['section'] not in CAT:continue\n key=r['page'];p=panels.setdefault(key,{'page':key,'sheet':r['sheet'],'section':CAT[r['section']],'dialect':r['dialect'],'words':[]});p['words'].extend(w for w in r['zl'] if len(w)>=2)\nallp=[p for p in panels.values() if len(p['words'])>=20];train=sorted([p for p in allp if not chosen(p['sheet'])],key=lambda x:x['page']);test=sorted([p for p in allp if chosen(p['sheet'])],key=lambda x:x['page']);assert {p['sheet'] for p in train}.isdisjoint({p['sheet'] for p in test})\nvec=TfidfVectorizer(analyzer='word',ngram_range=(1,2),max_features=2000);model=LogisticRegression(max_iter=1000,C=1.0,random_state=42);model.fit(vec.fit_transform([' '.join(p['words']) for p in train]),[p['dialect'] for p in train])\nsection=collections.defaultdict(list);joint=collections.defaultdict(list)\nfor p in train:section[p['section']].extend(p['words']);joint[p['section'],p['dialect']].extend(p['words'])\nassert all(p['section'] in section and (p['section'],p['dialect']) in joint for p in test)\ndef score(panels,words):\n labels=[p['dialect'] for p in panels];pred=model.predict(vec.transform([' '.join(x) for x in words]));return {'balanced_accuracy':float(balanced_accuracy_score(labels,pred)),'confusion_A_B':confusion_matrix(labels,pred,labels=['A','B']).tolist(),'predictions':list(pred)}\ndef summary(vals):\n vals=sorted(vals);return {'mean':statistics.mean(vals),'range':[vals[0],vals[-1]],'quantiles':[vals[int(.025*(len(vals)-1))],vals[int(.975*(len(vals)-1))]]}\nrng=random.Random(101202);out={'protocol':{'prior_public_reserve_excluded':'folds 0,1,2 of K-052 cohort; original K-067 audit used all sheets, so this is a new split, not untouched independent data','split':'remaining sheets hash P-J-101-v1:<sheet> modulo 4 = 0 for evaluation','features':'ZL words of length >=2; word unigrams and bigrams TF-IDF max 2000; L2 logistic C=1 seed42; 20 word minimum','controls':'100 independent word-bootstrap realizations from section-only or section+dialect training vocabularies; each synthetic panel matches target section and token count. These preserve marginal word frequencies only, not lineation or topic.','shuffle':'500 permutations of evaluation sheet labels within section, restricted to homogeneous single-section single-dialect sheets; observed predictions held fixed. Section-sparse single-class cells cannot be permuted.'},'train_panels':len(train),'train_sheets':len({p['sheet'] for p in train}),'eval_panels':len(test),'eval_sheets':len({p['sheet'] for p in test}),'train_by_section_class':dict(collections.Counter(p['section']+'/'+p['dialect'] for p in train)),'eval_by_section_class':dict(collections.Counter(p['section']+'/'+p['dialect'] for p in test)),'scopes':{}}\nfor name,ps in [('all',test),('herbal',[p for p in test if p['section']=='herbal'])]:\n assert set(p['dialect'] for p in ps)=={'A','B'}\n real=score(ps,[p['words'] for p in ps]);controls={'section':[],'section_dialect':[]}\n for _ in range(100):\n  for kind in controls:\n   sample=[rng.choices(section[p['section']] if kind=='section' else joint[p['section'],p['dialect']],k=len(p['words'])) for p in ps];controls[kind].append(score(ps,sample)['balanced_accuracy'])\n # Permute single-section and single-dialect sheet labels within section.\n sheets=collections.defaultdict(list)\n for p,pred in zip(ps,real['predictions']):sheets[p['sheet']].append((p,pred))\n assert all(len({p['section'] for p,_ in vals})==1 and len({p['dialect'] for p,_ in vals})==1 for vals in sheets.values())\n bysection=collections.defaultdict(list)\n for sh,vals in sorted(sheets.items()):bysection[vals[0][0]['section']].append(sh)\n shuffled=[]\n for _ in range(500):\n  assigned={}\n  for section_name,ss in sorted(bysection.items()):\n   labels=[sheets[sh][0][0]['dialect'] for sh in ss];rng.shuffle(labels);assigned.update(zip(ss,labels))\n  labels=[assigned[p['sheet']] for p in ps];shuffled.append(float(balanced_accuracy_score(labels,real['predictions'])))\n out['scopes'][name]={'panels':len(ps),'sheets':len(sheets),'real':real,'section_only':summary(controls['section']),'section_dialect':summary(controls['section_dialect']),'sheet_label_shuffle':summary(shuffled),'sheet_label_shuffle_upper':(1+sum(x>=real['balanced_accuracy'] for x in shuffled))/501,'sheet_strata':{k:len(v) for k,v in bysection.items()}}\nprint(json.dumps(out,indent=2,sort_keys=True))\n",
+    "output_sha256": "ad0577a979072312096f5af0528c69a55b2c42a7a68d0d346ad33857046d494d"
+  },
+  "results": {
+    "eval_by_section_class": {
+      "biological/B": 4,
+      "herbal/A": 10,
+      "herbal/B": 8,
+      "pharmaceutical/A": 10,
+      "recipes/B": 4
+    },
+    "eval_panels": 36,
+    "eval_sheets": 8,
+    "protocol": {
+      "controls": "100 independent word-bootstrap realizations from section-only or section+dialect training vocabularies; each synthetic panel matches target section and token count. These preserve marginal word frequencies only, not lineation or topic.",
+      "features": "ZL words of length >=2; word unigrams and bigrams TF-IDF max 2000; L2 logistic C=1 seed42; 20 word minimum",
+      "prior_public_reserve_excluded": "folds 0,1,2 of K-052 cohort; original K-067 audit used all sheets, so this is a new split, not untouched independent data",
+      "shuffle": "500 permutations of evaluation sheet labels within section, restricted to homogeneous single-section single-dialect sheets; observed predictions held fixed. Section-sparse single-class cells cannot be permuted.",
+      "split": "remaining sheets hash P-J-101-v1:<sheet> modulo 4 = 0 for evaluation"
+    },
+    "scopes": {
+      "all": {
+        "panels": 36,
+        "real": {
+          "balanced_accuracy": 0.9375,
+          "confusion_A_B": [
+            [
+              20,
+              0
+            ],
+            [
+              2,
+              14
+            ]
+          ],
+          "predictions": [
+            "A",
+            "A",
+            "A",
+            "A",
+            "B",
+            "B",
+            "B",
+            "B",
+            "B",
+            "B",
+            "B",
+            "B",
+            "A",
+            "A",
+            "A",
+            "A",
+            "B",
+            "A",
+            "A",
+            "B",
+            "B",
+            "B",
+            "B",
+            "B",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A"
+          ]
+        },
+        "section_dialect": {
+          "mean": 1.0,
+          "quantiles": [
+            1.0,
+            1.0
+          ],
+          "range": [
+            1.0,
+            1.0
+          ]
+        },
+        "section_only": {
+          "mean": 0.749625,
+          "quantiles": [
+            0.725,
+            0.75
+          ],
+          "range": [
+            0.725,
+            0.78125
+          ]
+        },
+        "sheet_label_shuffle": {
+          "mean": 0.7444111111111111,
+          "quantiles": [
+            0.5555555555555556,
+            0.9375
+          ],
+          "range": [
+            0.5555555555555556,
+            0.9375
+          ]
+        },
+        "sheet_label_shuffle_upper": 0.15768463073852296,
+        "sheet_strata": {
+          "biological": 1,
+          "herbal": 4,
+          "pharmaceutical": 2,
+          "recipes": 1
+        },
+        "sheets": 8
+      },
+      "herbal": {
+        "panels": 18,
+        "real": {
+          "balanced_accuracy": 0.875,
+          "confusion_A_B": [
+            [
+              10,
+              0
+            ],
+            [
+              2,
+              6
+            ]
+          ],
+          "predictions": [
+            "B",
+            "B",
+            "B",
+            "B",
+            "A",
+            "A",
+            "A",
+            "A",
+            "B",
+            "A",
+            "A",
+            "B",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A",
+            "A"
+          ]
+        },
+        "section_dialect": {
+          "mean": 0.99875,
+          "quantiles": [
+            1.0,
+            1.0
+          ],
+          "range": [
+            0.9375,
+            1.0
+          ]
+        },
+        "section_only": {
+          "mean": 0.501,
+          "quantiles": [
+            0.45,
+            0.5625
+          ],
+          "range": [
+            0.45,
+            0.5625
+          ]
+        },
+        "sheet_label_shuffle": {
+          "mean": 0.5051,
+          "quantiles": [
+            0.125,
+            0.875
+          ],
+          "range": [
+            0.125,
+            0.875
+          ]
+        },
+        "sheet_label_shuffle_upper": 0.15568862275449102,
+        "sheet_strata": {
+          "herbal": 4
+        },
+        "sheets": 4
+      }
+    },
+    "train_by_section_class": {
+      "biological/B": 7,
+      "herbal/A": 49,
+      "herbal/B": 22,
+      "pharmaceutical/A": 6,
+      "recipes/B": 11
+    },
+    "train_panels": 95,
+    "train_sheets": 24
+  }
+}

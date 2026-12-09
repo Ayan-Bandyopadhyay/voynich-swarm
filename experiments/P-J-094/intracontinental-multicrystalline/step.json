@@ -1,0 +1,177 @@
+{
+  "title": "Copying improves adjacent repetition but open-vocabulary mixtures overshoot diversity in a small pilot",
+  "program": "J",
+  "on_path": true,
+  "hard": false,
+  "statement": "On the same public physical-group split and first 4,000 evaluation words used in P-J-094, train-line exact repetition is 0.008977, while the IID same-token collision probability is 0.003695. The implied copy probability is 0.005302, fixed using training lines alone. In 30 seeds, a training-vocabulary IID model with that copy rate has median repeat 0.00844 versus 0.00372 without copying; ZL and IT evaluation rates are 0.00973 and 0.01060. The copied IID model has median 1,392.5 types and zero unseen tokens, versus 1,482 types and 16.975% unseen on ZL. Mixing 10% character-bigram words into the copied IID model raises median types to 1,613.5 and unseen tokens to 7.3375%, while repeat is 0.00801; a 30% mixture yields 1,981 types, 21.8875% unseen and repeat 0.00744. ZL evaluation H2 is 7.916 bits, while copied models have medians 7.991, 8.227 and 8.713 at 0%, 10% and 30% mixture respectively. Thus simple copying can raise adjacent repetition, but these three exploratory mixture settings do not jointly match all four statistics. Results are descriptive: the evaluation split and summaries were previously inspected, mixture weights were chosen for this pilot, 30 seed ranges are not page-level uncertainty, and shared ZL/IT lines come from the same manuscript. The held-out IT vocabulary is compared to ZL training so its unseen fraction also reflects transcription differences. Q/B metadata is used as a physical-group proxy, not an independent collation audit. No general impossibility, language identity, meaning, or historical copying claim follows.",
+  "check": "Verify the pinned input and code hashes below, save reproduction_python as /tmp/copy_novel_test.py and run PYTHONPATH=. python3 /tmp/copy_novel_test.py at the pinned commit after fetching inputs. Compare the stored results. Evaluate prespecified mixture and copy mechanisms on independently held-out sheet groups and on unrelated historical and nonlanguage texts, with sheet-level uncertainty and more local-order statistics.",
+  "limitations": "The copy probability corrects for the IID model collision rate, not the changed collision probability of each mixture; copying resets at each line. Character generation samples first symbols and lengths independently and does not learn word-internal structure beyond first-order character transitions. Novel words can also coincidentally occur in training. The fixed sample uses the first 4,000 words in one public evaluation split. Seed minima and maxima measure simulation variation only.",
+  "pinned_commit": "31e802d11490bf864dd86e1b48c167410bb5588f",
+  "input_sha256": {
+    "data/raw/ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "data/raw/IT2a-n.txt": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "vs/corpus.py": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "vs/ivtff.py": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "vs/split.py": "ad5dfcfa9596d7bc3c33d2b7e2106fdd7f1eeba4292c8da05e57ad151a37a83d"
+  },
+  "script_sha256": "763bda5b590eb12d2cf752c67e49be7248606de177c2d2e16fb8884a62de2574",
+  "results": {
+    "training_pages": 104,
+    "training_groups": 25,
+    "eval_groups": 27,
+    "shared_lines": 615,
+    "training_words": 15572,
+    "train_repeat": 0.008976791709239528,
+    "iid_collision": 0.0036947189753335583,
+    "copy_rate": 0.00530166088096365,
+    "actual": {
+      "zl": {
+        "types": 1482,
+        "H2": 7.915717986355797,
+        "repeat": 0.009725400457665904,
+        "unseen_fraction": 0.16975
+      },
+      "it": {
+        "types": 1501,
+        "H2": 7.953528497169776,
+        "repeat": 0.01060475781026082,
+        "unseen_fraction": 0.17275
+      }
+    },
+    "models": {
+      "novel_0.0_copy_False": {
+        "types": {
+          "median": 1405.5,
+          "min": 1381,
+          "max": 1456
+        },
+        "H2": {
+          "median": 8.020024886136017,
+          "min": 7.8691429137244615,
+          "max": 8.08931645195574
+        },
+        "repeat": {
+          "median": 0.0037185354691075517,
+          "min": 0.002002288329519451,
+          "max": 0.006292906178489702
+        },
+        "unseen_fraction": {
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      "novel_0.0_copy_True": {
+        "types": {
+          "median": 1392.5,
+          "min": 1364,
+          "max": 1451
+        },
+        "H2": {
+          "median": 7.990543904049808,
+          "min": 7.891364480887346,
+          "max": 8.096307650696685
+        },
+        "repeat": {
+          "median": 0.008438215102974829,
+          "min": 0.006292906178489702,
+          "max": 0.011727688787185355
+        },
+        "unseen_fraction": {
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0
+        }
+      },
+      "novel_0.1_copy_False": {
+        "types": {
+          "median": 1620.0,
+          "min": 1557,
+          "max": 1658
+        },
+        "H2": {
+          "median": 8.213612250068524,
+          "min": 8.082310091176572,
+          "max": 8.379980457196863
+        },
+        "repeat": {
+          "median": 0.003146453089244851,
+          "min": 0.0017162471395881006,
+          "max": 0.005434782608695652
+        },
+        "unseen_fraction": {
+          "median": 0.07325,
+          "min": 0.0645,
+          "max": 0.08
+        }
+      },
+      "novel_0.1_copy_True": {
+        "types": {
+          "median": 1613.5,
+          "min": 1557,
+          "max": 1655
+        },
+        "H2": {
+          "median": 8.227476081578109,
+          "min": 8.10204402024583,
+          "max": 8.37763934504335
+        },
+        "repeat": {
+          "median": 0.008009153318077803,
+          "min": 0.004862700228832952,
+          "max": 0.010583524027459955
+        },
+        "unseen_fraction": {
+          "median": 0.073375,
+          "min": 0.062,
+          "max": 0.07975
+        }
+      },
+      "novel_0.3_copy_False": {
+        "types": {
+          "median": 1978.5,
+          "min": 1944,
+          "max": 2045
+        },
+        "H2": {
+          "median": 8.718656255341362,
+          "min": 8.55591818606279,
+          "max": 8.855170479161192
+        },
+        "repeat": {
+          "median": 0.0017162471395881006,
+          "min": 0.0005720823798627002,
+          "max": 0.005148741418764302
+        },
+        "unseen_fraction": {
+          "median": 0.219,
+          "min": 0.206,
+          "max": 0.23075
+        }
+      },
+      "novel_0.3_copy_True": {
+        "types": {
+          "median": 1981.0,
+          "min": 1934,
+          "max": 2042
+        },
+        "H2": {
+          "median": 8.712768351364687,
+          "min": 8.5935286362163,
+          "max": 8.882996552952818
+        },
+        "repeat": {
+          "median": 0.007437070938215103,
+          "min": 0.004004576659038902,
+          "max": 0.009725400457665904
+        },
+        "unseen_fraction": {
+          "median": 0.218875,
+          "min": 0.20475,
+          "max": 0.233
+        }
+      }
+    }
+  },
+  "reproduction_python": "import collections, hashlib, json, math, random, statistics\nfrom vs import corpus, ivtff\nA=set('acdefghiklmnopqrsty')\ndef ok(l): return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntrain,ev=corpus.split_pages('practice','zl'); ev_it=corpus.split_pages('practice','it')[1]\nby={t:{l.id:l.words for p in ps for l in p.lines if ok(l)} for t,ps in [('zl',ev),('it',ev_it)]}\nids=set(by['zl'])&set(by['it']); groups={(p.meta.get('Q'),p.meta.get('B')) for p in ev}\ntr=[p for p in train if (p.meta.get('Q'),p.meta.get('B')) not in groups and p.meta.get('Q') and p.meta.get('B')]\nlines=[l.words for p in tr for l in p.lines if ok(l)]; words=[w for line in lines for w in line]\npages={t:[[by[t][l.id] for l in p.lines if l.id in ids] for p in ev if any(l.id in ids for l in p.lines)] for t in ('zl','it')}\nlayout=[len(line) for page in pages['zl'] for line in page]; counts=collections.Counter(words)\nlengths=collections.Counter(map(len,words)); first=collections.Counter(w[0] for w in words); pairs=collections.defaultdict(collections.Counter)\nfor w in words:\n for a,b in zip(w,w[1:]): pairs[a][b]+=1\nrepeat=sum(a==b for l in lines for a,b in zip(l,l[1:]))/sum(len(l)-1 for l in lines)\nq=sum((n/len(words))**2 for n in counts.values()); copy=max(0,(repeat-q)/(1-q))\ndef pick(r,c):\n vals,weights=zip(*sorted(c.items())); return r.choices(vals,weights=weights,k=1)[0]\ndef novel(r):\n n=pick(r,lengths); w=pick(r,first)\n for _ in range(n-1): w+=pick(r,pairs.get(w[-1]) or first)\n return w\ndef measure(lines):\n c=collections.Counter();rep=tot=0;remaining=4000\n for line in lines:\n  line=line[:remaining];c.update(line);rep+=sum(a==b for a,b in zip(line,line[1:]));tot+=max(0,len(line)-1);remaining-=len(line)\n  if not remaining:break\n assert not remaining\n return {'types':len(c),'H2':-math.log2(sum((n/4000)**2 for n in c.values())),'repeat':rep/tot,'unseen_fraction':sum(n for w,n in c.items() if w not in counts)/4000}\ndef desc(rows):return {k:{'median':statistics.median(x[k] for x in rows),'min':min(x[k] for x in rows),'max':max(x[k] for x in rows)} for k in rows[0]}\nactual={t:measure([l for p in pp for l in p]) for t,pp in pages.items()}\nmodels={}\nfor mix in (0.0,0.1,0.3):\n for copying in (False,True):\n  rows=[]\n  for seed in range(30):\n   r=random.Random(251100+seed); seq=[]\n   for n in layout:\n    line=[]\n    for i in range(n):\n     if copying and i and r.random()<copy: w=line[-1]\n     else: w=novel(r) if r.random()<mix else r.choice(words)\n     line.append(w)\n    seq.append(line)\n   rows.append(measure(seq))\n  models[f'novel_{mix}_copy_{copying}']=desc(rows)\nprint(json.dumps({'training_pages':len(tr),'training_groups':len({(p.meta['Q'],p.meta['B']) for p in tr}),'eval_groups':len(groups),'shared_lines':len(ids),'training_words':len(words),'train_repeat':repeat,'iid_collision':q,'copy_rate':copy,'actual':actual,'models':models},indent=2))\n"
+}

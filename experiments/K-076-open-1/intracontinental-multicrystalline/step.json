@@ -1,0 +1,30 @@
+{
+  "title": "Replicate six frozen word-edge deviations under position and length matching",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "On practice-training ZL paragraph text, rank EVA-basic boundary pairs by absolute count deviation from 49 exact-length-within-line shuffles, requiring expected count >=30. Freeze the six leading pairs: y/q, r/a, y/sh, y/a, n/ch, n/q. On the separate practice-evaluation folios, shuffle intact certain words 199 times within either (page, line, exact glyph length, initial/interior/final position) or (page, exact glyph length, initial/interior/final position). Keep uncertain words as barriers. Sum observed minus mean shuffled pair counts and bootstrap whole pages 999 times for 95% percentile intervals. For the stricter line null, ZL gives +101.9 [45.1,168.7], +39.5 [14.0,68.4], -32.6 [-58.1,-12.7], -42.4 [-69.1,-20.2], +39.6 [5.6,84.2], -32.7 [-57.2,-11.7]; Takahashi gives +99.2 [46.6,160.1], +39.7 [12.8,72.1], -36.4 [-59.9,-14.9], -41.2 [-69.4,-18.4], +38.2 [3.3,81.0], -29.8 [-54.6,-9.5]. All six directions also agree for the page shuffle. In a separate line-and-length shuffle without position strata, joining rather than splitting uncertain spaces preserves all six directions in both transcriptions. The page bootstrap conditions on the Monte Carlo null means and intervals are unadjusted for six comparisons; the pairs were selected on training data and these are exploratory practice results, not hidden-page tests. The parser treats drawing breaks as spaces and takes first alternative readings. Counts are not rates, so evaluation sample size and line composition matter. The included scripts and seed reproduce the analysis.",
+  "check": "Run the included analysis scripts with the pinned inputs and reproduce the training selection, two evaluation transliterations, both shuffle nulls, and space sensitivity. Extend the position-stratified test to joined uncertain spaces and drawing-break barriers; evaluate the frozen pairs on an independently allocated set of pages with page-clustered intervals and multiplicity correction. Compare actual effect sizes and investigate transcription disagreements, not just their signs.",
+  "analysis_code": {
+    "selection_and_space_sensitivity": "import random, collections, json, statistics, sys\nfrom vs import corpus, ivtff, path\nR=random.Random(8675309)\n\ndef prep(pages):\n out=[]\n for p in pages:\n  ls=[]\n  for l in p.lines:\n   if l.unit!='P': continue\n   words=[tuple(ivtff.segment(w)) if not ivtff.uncertain(w) else None for w in l.words]\n   if len(words)<2: continue\n   ls.append(words)\n  out.append((p.id,ls))\n return out\n\ndef count(ls,shuffle=False):\n out=collections.Counter()\n for words in ls:\n  if shuffle:\n   w=words.copy(); groups=collections.defaultdict(list)\n   for i,x in enumerate(w):\n    if x: groups[len(x)].append(i)\n   for inds in groups.values():\n    a=[w[i] for i in inds]; R.shuffle(a)\n    for i,v in zip(inds,a): w[i]=v\n  else: w=words\n  for a,b in zip(w,w[1:]):\n   if a and b: out[(a[-1],b[0])]+=1\n return out\n\ndef calc(ps,n):\n obs=collections.Counter(); null=collections.Counter(); by=[]\n for _,ls in ps:\n  o=count(ls); a=collections.Counter()\n  for i in range(n): a.update(count(ls,True))\n  obs.update(o); null.update(a); by.append((o,a))\n return obs,null,by\ntr,ev=corpus.split_pages('practice'); train=prep(tr); evals=prep(ev)\na,b,_=calc(train,49)\ncandidates=[(k,(v-b[k]/49),v,b[k]/49) for k,v in a.items() if b[k]/49>=30]\ncandidates.sort(key=lambda x:abs(x[1]),reverse=True)\nselected=candidates[:6]\nprint('TRAIN',selected,flush=True)\nfor trans in ['zl','it']:\n for spaces in ['split','join']:\n  p=corpus.split_pages('practice',trans)[1]\n  if spaces=='join':\n   ids={x.id for x in p}; p=[x for x in ivtff.parse(path('data','raw',corpus.TRANSLITERATIONS[trans]),uncertain_space='join') if x.id in ids]\n  o,n,by=calc(prep(p),99); result=[]\n  for k,delta,_,_ in selected:\n   effects=[x[k]-y[k]/99 for x,y in by]; samples=[]\n   for _ in range(999): samples.append(sum(R.choice(effects) for _ in effects))\n   samples.sort(); result.append({'pair':k,'observed':o[k],'null_mean':round(n[k]/99,1),'difference':round(sum(effects),1),'bootstrap_95': [round(samples[24],1),round(samples[974],1)]})\n  print(trans,spaces,json.dumps(result),flush=True)\n",
+    "position_matched_comparison": "import random,collections,json\nfrom vs import corpus,ivtff\nR=random.Random(4823)\nselected=[('y','q'),('r','a'),('y','sh'),('y','a'),('n','ch'),('n','q')]\ndef prep(pages):\n out=[]\n for p in pages:\n  lines=[]\n  for l in p.lines:\n   if l.unit!='P':continue\n   a=[tuple(ivtff.segment(w)) if not ivtff.uncertain(w) else None for w in l.words]\n   if len(a)>1:lines.append(a)\n  out.append(lines)\n return out\ndef count(lines,mode):\n a=[x[:] for x in lines]; groups=collections.defaultdict(list)\n for j,l in enumerate(a):\n  for k,w in enumerate(l):\n   if w:\n    pos=0 if k==0 else 2 if k==len(l)-1 else 1\n    groups[(j if mode=='line' else 0,len(w),pos)].append((j,k))\n if mode:\n  for inds in groups.values():\n   vals=[a[j][k] for j,k in inds];R.shuffle(vals)\n   for (j,k),w in zip(inds,vals):a[j][k]=w\n c=collections.Counter()\n for l in a:\n  for x,y in zip(l,l[1:]):\n   if x and y:c[x[-1],y[0]]+=1\n return c\nfor tr in ['zl','it']:\n for mode in ['line','page']:\n  by=[]\n  for lines in prep(corpus.split_pages('practice',tr)[1]):\n   obs=count(lines,None); null=collections.Counter()\n   for _ in range(199):null.update(count(lines,mode))\n   by.append([obs[k]-null[k]/199 for k in selected])\n  result=[]\n  for i,k in enumerate(selected):\n   effects=[x[i] for x in by]; bs=sorted(sum(R.choice(effects) for _ in effects) for _ in range(999))\n   result.append((k,round(sum(effects),1),round(bs[24],1),round(bs[974],1)))\n  print(tr,mode,json.dumps(result),flush=True)\n"
+  },
+  "results_page_null": {
+    "zl": [
+      189.9,
+      80.1,
+      -61.5,
+      -95.1,
+      79.8,
+      -70.2
+    ],
+    "it": [
+      189.5,
+      75.2,
+      -68.9,
+      -89.1,
+      81.4,
+      -73.6
+    ]
+  }
+}

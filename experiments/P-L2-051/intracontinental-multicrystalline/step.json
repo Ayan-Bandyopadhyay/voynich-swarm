@@ -1,0 +1,239 @@
+{
+  "title": "Distance-two near-copy excess in physically disjoint public folios",
+  "program": "L2",
+  "on_path": true,
+  "hard": false,
+  "statement": "A partial follow-up to P-L2-051 selects independent physical groups: recreate its seed-240157 f-number sample and exclude every physical Q/B group containing any selected folio, then sample 10 of 32 remaining Q/B groups using seed 739415, retaining only public practice-training pages with at least 50 certain ASCII paragraph words. ZL and Takahashi each contribute 31 pages from the same ten groups. For each witness preserve lines, uncertain-word barriers and exact EVA-basic word length in page-wise shuffles. Measure exact and one-character-edit pairs at separation one and two independently, requiring endpoints of at least three glyphs and no uncertain word between them. The four predeclared one-sided endpoints use 399 shuffles, with Bonferroni correction across the four per witness. At separation two, one-edit ZL is 0.05202 versus shuffle mean 0.03533 and IT 0.05077 versus 0.03512; both reach the minimum raw p=0.0025, adjusted p=0.01. Adjacent one-edit adjusted p values are 0.16 and 0.21; exact repeats are not significant after adjustment. This is not a formal test that distance two exceeds adjacency. Conditional on per-page null means, 1,999 whole-physical-group bootstrap 95% intervals for distance-two one-edit excess are [0.00860, 0.02331] ZL and [0.00823, 0.02165] IT; those intervals are unadjusted. The two witnesses concern the same pages and are not independent replicates; ten groups give limited cluster resolution, and this is public practice data. No genre-matched references or calibrated reference length distributions are supplied here, so the broader task remains open. The parser Q/B metadata supplies the physical grouping and is not a new collation audit. Full sample, code, seeds and counts are recorded.",
+  "check": "Reproduce the code at the stated commit and pinned sources, independently audit Q/B physical grouping, add suitably normalized genre-matched reference texts, and formally compare the two distances with multiplicity and cluster-aware uncertainty on a further independently allocated physical sample before registering a hidden-page fact.",
+  "reproduce": {
+    "runtime_commit": "1bcbc58f1052fff7839d1c3fd526eee5b130c518",
+    "setup": "Run python3 -m vs fetch at the pinned commit; save the included script as near.py and run PYTHONPATH=. python3 near.py. No hidden split is accessed.",
+    "code": "import re,random,collections,json,statistics\nfrom vs import corpus,ivtff\nSEED=739415\nleaf=lambda p:re.match(r'f\\d+',p.id).group()\nbase=list(corpus.pages());ids=sorted({leaf(p) for p in base});r=random.Random(240157);r.shuffle(ids); old=set(ids[:len(ids)//5])\nphysical=lambda p:(p.meta.get('Q'),p.meta.get('B'))\nblocked={physical(p) for p in base if leaf(p) in old}\ntrain,_=corpus.split_pages('practice');train_ids={p.id for p in train}\nkeys=sorted({physical(p) for p in train if all(physical(p)) and physical(p) not in blocked}); random.Random(SEED).shuffle(keys); held=set(keys[:max(1,len(keys)//3)])\n\ndef input_pages(tr):\n out=[]\n for p in corpus.pages(tr):\n  if physical(p) not in held or p.id not in train_ids:continue\n  lines=[[tuple(ivtff.segment(w)) if w.isascii() and w.isalpha() and not ivtff.uncertain(w) else None for w in l.words] for l in p.lines if l.unit=='P']\n  if sum(w is not None for line in lines for w in line)>=50:out.append((p.id,physical(p),lines))\n return out\n\ndef near(a,b):\n if abs(len(a)-len(b))>1:return False\n if len(a)==len(b):return sum(x!=y for x,y in zip(a,b))==1\n if len(a)>len(b):a,b=b,a\n i=j=e=0\n while i<len(a) and j<len(b):\n  if a[i]==b[j]:i+=1;j+=1\n  else:e+=1;j+=1\n  if e>1:return False\n return True\n\ndef counts(lines):\n out=[[0,0,0],[0,0,0]]\n for ln in lines:\n  for dist in (1,2):\n   for i in range(len(ln)-dist):\n    s=ln[i:i+dist+1];a=s[0];b=s[-1]\n    if any(w is None for w in s) or len(a)<3 or len(b)<3:continue\n    x=out[dist-1];x[0]+=1;x[1]+=a==b;x[2]+=near(a,b)\n return out\n\ndef shuffled(lines,r):\n ls=[l[:] for l in lines];groups=collections.defaultdict(list)\n for i,l in enumerate(ls):\n  for j,w in enumerate(l):\n   if w is not None:groups[len(w)].append((i,j))\n for pos in groups.values():\n  v=[ls[i][j] for i,j in pos];r.shuffle(v)\n  for (i,j),w in zip(pos,v):ls[i][j]=w\n return ls\n\ndef analyze(pages):\n r=random.Random(880135);obs=[counts(p[2]) for p in pages];sums=[[0.]*4 for _ in pages];samples=[]\n denom=[sum(v[d][0] for v in obs) for d in (0,1)]\n real=[sum(v[d][k] for v in obs)/denom[d] for d in (0,1) for k in (1,2)]\n for perm in range(399):\n  cv=[counts(shuffled(p[2],r)) for p in pages]\n  values=[sum(v[d][k] for v in cv)/denom[d] for d in (0,1) for k in (1,2)];samples.append(values)\n  for i,v in enumerate(cv):\n   for d in (0,1):\n    for k in (1,2): sums[i][2*d+k-1]+=v[d][k]/399\n groups=collections.defaultdict(list)\n for page,o,n in zip(pages,obs,sums):groups[page[1]].append((o,n))\n br=random.Random(560379);boots=[[] for _ in range(4)]; gg=list(groups.values())\n for _ in range(1999):\n  sample=[v for _ in gg for v in br.choice(gg)]\n  for d in (0,1):\n   den=sum(o[d][0] for o,n in sample)\n   for k in (1,2): boots[2*d+k-1].append(sum(o[d][k]-n[2*d+k-1] for o,n in sample)/den)\n for b in boots:b.sort()\n return {'pages':len(pages),'physical_groups':len(groups),'page_ids':[p[0] for p in pages],'denominators':denom,'observed_rates':real,'permutation_means':[statistics.mean(x[i] for x in samples) for i in range(4)],'p_greater':[(1+sum(x[i]>=real[i] for x in samples))/400 for i in range(4)],'p_bonferroni_4':[min(1,4*(1+sum(x[i]>=real[i] for x in samples))/400) for i in range(4)],'physical_group_bootstrap_95':[[b[49],b[1949]] for b in boots]}\nprint(json.dumps({'selection':{'seed':SEED,'excluded_physical_groups':len(blocked),'remaining_groups':len(keys),'chosen_groups':sorted(held),'excludes_prior_folio_groups':True,'practice_training_only':True,'endpoint_order':['adjacent_exact','adjacent_one_edit','distance_2_exact','distance_2_one_edit'],'permutations':399,'bootstrap_draws':1999,'witnesses_are_dependent':True},'zl':analyze(input_pages('zl')),'it':analyze(input_pages('it'))},indent=2))\n",
+    "output": {
+      "selection": {
+        "seed": 739415,
+        "excluded_physical_groups": 20,
+        "remaining_groups": 32,
+        "chosen_groups": [
+          [
+            "A",
+            "1"
+          ],
+          [
+            "A",
+            "2"
+          ],
+          [
+            "B",
+            "1"
+          ],
+          [
+            "C",
+            "1"
+          ],
+          [
+            "D",
+            "3"
+          ],
+          [
+            "E",
+            "4"
+          ],
+          [
+            "G",
+            "2"
+          ],
+          [
+            "M",
+            "3"
+          ],
+          [
+            "M",
+            "4"
+          ],
+          [
+            "T",
+            "5"
+          ]
+        ],
+        "excludes_prior_folio_groups": true,
+        "practice_training_only": true,
+        "endpoint_order": [
+          "adjacent_exact",
+          "adjacent_one_edit",
+          "distance_2_exact",
+          "distance_2_one_edit"
+        ],
+        "permutations": 399,
+        "bootstrap_draws": 1999,
+        "witnesses_are_dependent": true
+      },
+      "zl": {
+        "pages": 31,
+        "physical_groups": 10,
+        "page_ids": [
+          "f1r",
+          "f2r",
+          "f7r",
+          "f8r",
+          "f8v",
+          "f9r",
+          "f9v",
+          "f16r",
+          "f16v",
+          "f17r",
+          "f17v",
+          "f24r",
+          "f24v",
+          "f27r",
+          "f27v",
+          "f30r",
+          "f36r",
+          "f36v",
+          "f37r",
+          "f37v",
+          "f50r",
+          "f55r",
+          "f55v",
+          "f77r",
+          "f77v",
+          "f81r",
+          "f81v",
+          "f82r",
+          "f107v",
+          "f112r",
+          "f112v"
+        ],
+        "denominators": [
+          3264,
+          2768
+        ],
+        "observed_rates": [
+          0.010723039215686275,
+          0.041666666666666664,
+          0.01083815028901734,
+          0.05202312138728324
+        ],
+        "permutation_means": [
+          0.008745055039559683,
+          0.03577264239028945,
+          0.008602612021382938,
+          0.035329472525243745
+        ],
+        "p_greater": [
+          0.0975,
+          0.04,
+          0.1125,
+          0.0025
+        ],
+        "p_bonferroni_4": [
+          0.39,
+          0.16,
+          0.45,
+          0.01
+        ],
+        "physical_group_bootstrap_95": [
+          [
+            -0.0029044456289038156,
+            0.0056604828383778815
+          ],
+          [
+            -0.002493898337347322,
+            0.01579482895272379
+          ],
+          [
+            -0.0008705096073516964,
+            0.0044836684418571755
+          ],
+          [
+            0.008596830972112302,
+            0.023305271405889498
+          ]
+        ]
+      },
+      "it": {
+        "pages": 31,
+        "physical_groups": 10,
+        "page_ids": [
+          "f1r",
+          "f2r",
+          "f7r",
+          "f8r",
+          "f8v",
+          "f9r",
+          "f9v",
+          "f16r",
+          "f16v",
+          "f17r",
+          "f17v",
+          "f24r",
+          "f24v",
+          "f27r",
+          "f27v",
+          "f30r",
+          "f36r",
+          "f36v",
+          "f37r",
+          "f37v",
+          "f50r",
+          "f55r",
+          "f55v",
+          "f77r",
+          "f77v",
+          "f81r",
+          "f81v",
+          "f82r",
+          "f107v",
+          "f112r",
+          "f112v"
+        ],
+        "denominators": [
+          3363,
+          2856
+        ],
+        "observed_rates": [
+          0.011002081474873625,
+          0.04103479036574487,
+          0.011904761904761904,
+          0.0507703081232493
+        ],
+        "permutation_means": [
+          0.009016743464370114,
+          0.03568391689899742,
+          0.008952703888572973,
+          0.03512106597024775
+        ],
+        "p_greater": [
+          0.125,
+          0.0525,
+          0.0525,
+          0.0025
+        ],
+        "p_bonferroni_4": [
+          0.5,
+          0.21,
+          0.21,
+          0.01
+        ],
+        "physical_group_bootstrap_95": [
+          [
+            -0.0020874832739598806,
+            0.00643282233853186
+          ],
+          [
+            -0.0031746031746031226,
+            0.015804639265179454
+          ],
+          [
+            0.0005906485960123435,
+            0.004462342479716022
+          ],
+          [
+            0.008230959913444864,
+            0.021648785241375437
+          ]
+        ]
+      }
+    }
+  }
+}

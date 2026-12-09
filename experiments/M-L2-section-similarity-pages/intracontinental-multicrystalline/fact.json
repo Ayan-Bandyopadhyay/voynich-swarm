@@ -1,0 +1,33 @@
+{
+  "title": "Same-section pages share vocabulary beyond shuffled and rotated page labels",
+  "statement": "The median word-count cosine similarity for two paragraph pages in the same illustration section exceeds the median for two pages in different sections more than after shuffled whole-page labels (199 permutations, one-sided p at most 0.01) and rotations of the sampled page-label sequence (one-sided p at most 0.05). Include only pages with at least 40 certain paragraph words.",
+  "source": "F-020 uses this whole-page cosine contrast for Currier language; F-018 tests section association using token-level nulls. This asks whether section grouping survives whole-page controls. Currier B-only practice selection is undefined because fewer than 30 eligible same-section pairs exist. This pooled contrast does not control language, hand, underlying topic, or the order of pages omitted from the sample; it tests association, not semantic content. Practice was exploratory: the initially intended Currier B-only spec was undefined because the scorer requires at least 30 same-section page pairs, so the pooled scope was then chosen. The pooled ZL and IT practice samples pass (shuffled p=0.005, rotations p=0.0294); RF passes the shuffle p=0.005 but fails rotations p=0.1765. Pairwise cosines share pages; the permutation unit is the complete page label, not each pair. ZL and IT evidence is not sufficient for a robust independent-transcription claim.",
+  "spec": {
+    "select": {
+      "unit": [
+        "P"
+      ],
+      "certain": true
+    },
+    "statistic": {
+      "page_group_similarity": {
+        "by": "section",
+        "min_words": 40
+      }
+    },
+    "compare": [
+      {
+        "null": "shuffle_page_labels",
+        "perms": 199,
+        "p": 0.01,
+        "direction": "greater"
+      },
+      {
+        "null": "rotate_page_labels",
+        "perms": 199,
+        "p": 0.05,
+        "direction": "greater"
+      }
+    ]
+  }
+}

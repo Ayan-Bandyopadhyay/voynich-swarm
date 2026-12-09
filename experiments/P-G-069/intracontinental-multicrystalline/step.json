@@ -1,0 +1,29 @@
+{
+  "title": "Obtain Turenne\u2019s supplementary generator and validate its overlap rule",
+  "statement": "Exact Markov propagation confirms that two plausible precedence assumptions give substantially different edge-symbol probabilities, but the author\u2019s actual overlap rule and glyph mapping remain unverified.",
+  "program": "G",
+  "on_path": false,
+  "hard": false,
+  "check": "Obtain and pin the actual supplementary PDF, generator and 47-glyph mapping from an authorized public source; identify how overlapping prefix and suffix rules are resolved and compare predictions against author-supplied output. Once recoverable, fit and evaluate on disjoint public physical sheets against matched-capacity controls, with page-level uncertainty.",
+  "completed_experiment": {
+    "scope": "Independent analytic verification of the two illustrative conventions in P-G-057, not a reconstruction of the original author\u2019s algorithm.",
+    "source_url": "https://arxiv.org/abs/2609.20835",
+    "source_archive_url": "https://arxiv.org/src/2609.20835",
+    "source_archive_sha256": "761c8c8bf28795467ec1e0861cbdd63e281bb2542cb81b5b8c1b5e2ba8b3f904",
+    "appendix_search": "On 2026-12-07 the downloaded source archive had the same hash as the earlier audit and no 51-page supplementary PDF. Searches by title, arXiv identifier and exact cited supplementary filename returned no publicly inspectable copy. This does not establish that none exists. The independent Elamur explanation also identifies the overlap as unspecified in the main text; it is a secondary account, not the missing algorithm: https://research.elamur.ai/free/en/papers/turenne-2026-generative-grammar-underlying-voynich-manuscript/",
+    "method": "For lengths 3, 4 and 5 with equal prior weight, propagate the full 47-state probability distribution exactly at each position, excluding only the preceding symbol and applying the stated preference weights. Prefix-priority and suffix-priority are two explicitly hypothetical choices for the overlapping positional domains; their neutral symbols remain anonymous. No Monte Carlo was used and no fitted manuscript data were used.",
+    "results": {
+      "prefix_priority": {
+        "first_in_prefix_set": 0.6504065040650406,
+        "last_in_suffix_set": 0.5199709817768141
+      },
+      "suffix_priority": {
+        "first_in_prefix_set": 0.48759494637199885,
+        "last_in_suffix_set": 0.6732935404855959
+      }
+    },
+    "interpretation": "Both exact results are close to the prior 20-seed estimates, supporting that the discrepancy between the choices is not a Monte Carlo fluctuation. Since the supplementary algorithm and mapping were not found, neither choice is attributed to Turenne. No claims follow about manuscript fit, line structure or the intended historical mechanism.",
+    "replay": "Save code as turenne_exact.py and run python3 turenne_exact.py; no external packages or manuscript data required.",
+    "code": "P={'A1','B2','K1','J1'};S={'A2','A3','B1','B2','Q1'};H={'A1','A2','B1','G1','K1'};X=sorted(P|S|H)+[f'X{i}' for i in range(47-len(P|S|H))]\nassert len(X)==47 and len(set(X))==47\nfor mode in ('prefix','suffix'):\n first=last=0\n for n in (3,4,5):\n  v={None:1.0}\n  for i in range(n):\n   pre=i<3;suf=i>=n-3; group=P if pre and (mode=='prefix' or not suf) else S if suf else H; weight=10 if group is H else 20\n   nxt={x:0. for x in X}\n   for prev,p in v.items():\n    z=sum((weight if x in group else 1) for x in X if x!=prev)\n    for x in X:\n     if x!=prev:nxt[x]+=p*(weight if x in group else 1)/z\n   v=nxt\n   if i==0:first+=sum(v[x] for x in P)/3\n  last+=sum(v[x] for x in S)/3\n  assert abs(sum(v.values())-1)<1e-12\n print(mode,'P(first in P)',first,'P(last in S)',last)\n"
+  }
+}

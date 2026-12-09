@@ -1,0 +1,33 @@
+{
+  "title": "Section-word association under whole-page label nulls",
+  "statement": "For certain paragraph tokens, mutual information between word identity and illustration section exceeds both randomized whole-page label permutations (one-sided p at most 0.01 with 199 draws) and cyclic rotations of the labels along the scored page sequence (one-sided p at most 0.05). Both nulls keep each page and its words intact.",
+  "source": "F-018 measures section-word mutual information against random allocation of individual tokens across pages. This stricter experiment preserves page-local vocabulary in both nulls and preserves the scored sequence and section-label runs in the rotation null. As a pooled association, it does not distinguish hand, section content or scribal chronology. Practice results fail both preregistered criteria: page-label p=0.055 in ZL, IT and RF; rotation p=0.1765 in ZL and IT and 0.2059 in RF across 33 shifts. Rotation operates on the sampled page sequence, not all intervening manuscript leaves; failure to reject does not establish absence of section effects.",
+  "spec": {
+    "select": {
+      "unit": [
+        "P"
+      ],
+      "certain": true
+    },
+    "statistic": {
+      "context_mi": {
+        "by": "section",
+        "feature": "word"
+      }
+    },
+    "compare": [
+      {
+        "null": "shuffle_page_labels",
+        "perms": 199,
+        "p": 0.01,
+        "direction": "greater"
+      },
+      {
+        "null": "rotate_page_labels",
+        "perms": 199,
+        "p": 0.05,
+        "direction": "greater"
+      }
+    ]
+  }
+}

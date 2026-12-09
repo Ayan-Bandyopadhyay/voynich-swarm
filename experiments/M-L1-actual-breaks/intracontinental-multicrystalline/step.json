@@ -1,0 +1,134 @@
+{
+  "title": "Observed ZL–IT boundary disagreements shift singleton fractions on glyph-identical lines",
+  "program": "L1",
+  "on_path": true,
+  "hard": false,
+  "statement": "On the P-J-095 public practice-training selection, excluding Q/B groups represented in practice evaluation, 1,193 of 1,859 shared certain paragraph lines have identical concatenated ZL and IT glyph sequences. On these 1,193 lines, there are 45,228 internal glyph slots: 7,874 boundaries are marked by both, 269 only by ZL and 116 only by IT; at least one boundary differs on 320 lines. Holding the concatenated glyph stream fixed, define union as every boundary either witness marks and intersection as boundaries both mark. The four policies contain 9,336 ZL, 9,183 IT, 9,452 union and 9,067 intersection tokens. Across 100 seeded permutations of the 24 parser Q/B groups, take 4,079 tokens and count singleton types divided by tokens: medians are 0.2470 ZL, 0.2475 IT, 0.2368 union and 0.2594 intersection. Median word lengths are 4.966, 5.051, 4.910 and 5.114 glyphs respectively. Group-order minima and maxima for all statistics are recorded. Union and intersection are explicit computational boundary rules, not claims of correct reading; ZL and IT are witnesses of the same manuscript and the exact-stream filter omits 666 shared lines, plausibly enriching for clearer cases. The 4,079-token truncation covers different amounts of source text under each policy, group permutations are overlapping and are not population confidence intervals, and Q/B labels are parser metadata rather than newly verified physical groupings. No scan adjudication or estimate of absolute boundary error is made. These results are not directly comparable to the random artificial splits and merges from P-J-095 because the line selection differs.",
+  "check": "At the pinned commit verify the two public transcription and parser hashes, extract reproduction_python to /tmp/actual_breaks_test.py, and run PYTHONPATH=. python3 /tmp/actual_breaks_test.py. Reconcile all counts and policy summaries with the embedded output. Independently inspect a blind sample of the 385 disputed boundaries against manuscript images; use identical source spans rather than equal transformed token counts, and assess the excluded glyph-disagreement lines separately.",
+  "pinned_commit": "b48c8ae642d15a772e1268a1443ee244d743c88b",
+  "input_sha256": {
+    "data/raw/ZL3b-n.txt": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "data/raw/IT2a-n.txt": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "vs/corpus.py": "f0d16c2e343a3467f0f46454af7ec51e0392a68410df8ba5c4e1094e02d5b7e1",
+    "vs/ivtff.py": "037ec58446cc2c55e847fa94e5634bcb5195cf3de3eb91fa25e072ab570f55b8",
+    "vs/split.py": "ad5dfcfa9596d7bc3c33d2b7e2106fdd7f1eeba4292c8da05e57ad151a37a83d"
+  },
+  "script_sha256": "c32da196aeecd83b180c8f48c5f3a458780aa8d52c79f4185f92c4cf48098e4f",
+  "results": {
+    "selection": {
+      "shared_certain_lines": 1859,
+      "matching_stream_lines": 1193,
+      "groups": 24,
+      "counts": {
+        "lines": 1193,
+        "glyphs": 46421,
+        "slots": 45228,
+        "zl_boundaries": 8143,
+        "it_boundaries": 7990,
+        "common": 7874,
+        "zl_only": 269,
+        "it_only": 116,
+        "different_lines": 320
+      },
+      "tokens_per_policy": {
+        "zl": 9336,
+        "it": 9183,
+        "union": 9452,
+        "intersection": 9067
+      }
+    },
+    "method": "Use same-stream lines only; union is every boundary marked by either witness, intersection only boundaries marked by both. Shuffle complete Q/B groups with seed 910000+rep, preserve line order within group; take first 4079 tokens under each policy.",
+    "replicates": 100,
+    "results": {
+      "zl": {
+        "singleton_token_fraction": {
+          "median": 0.2469968129443491,
+          "min": 0.2029909291493013,
+          "max": 0.2912478548663888
+        },
+        "singleton_type_fraction": {
+          "median": 0.689313451747384,
+          "min": 0.6645264847512039,
+          "max": 0.7146480659480026
+        },
+        "types": {
+          "median": 1471.0,
+          "min": 1246,
+          "max": 1663
+        },
+        "mean_word_length": {
+          "median": 4.965923020348125,
+          "min": 4.7862221132630545,
+          "max": 5.142927188036284
+        }
+      },
+      "it": {
+        "singleton_token_fraction": {
+          "median": 0.24748712919833293,
+          "min": 0.19637165972051973,
+          "max": 0.3032606030889924
+        },
+        "singleton_type_fraction": {
+          "median": 0.6858244162785199,
+          "min": 0.6470113085621971,
+          "max": 0.7203441917639828
+        },
+        "types": {
+          "median": 1478.5,
+          "min": 1238,
+          "max": 1727
+        },
+        "mean_word_length": {
+          "median": 5.050992890414317,
+          "min": 4.8658985045354255,
+          "max": 5.236087276293209
+        }
+      },
+      "union": {
+        "singleton_token_fraction": {
+          "median": 0.23682275067418485,
+          "min": 0.18705565089482717,
+          "max": 0.2829124785486639
+        },
+        "singleton_type_fraction": {
+          "median": 0.6786210644725035,
+          "min": 0.6433389544688027,
+          "max": 0.7079754601226994
+        },
+        "types": {
+          "median": 1429.5,
+          "min": 1186,
+          "max": 1630
+        },
+        "mean_word_length": {
+          "median": 4.910149546457465,
+          "min": 4.71242951703849,
+          "max": 5.081637656288306
+        }
+      },
+      "intersection": {
+        "singleton_token_fraction": {
+          "median": 0.25937729835744056,
+          "min": 0.21426820299092916,
+          "max": 0.3106153468987497
+        },
+        "singleton_type_fraction": {
+          "median": 0.6962378169252772,
+          "min": 0.669218989280245,
+          "max": 0.7256317689530686
+        },
+        "types": {
+          "median": 1526.5,
+          "min": 1306,
+          "max": 1755
+        },
+        "mean_word_length": {
+          "median": 5.11363079186075,
+          "min": 4.939200784506006,
+          "max": 5.2939445942633
+        }
+      }
+    }
+  },
+  "reproduction_python": "import collections,hashlib,json,random,statistics\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty');key=lambda p:(p.meta.get('Q'),p.meta.get('B'))\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)\ntr,ev=corpus.split_pages('practice','zl');excluded={key(p) for p in ev};ids={p.id for p in tr if all(key(p)) and key(p) not in excluded};z={p.id:p for p in tr}\npages={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in ids] for t in ('zl','it')};line={t:{l.id:l.words for p in pp for l in p.lines if ok(l)} for t,pp in pages.items()}; shared=set(line['zl'])&set(line['it']); same={i for i in shared if ''.join(line['zl'][i])==''.join(line['it'][i])}\ndef bounds(words):\n out=set();n=0\n for w in words[:-1]:n+=len(w);out.add(n)\n return out\ndef tokenize(chars,breaks):\n out=[];prev=0\n for pos in sorted(breaks):out.append(chars[prev:pos]);prev=pos\n out.append(chars[prev:]);return out\nbygroup=collections.defaultdict(list);counts=collections.Counter()\nfor p in pages['zl']:\n for ln in p.lines:\n  if ln.id not in same:continue\n  a,b=line['zl'][ln.id],line['it'][ln.id];chars=''.join(a);az,ai=bounds(a),bounds(b)\n  counts.update(lines=1,glyphs=len(chars),slots=max(0,len(chars)-1),zl_boundaries=len(az),it_boundaries=len(ai),common=len(az&ai),zl_only=len(az-ai),it_only=len(ai-az),different_lines=az!=ai)\n  bygroup[key(z[p.id])].append({'zl':a,'it':b,'union':tokenize(chars,az|ai),'intersection':tokenize(chars,az&ai)})\ngroups=[v for _,v in sorted(bygroup.items()) if v]\ndef stat(words):\n c=collections.Counter(words);return {'singleton_token_fraction':sum(n==1 for n in c.values())/len(words),'singleton_type_fraction':sum(n==1 for n in c.values())/len(c),'types':len(c),'mean_word_length':sum(map(len,words))/len(words)}\ndef desc(rows):\n return {k:{'median':statistics.median(q[k] for q in rows),'min':min(q[k] for q in rows),'max':max(q[k] for q in rows)} for k in rows[0]}\nresults={}\nfor policy in ('zl','it','union','intersection'):\n vals=[]\n for rep in range(100):\n  order=list(range(len(groups)));random.Random(910000+rep).shuffle(order); seq=[w for i in order for ln in groups[i] for w in ln[policy]][:4079];assert len(seq)==4079;vals.append(stat(seq))\n results[policy]=desc(vals)\nprint(json.dumps({'selection':{'shared_certain_lines':len(shared),'matching_stream_lines':len(same),'groups':len(groups),'counts':counts,'tokens_per_policy':{k:sum(len(l[k]) for g in groups for l in g) for k in ('zl','it','union','intersection')}},'method':'Use same-stream lines only; union is every boundary marked by either witness, intersection only boundaries marked by both. Shuffle complete Q/B groups with seed 910000+rep, preserve line order within group; take first 4079 tokens under each policy.','replicates':100,'results':results},indent=2))\n"
+}

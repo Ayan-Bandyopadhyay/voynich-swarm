@@ -1,0 +1,173 @@
+{
+  "title": "Exact boundary repetition on disjoint public groups",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "PR #1178 reports very few exact last-to-first-token repetitions across practice-evaluation paragraph line breaks, and compares four historical recipe transcriptions. Repeat the same boundary endpoint on the physically group-disjoint public practice-training sample of PR #1123: the Q/B selection excludes any group containing practice-evaluation pages, then samples 12 of the 25 remaining groups with seed 774005. On 46 pages each of ZL and IT yields 2 exact repeats among 785 numbered consecutive eligible line pairs, rate 0.002548. Length-binned within-page line shuffles yield mean rates 0.002721 ZL and 0.002696 IT. The respective add-one lower/upper tails over 999 draws are 0.629/0.640 for ZL and 0.652/0.629 for IT. The original analysis code calls the hit count shared, but it means exact last-to-first equality here. Raw counts, null ranges and unrestricted nulls are included. Sparse counts and broad null variability mean these samples cannot establish equivalence, absence of a mechanism, or a contrast with any historical witness. The paired transliterations share physical pages, the Q/B grouping awaits collation, and no hidden split is inspected. This was a post hoc follow-up to #1178, so tails are exploratory and unadjusted.",
+  "check": "Save analysis_code as /tmp/voy_p062_boundary_independent.py and run with pinned inputs, checking Q/B selections, exact numbered adjacency and the repurposed shared count. Inspect the line-boundary readings in both witnesses, test separately selected groups and independently transcribed references, and quantify power before asserting equivalence.",
+  "sources": {
+    "selection": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1123",
+    "discovery": "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1178",
+    "zl_sha256": "bf5b6d4ac1e3a51b1847a9c388318d609020441ccd56984c901c32b09beccafc",
+    "it_sha256": "7f27a8b0feed8f6de0a99900df6bf912dd1d295c38e5f830bac8b41c3f536fb5",
+    "script_sha256": "b41a311cc3d4ae4849ac50e5afa98016b174dc3b31e42963a645f16bad844c99"
+  },
+  "analysis_code": "import collections, json, random, statistics\nfrom vs import corpus, ivtff\nALPHA=set('acdefghiklmnopqrsty')\ndef key(p):return p.meta.get('Q'),p.meta.get('B')\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=ALPHA for w in l.words)\ntrain,ev=corpus.split_pages('practice','zl');used={key(p) for p in ev}\nchoices=sorted({key(p) for p in train if all(key(p)) and key(p) not in used});random.Random(774005).shuffle(choices);selected=set(choices[:len(choices)//2]);chosen_ids={p.id for p in train if key(p) in selected}\nsource={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in chosen_ids] for t in ('zl','it')}\nby={t:{l.id:l.words for p in source[t] for l in p.lines if ok(l)} for t in source}; common=set(by['zl']) & set(by['it'])\npages={t:[(p.id,key(p),[(l.n,by[t][l.id]) if l.id in common else None for l in p.lines]) for p in source[t] if any(l.id in common for l in p.lines)] for t in source}\ndef stat(ps):\n total=pairs=0\n for _,_,pg in ps:\n  for a,b in zip(pg,pg[1:]):\n   if a is not None and b is not None and b[0]==a[0]+1:pairs+=1;total+=int(a[1][-1]==b[1][0])\n return {'pairs':pairs,'shared':total,'mean':total/pairs if pairs else None}\ndef shuffle(ps,r,matched):\n out=[]\n for pid,physical,pg in ps:\n  groups=collections.defaultdict(list)\n  for i,v in enumerate(pg):\n   if v is not None:groups[(len(v[1])-1)//5 if matched else 0].append(i)\n  repl=pg[:]\n  for ix in groups.values():\n   vals=[pg[i][1] for i in ix];r.shuffle(vals)\n   for i,v in zip(ix,vals):repl[i]=(pg[i][0],v)\n  out.append((pid,physical,repl))\n return out\nout={'selection':{'groups_chosen':sorted(selected),'groups_total':len(choices),'page_ids':sorted(chosen_ids),'common_lines':len(common),'rule':'physical Q/B groups containing any practice-evaluation page are excluded; seed 774005 samples half of remaining groups','nulls':'within-page eligible lines shuffled across eligible slots, either unrestricted or within word-count bins 1-5,6-10,...','permutations':999},'witnesses':{}}\nfor t,ps in pages.items():\n obs=stat(ps);out['witnesses'][t]={'pages':len(ps),'physical_groups':len({p[1] for p in ps}),'observed':obs}\n for matched in (False,True):\n  r=random.Random(978110+int(matched));values=[stat(shuffle(ps,r,matched))['mean'] for _ in range(999)]\n  out['witnesses'][t]['word_count_bin' if matched else 'unrestricted']={'mean':statistics.mean(values),'min':min(values),'max':max(values),'p_upper':(1+sum(v>=obs['mean']-1e-14 for v in values))/1000,'p_lower':(1+sum(v<=obs['mean']+1e-14 for v in values))/1000}\nprint(json.dumps(out,indent=2))\n",
+  "analysis_output": {
+    "selection": {
+      "groups_chosen": [
+        [
+          "A",
+          "4"
+        ],
+        [
+          "B",
+          "2"
+        ],
+        [
+          "C",
+          "1"
+        ],
+        [
+          "D",
+          "1"
+        ],
+        [
+          "D",
+          "2"
+        ],
+        [
+          "E",
+          "1"
+        ],
+        [
+          "F",
+          "3"
+        ],
+        [
+          "M",
+          "1"
+        ],
+        [
+          "M",
+          "5"
+        ],
+        [
+          "Q",
+          "1"
+        ],
+        [
+          "S",
+          "2"
+        ],
+        [
+          "T",
+          "1"
+        ]
+      ],
+      "groups_total": 25,
+      "page_ids": [
+        "f100r",
+        "f100v",
+        "f101r",
+        "f101v",
+        "f103r",
+        "f103v",
+        "f10r",
+        "f10v",
+        "f116r",
+        "f116v",
+        "f15r",
+        "f15v",
+        "f17r",
+        "f17v",
+        "f24r",
+        "f24v",
+        "f25r",
+        "f25v",
+        "f26r",
+        "f26v",
+        "f31r",
+        "f31v",
+        "f32r",
+        "f32v",
+        "f33r",
+        "f33v",
+        "f40r",
+        "f40v",
+        "f43r",
+        "f43v",
+        "f46r",
+        "f46v",
+        "f4r",
+        "f4v",
+        "f5r",
+        "f5v",
+        "f75r",
+        "f75v",
+        "f79r",
+        "f79v",
+        "f80r",
+        "f80v",
+        "f84r",
+        "f84v",
+        "f93r",
+        "f93v",
+        "f96r",
+        "f96v"
+      ],
+      "common_lines": 882,
+      "rule": "physical Q/B groups containing any practice-evaluation page are excluded; seed 774005 samples half of remaining groups",
+      "nulls": "within-page eligible lines shuffled across eligible slots, either unrestricted or within word-count bins 1-5,6-10,...",
+      "permutations": 999
+    },
+    "witnesses": {
+      "zl": {
+        "pages": 46,
+        "physical_groups": 12,
+        "observed": {
+          "pairs": 785,
+          "shared": 2,
+          "mean": 0.0025477707006369425
+        },
+        "unrestricted": {
+          "mean": 0.0026459580599707986,
+          "min": 0.0,
+          "max": 0.01019108280254777,
+          "p_upper": 0.621,
+          "p_lower": 0.658
+        },
+        "word_count_bin": {
+          "mean": 0.0027211925301097277,
+          "min": 0.0,
+          "max": 0.01019108280254777,
+          "p_upper": 0.64,
+          "p_lower": 0.629
+        }
+      },
+      "it": {
+        "pages": 46,
+        "physical_groups": 12,
+        "observed": {
+          "pairs": 785,
+          "shared": 2,
+          "mean": 0.0025477707006369425
+        },
+        "unrestricted": {
+          "mean": 0.002597501960559285,
+          "min": 0.0,
+          "max": 0.01019108280254777,
+          "p_upper": 0.611,
+          "p_lower": 0.662
+        },
+        "word_count_bin": {
+          "mean": 0.0026956893198931413,
+          "min": 0.0,
+          "max": 0.008917197452229299,
+          "p_upper": 0.629,
+          "p_lower": 0.652
+        }
+      }
+    }
+  }
+}

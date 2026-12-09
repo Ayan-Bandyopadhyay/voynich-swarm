@@ -217,7 +217,17 @@ def fact_attack(fact_id, lines, split, fact_item=None, cut="tokens", first_lines
     if "spec" in fact_item["detail"]:
         from . import dsl
         spec = fact_item["detail"]["spec"]
-        real, got = dsl.evaluate(spec, ev), dsl.evaluate(spec, fake)
+        real = dsl.evaluate(spec, ev, train)
+        try:
+            got = dsl.evaluate(spec, fake, train)
+        except dsl.SpecError as ex:
+            # The fact is defined on the manuscript (it was measured there) but not on this text: too
+            # few of the words it counts, or nothing for its null to shuffle. That is the synthetic
+            # text failing to reproduce the fact, not a fault of the scorer.
+            return {"attack": "fact", "target": fact_id, "real": {"pass": real["pass"], "value": real["value"]},
+                    "synthetic": {"pass": False, "value": None, "undefined": str(ex)[:200]},
+                    "shared_type_share": round(shared, 3), "cut": cut, "success": False,
+                    "why": "the fact cannot be measured on the synthetic text, so the text does not reproduce it"}
     else:
         m, prm = fact_item["detail"]["metric"], fact_item["detail"]["params"]
         real = facts.METRICS[m](train, ev, **prm)
@@ -257,6 +267,36 @@ def run_attack(spec, split):
         return {"attack": "claim", "target": spec["key"].get("id"), "claimant": spec.get("claimant"),
                 "verdict": r["verdict"], "failed": r["failed"], "success": r["verdict"] == "FAIL"}
     raise SystemExit("attack must be key, fact, generator or claim")
+
+
+def best_generator(attacks=None):
+    """The meaningless whole-book generator on the record that reproduces the most established
+    facts (ties: the earlier one), as its registry item, or None. Invented-language and
+    enciphered-language tests are not generators of meaningless text and are left out."""
+    from . import registry
+    attacks = registry.read("attack") if attacks is None else attacks
+    facts = {i["id"] for i in registry.read("fact") if i["verdict"] == "ESTABLISHED"}
+    best = None
+    for a in attacks:
+        d, sub = a.get("detail") or {}, (a.get("submitted") or {}).get("attack.json") or {}
+        if d.get("attack") != "generator" or d.get("hypothesis") in ("invented_language", "enciphered_language") or not sub.get("lines"):
+            continue
+        n = sum(1 for k, v in (d.get("per_fact") or {}).items() if v and k in facts)
+        if best is None or n > best[0]:
+            best = (n, a)
+    return best[1] if best else None
+
+
+def against_best_generator(fact_item, split):
+    """Run the best generator on the record against one new fact, as an attack on it would be run.
+    Only the outcome is returned (no hidden values): {"attack": id, "reproduced": bool} or None."""
+    g = best_generator()
+    if g is None:
+        return None
+    sub = g["submitted"]["attack.json"]
+    r = fact_attack(fact_item["id"], sub["lines"], split, fact_item, cut=sub.get("cut", "lines"),
+                    first_lines=sub.get("first_lines"))
+    return {"attack": g["id"], "reproduced": bool(r.get("success")) and not r.get("refused")}
 
 
 def generator_test(lines, split, cut="lines", facts_on_record=None, first_lines=None):

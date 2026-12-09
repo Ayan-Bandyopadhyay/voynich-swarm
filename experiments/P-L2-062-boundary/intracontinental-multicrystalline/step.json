@@ -1,0 +1,491 @@
+{
+  "title": "Exact boundary-token repetition in historical and Voynich lines",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "As a distinct exploratory endpoint from whole-line vocabulary overlap, count adjacent eligible line pairs where the preceding line's last normalized token equals the next line's first, preserving the original page and empty-line boundaries of PRs #1152 and #1161. In the ZL/IT practice-evaluation sample, exact boundary repeats are 1/537 and 3/537 pairs; length-binned within-page line shuffling gives mean rates 0.002293 and 0.002722, with lower/upper add-one Monte Carlo tails 0.646/0.736 and 0.950/0.158. A1 and Gr1 give 0/850 and 4/3668 versus null rates 0.007717 and 0.013421, with lower tails 0.003 and 0.001. Earlier Er1 and B1 give 1/251 and 1/363 versus 0.016857 and 0.013576, lower tails 0.054 and 0.036. Both tails, unstratified nulls and raw counts are recorded for all six samples. An additional top-25 exclusion analysis changes the endpoint to the last or first remaining token, which need not be physically at the line boundary and must not be interpreted as the same endpoint; the excluded-type lists and counts are included. This test was chosen after the earlier overlap analyses, both tails and multiple manuscripts were inspected, counts are tiny, and p values are exploratory and unadjusted. Natural recipe controls use a normalized body-order TEI parser with edited expansions and ASCII tokenization, so line-split words, marginal additions, headings, digit-only material and transcription conventions may affect endpoints. ZL and IT share pages and the physical groups are not independent; page shuffling does not control sentence structure or topic. This is no evidence of meaning, a universal reference distribution or hidden-page behavior.",
+  "check": "Verify CoReMA source hashes, save analysis_code to /tmp/voy_corema_boundary.py, and run PYTHONPATH=. python3 /tmp/voy_corema_boundary.py. Inspect TEI physical line endings and word splits against scans, compare original and filtered endpoint definitions, correct for the exploratory family of comparisons, and repeat on independently chosen and consistently normalized manuscripts.",
+  "sources": {
+    "editorial_declaration": "https://gams.uni-graz.at/o:corema.editorialdec",
+    "A1": {
+      "url": "https://gams.uni-graz.at/o:corema.a1/TEI_SOURCE",
+      "sha256": "25e99ea57a8704bc6a8d7f25f92ef91ebe00c74c55279febc648728c4ad8226a"
+    },
+    "Gr1": {
+      "url": "https://gams.uni-graz.at/o:corema.gr1/TEI_SOURCE",
+      "sha256": "166f3e8ac537bdee833ca82b04fc005e0a3654c0ee7d54f5fb7bc2055aae96f9"
+    },
+    "Er1": {
+      "url": "https://gams.uni-graz.at/o:corema.er1/TEI_SOURCE",
+      "sha256": "ca3a865332d40b7138adb1705b785cfbd345db23886e1370073a3729bbdb0cff"
+    },
+    "B1": {
+      "url": "https://gams.uni-graz.at/o:corema.b1/TEI_SOURCE",
+      "sha256": "f0ff2299af952cb9ae1f71fb81cf2adb6dc6434a28f2276c5492b7391c8ca4393"
+    },
+    "prior": [
+      "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1152",
+      "https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/1161"
+    ],
+    "script_sha256": "271068bd92febfa9467f0353dd010dd5dba2bd36a4df2524eec8a37fe879b8aa"
+  },
+  "analysis_code": "import collections,hashlib,json,random,re,statistics,unicodedata,xml.etree.ElementTree as ET\nfrom vs import corpus,ivtff\nA=set('acdefghiklmnopqrsty')\n\ndef normalize(s):\n s=unicodedata.normalize('NFKD',s.lower())\n return re.findall(r'[a-z]+',''.join(c for c in s if not unicodedata.combining(c)))\n\ndef tei_pages(path):\n root=ET.parse(path).getroot().find('.//{*}text/{*}body'); pages=[];page=[];buffer=[]\n def flush():\n  if buffer:\n   words=normalize(''.join(buffer));page.append(words if words else None);buffer.clear()\n def walk(e):\n  nonlocal page\n  t=e.tag.rsplit('}',1)[-1]\n  if t=='pb':\n   flush()\n   if page:pages.append(page)\n   page=[]\n  elif t=='cb':flush();page.append(None)\n  elif t=='lb':flush()\n  elif t in {'note','am','del','metamark','ptr','listTranspose','transpose'}:return\n  else:\n   if e.text:buffer.append(e.text)\n   for c in e:\n    walk(c)\n    if c.tail:buffer.append(c.tail)\n walk(root);flush()\n if page:pages.append(page)\n return pages\n\ndef vms_pages():\n by={};source={}\n for t in ('zl','it'):\n  ps=corpus.split_pages('practice',t)[1];source[t]=ps\n  by[t]={l.id:l.words for p in ps for l in p.lines if l.unit=='P' and all(not ivtff.uncertain(w) and set(w)<=A for w in l.words)}\n ids=set(by['zl'])&set(by['it'])\n return {t:[[(by[t].get(l.id) if l.id in ids else None) for l in p.lines] for p in source[t] if any(l.id in ids for l in p.lines)] for t in by}\n\ndef stat(pages):\n pairs=[(a,b) for pg in pages for a,b in zip(pg,pg[1:]) if a and b]\n hits=sum(a[-1]==b[0] for a,b in pairs)\n return {'pages':sum(any(l for l in p) for p in pages),'pairs':len(pairs),'exact_boundary_repeats':hits,'boundary_repeat_rate':hits/len(pairs)}\n\ndef shuffle(pages,rng,stratified):\n out=[]\n for page in pages:\n  vals=collections.defaultdict(list)\n  for line in page:\n   if line: vals[(min((len(line)-1)//5,4) if stratified else 0)].append(line)\n  for v in vals.values():rng.shuffle(v)\n  pos=collections.Counter();new=[]\n  for line in page:\n   if not line:new.append(None);continue\n   k=min((len(line)-1)//5,4) if stratified else 0\n   new.append(vals[k][pos[k]]);pos[k]+=1\n  out.append(new)\n return out\n\ndef measure(pages):\n obs=stat(pages); out={'observed':obs}\n for strat in (False,True):\n  rng=random.Random(2911062); sims=[stat(shuffle(pages,rng,strat))['boundary_repeat_rate'] for _ in range(999)]\n  out['length_bin_null' if strat else 'page_line_null']={'mean':statistics.mean(sims),'min':min(sims),'max':max(sims),'p_upper':(1+sum(x>=obs['boundary_repeat_rate'] for x in sims))/1000,'p_lower':(1+sum(x<=obs['boundary_repeat_rate'] for x in sims))/1000}\n return out\n\n\ndef omit_common(pages,k):\n counts=collections.Counter(w for pg in pages for line in pg if line for w in line)\n excluded=sorted(counts,key=lambda w:(-counts[w],w))[:k]\n reject=set(excluded)\n out=[[(list(w for w in line if w not in reject) or None) if line else None for line in pg] for pg in pages]\n return out,excluded\n\n\nv=vms_pages();v.update({name:tei_pages('/tmp/corema_'+name+'.xml') for name in ('a1','gr1','er1','b1')})\nout={}\nfor name,pages in v.items():\n for k in (0,25):\n  trimmed,excluded=omit_common(pages,k)\n  out[name+'_omit_'+str(k)]={'excluded':excluded,'metrics':measure(trimmed)}\nprint(json.dumps(out,indent=2))\n",
+  "analysis_output": {
+    "zl_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 31,
+          "pairs": 537,
+          "exact_boundary_repeats": 1,
+          "boundary_repeat_rate": 0.00186219739292365
+        },
+        "page_line_null": {
+          "mean": 0.002225689376527365,
+          "min": 0.0,
+          "max": 0.0111731843575419,
+          "p_upper": 0.746,
+          "p_lower": 0.663
+        },
+        "length_bin_null": {
+          "mean": 0.0022927955888849745,
+          "min": 0.0,
+          "max": 0.00931098696461825,
+          "p_upper": 0.736,
+          "p_lower": 0.646
+        }
+      }
+    },
+    "zl_omit_25": {
+      "excluded": [
+        "daiin",
+        "chedy",
+        "ol",
+        "shedy",
+        "aiin",
+        "chol",
+        "qokain",
+        "chey",
+        "ar",
+        "qokedy",
+        "y",
+        "or",
+        "dar",
+        "shey",
+        "qokaiin",
+        "dal",
+        "dy",
+        "okaiin",
+        "qokal",
+        "s",
+        "al",
+        "qokeey",
+        "shol",
+        "dain",
+        "l"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 31,
+          "pairs": 537,
+          "exact_boundary_repeats": 3,
+          "boundary_repeat_rate": 0.00558659217877095
+        },
+        "page_line_null": {
+          "mean": 0.0013570367387872044,
+          "min": 0.0,
+          "max": 0.00931098696461825,
+          "p_upper": 0.034,
+          "p_lower": 0.995
+        },
+        "length_bin_null": {
+          "mean": 0.001336532062789046,
+          "min": 0.0,
+          "max": 0.00931098696461825,
+          "p_upper": 0.03,
+          "p_lower": 0.993
+        }
+      }
+    },
+    "it_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 31,
+          "pairs": 537,
+          "exact_boundary_repeats": 3,
+          "boundary_repeat_rate": 0.00558659217877095
+        },
+        "page_line_null": {
+          "mean": 0.002527667332136606,
+          "min": 0.0,
+          "max": 0.0111731843575419,
+          "p_upper": 0.145,
+          "p_lower": 0.973
+        },
+        "length_bin_null": {
+          "mean": 0.002721529723391921,
+          "min": 0.0,
+          "max": 0.0111731843575419,
+          "p_upper": 0.158,
+          "p_lower": 0.95
+        }
+      }
+    },
+    "it_omit_25": {
+      "excluded": [
+        "daiin",
+        "chedy",
+        "ol",
+        "shedy",
+        "chol",
+        "chey",
+        "qokain",
+        "aiin",
+        "qokedy",
+        "ar",
+        "dal",
+        "dar",
+        "shey",
+        "or",
+        "qokaiin",
+        "dy",
+        "okaiin",
+        "qokal",
+        "qokeey",
+        "shol",
+        "al",
+        "dain",
+        "okain",
+        "s",
+        "cheol"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 31,
+          "pairs": 535,
+          "exact_boundary_repeats": 3,
+          "boundary_repeat_rate": 0.005607476635514018
+        },
+        "page_line_null": {
+          "mean": 0.0012030722311096144,
+          "min": 0.0,
+          "max": 0.007476635514018692,
+          "p_upper": 0.018,
+          "p_lower": 0.998
+        },
+        "length_bin_null": {
+          "mean": 0.0010197113000851318,
+          "min": 0.0,
+          "max": 0.005607476635514018,
+          "p_upper": 0.018,
+          "p_lower": 1.0
+        }
+      }
+    },
+    "a1_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 24,
+          "pairs": 850,
+          "exact_boundary_repeats": 0,
+          "boundary_repeat_rate": 0.0
+        },
+        "page_line_null": {
+          "mean": 0.007785432491314844,
+          "min": 0.0,
+          "max": 0.01764705882352941,
+          "p_upper": 1.0,
+          "p_lower": 0.002
+        },
+        "length_bin_null": {
+          "mean": 0.007717128893599482,
+          "min": 0.0,
+          "max": 0.01764705882352941,
+          "p_upper": 1.0,
+          "p_lower": 0.003
+        }
+      }
+    },
+    "a1_omit_25": {
+      "excluded": [
+        "vnd",
+        "die",
+        "in",
+        "et",
+        "das",
+        "sie",
+        "den",
+        "ist",
+        "ein",
+        "dem",
+        "es",
+        "sein",
+        "der",
+        "so",
+        "zu",
+        "est",
+        "man",
+        "oder",
+        "nit",
+        "von",
+        "gut",
+        "essenn",
+        "macht",
+        "mit",
+        "do"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 24,
+          "pairs": 850,
+          "exact_boundary_repeats": 1,
+          "boundary_repeat_rate": 0.001176470588235294
+        },
+        "page_line_null": {
+          "mean": 0.0037296119649060824,
+          "min": 0.0,
+          "max": 0.011764705882352941,
+          "p_upper": 0.959,
+          "p_lower": 0.172
+        },
+        "length_bin_null": {
+          "mean": 0.003565918860036507,
+          "min": 0.0,
+          "max": 0.009411764705882352,
+          "p_upper": 0.962,
+          "p_lower": 0.178
+        }
+      }
+    },
+    "gr1_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 168,
+          "pairs": 3668,
+          "exact_boundary_repeats": 4,
+          "boundary_repeat_rate": 0.0010905125408942203
+        },
+        "page_line_null": {
+          "mean": 0.01317839104098646,
+          "min": 0.008451472191930208,
+          "max": 0.01935659760087241,
+          "p_upper": 1.0,
+          "p_lower": 0.001
+        },
+        "length_bin_null": {
+          "mean": 0.013420727161185177,
+          "min": 0.008178844056706653,
+          "max": 0.019083969465648856,
+          "p_upper": 1.0,
+          "p_lower": 0.001
+        }
+      }
+    },
+    "gr1_omit_25": {
+      "excluded": [
+        "vnd",
+        "ein",
+        "in",
+        "das",
+        "es",
+        "dar",
+        "so",
+        "mit",
+        "nym",
+        "sy",
+        "dy",
+        "dw",
+        "von",
+        "item",
+        "den",
+        "czw",
+        "die",
+        "ain",
+        "auff",
+        "mach",
+        "an",
+        "dan",
+        "der",
+        "machen",
+        "thue"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 168,
+          "pairs": 3664,
+          "exact_boundary_repeats": 11,
+          "boundary_repeat_rate": 0.003002183406113537
+        },
+        "page_line_null": {
+          "mean": 0.004428555192747333,
+          "min": 0.001910480349344978,
+          "max": 0.007914847161572052,
+          "p_upper": 0.935,
+          "p_lower": 0.103
+        },
+        "length_bin_null": {
+          "mean": 0.004425550004152624,
+          "min": 0.0016375545851528383,
+          "max": 0.007914847161572052,
+          "p_upper": 0.946,
+          "p_lower": 0.103
+        }
+      }
+    },
+    "er1_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 8,
+          "pairs": 251,
+          "exact_boundary_repeats": 1,
+          "boundary_repeat_rate": 0.00398406374501992
+        },
+        "page_line_null": {
+          "mean": 0.016554403008586276,
+          "min": 0.0,
+          "max": 0.04780876494023904,
+          "p_upper": 0.99,
+          "p_lower": 0.069
+        },
+        "length_bin_null": {
+          "mean": 0.01685749494514435,
+          "min": 0.0,
+          "max": 0.043824701195219126,
+          "p_upper": 0.994,
+          "p_lower": 0.054
+        }
+      }
+    },
+    "er1_omit_25": {
+      "excluded": [
+        "vnd",
+        "ain",
+        "das",
+        "inn",
+        "es",
+        "nim",
+        "die",
+        "sy",
+        "mit",
+        "von",
+        "den",
+        "in",
+        "an",
+        "so",
+        "der",
+        "einem",
+        "oder",
+        "dar",
+        "wol",
+        "mach",
+        "ein",
+        "man",
+        "als",
+        "two",
+        "ayr"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 8,
+          "pairs": 251,
+          "exact_boundary_repeats": 2,
+          "boundary_repeat_rate": 0.00796812749003984
+        },
+        "page_line_null": {
+          "mean": 0.003485557270417828,
+          "min": 0.0,
+          "max": 0.0199203187250996,
+          "p_upper": 0.22,
+          "p_lower": 0.943
+        },
+        "length_bin_null": {
+          "mean": 0.003621151031509597,
+          "min": 0.0,
+          "max": 0.0199203187250996,
+          "p_upper": 0.23,
+          "p_lower": 0.938
+        }
+      }
+    },
+    "b1_omit_0": {
+      "excluded": [],
+      "metrics": {
+        "observed": {
+          "pages": 20,
+          "pairs": 363,
+          "exact_boundary_repeats": 1,
+          "boundary_repeat_rate": 0.0027548209366391185
+        },
+        "page_line_null": {
+          "mean": 0.013638983335953033,
+          "min": 0.0,
+          "max": 0.03305785123966942,
+          "p_upper": 0.997,
+          "p_lower": 0.033
+        },
+        "length_bin_null": {
+          "mean": 0.013575559030104486,
+          "min": 0.0,
+          "max": 0.030303030303030304,
+          "p_upper": 0.996,
+          "p_lower": 0.036
+        }
+      }
+    },
+    "b1_omit_25": {
+      "excluded": [
+        "vnd",
+        "isz",
+        "ein",
+        "so",
+        "in",
+        "die",
+        "du",
+        "mit",
+        "nym",
+        "vnde",
+        "daz",
+        "dar",
+        "machen",
+        "sij",
+        "sie",
+        "wiltu",
+        "wol",
+        "von",
+        "adir",
+        "czu",
+        "das",
+        "als",
+        "sude",
+        "den",
+        "einen"
+      ],
+      "metrics": {
+        "observed": {
+          "pages": 20,
+          "pairs": 360,
+          "exact_boundary_repeats": 1,
+          "boundary_repeat_rate": 0.002777777777777778
+        },
+        "page_line_null": {
+          "mean": 0.004629629629629629,
+          "min": 0.0,
+          "max": 0.019444444444444445,
+          "p_upper": 0.818,
+          "p_lower": 0.51
+        },
+        "length_bin_null": {
+          "mean": 0.0045990434879323765,
+          "min": 0.0,
+          "max": 0.019444444444444445,
+          "p_upper": 0.815,
+          "p_lower": 0.489
+        }
+      }
+    }
+  }
+}

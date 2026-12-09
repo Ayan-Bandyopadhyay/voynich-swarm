@@ -1,0 +1,26 @@
+{
+  "title": "Categorical Naive Bayes Model of Morphological Slot Dynamics in the Voynich Manuscript: A Rigorous Attribute-Tagging Architecture and Corpus Audit",
+  "authors": "Denis Ricardo Tavares Ferreira",
+  "year": 2026,
+  "url": "https://aixiv.science/abs/aixiv.261018.000001",
+  "summary": "The v1.3 preprint classifies illustration-defined sections with a 16-slot representation and reports Markov controls. A preliminary audit of the linked repository identifies English illustration words in its published corpus, creating an important potential section-label leakage route; the reported results require reconstruction on a verified transcription.",
+  "established": [
+    "The paper reports 80.44% leave-one-folio-out section classification with its 16-slot model, versus 82.67% for bag-of-slots, 84.89% for bag-of-words, 85.78% for character n-grams and 72% for random-slot projection. The same corpus was used for choosing slot dimensionality, and classification of illustration-defined sections is not a semantic decipherment.",
+    "The author reports a Markov null comparison with 1,000 simulations and treats its result as evidence against the tested stochastic baseline; that does not exclude other nonlanguage generators. The paper attributes unusually confident section classifications at f96v and f26v to codicological or local functional distinctions, interpretations that need independent validation.",
+    "Independent repository audit: at commit f118efe6ac6be4009b0ebfc3752d97d55a7b6c37, voynich_corpus.json has SHA-256 a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669 and 131,397 listed tokens. English token plant appears 3,806 times in Botanical, 765 in Pharmaceutical and 8 in Astronomical; figure appears 1,183 times in Biological and 20 in Cosmological. In the same commit, the model training routine passes listed tokens to its parser without a metadata filter. These section-associated non-EVA strings could contaminate section classification; the audit does not prove which exact file produced every reported metric."
+  ],
+  "open": [
+    {
+      "question": "How much of the reported section-classification accuracy survives removal of non-transcription annotations and source-verified IVTFF reconstruction?",
+      "front": "L1",
+      "check": "Freeze the published classifier and splits, rebuild from pinned independent IVTFF transcription without English metadata, and compare accuracy and confusion matrices against a metadata-only classifier with physical-bifolio-grouped folds."
+    },
+    {
+      "question": "Can the reported Markov null result be reconstructed on verified tokens with a clearly defined empirical p-value and position-aware controls?",
+      "front": "G",
+      "check": "Pin exact code and input, reproduce simulation distributions, report exceedance counts and Monte Carlo uncertainty, and compare prespecified positional and copying generators."
+    }
+  ],
+  "audit_url": "https://raw.githubusercontent.com/dricardoferreira/voynich-naive-bayes-model/f118efe6ac6be4009b0ebfc3752d97d55a7b6c37/voynich_corpus.json",
+  "audit_sha256": "a2809c01fa71da2680b0504b5d4965e82cef2b50efa3d537d1adfaf09ecf1669"
+}

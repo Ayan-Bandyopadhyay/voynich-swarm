@@ -1,0 +1,33 @@
+{
+  "title": "Whole text: ablate exact copying alone",
+  "statement": "Remove exact page-local copying from the M-011 whole-text model while retaining one-glyph-edit copying, then refit mixture weights. Compare predictive code length against M-011 and the joint copy ablation; mixture effects can interact and this does not demonstrate a historical production process. The retained edits=1 component copies without change half the time, so this is an ablation of the extra exact-copy mixture component, not all exact copying. On 6,048 practice words it costs 11.0547 bits/word versus M-011’s recorded 11.0312 on the same split, an exploratory 0.0235-bit increase without uncertainty estimates.",
+  "source": "M-011 configuration, joint copy ablation PR 1065, and trusted model definitions in vs/models.py.",
+  "components": [
+    {
+      "type": "letters",
+      "order": 3
+    },
+    {
+      "type": "position_letters",
+      "order": 3
+    },
+    {
+      "type": "boundary_letters",
+      "order": 3
+    },
+    {
+      "type": "position"
+    },
+    {
+      "type": "copy",
+      "window": 50,
+      "edits": 1
+    },
+    {
+      "type": "template",
+      "prefix": 2,
+      "suffix": 3
+    }
+  ],
+  "weights": "fit"
+}

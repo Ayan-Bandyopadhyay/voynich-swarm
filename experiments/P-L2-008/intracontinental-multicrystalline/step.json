@@ -1,0 +1,178 @@
+{
+  "title": "Recount matched-hand training support by physical bifolio",
+  "program": "L2",
+  "on_path": false,
+  "hard": false,
+  "statement": "Reproduce P-L2-008 from https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/570: the embedded plan and layout script reproduce the archived layout JSON SHA-256 bb143baa728f9141206a1b7188f17e83a2429af5afbd971d28892d7a3e7af970; its control script reproduces control JSON SHA-256 a766622d4805a199db3a6c0c7586091088a9273b06b84d17cb6bcfb3f1408c3f. The two public evaluation hand-2/hand-5 candidate pairs are f50v\u2013f41r and f50v\u2013f66v, so they already share f50v. Recount the prior quire-excluded training support using both the pinned ZL Q:B metadata and independently parsed pinned LSI Bifolio annotations (SHA-256 3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa). For f50v\u2013f41r, hand 2 has six eligible training folios on three bifolia and hand 5 has one folio on one bifolium. For f50v\u2013f66v, hand 2 has eight folios on four bifolia; hand 5 has f41 and f48, but these are the same physical bifolium F:1. Thus neither candidate satisfies a prospective minimum of two distinct training bifolia per hand, even though the second satisfied the prior minimum of two numbered folios. Under that stricter support rule there are zero eligible pairs, not an accuracy estimate; the earlier synthetic diagnostic remains a diagnostic of its original folio-count rule. This is a metadata audit, not a new hand classifier or hidden-page test. The physical grouping comes from transcription annotations and should be checked against scans; data are sparse and hand and quire remain confounded.",
+  "check": "Reproduce the prior layout and control hashes, the included LSI/Q:B grouping audit and the zero-pair conclusion. Independently validate physical-sheet annotations, obtain at least two training bifolia per hand plus disjoint matched test bifolia, and predefine section, quire and sample-length controls before reporting hand-classification accuracy.",
+  "analysis_code": "import json,re,collections,hashlib,sys\nlayout=json.load(open(sys.argv[1]));raw=open(sys.argv[2],'rb').read();text=raw.decode('latin1');pairs=sorted({tuple(sorted(x)) for x in re.findall(r'Bifolio:\\s+\\S+\\s*=\\s*(f\\d+)\\s*\\+\\s*(f\\d+)',text)});mp={}\nfor a,b in pairs:\n for v in (a,b):\n  if v in mp and mp[v]!=(a,b):raise ValueError(v)\n  mp[v]=(a,b)\ntrain=layout['public_practice_training'];targets=layout['matches']['local']['2-5']['pair_details'];out=[]\nfor target in targets:\n excluded=set(target['quires']);row={'pages':target['pages'],'excluded_quires':sorted(excluded),'hands':{}}\n for hand in ('2','5'):\n  use=[x for x in train if x['hand']==hand and x['quire'] not in excluded];folios=sorted({x['folio'] for x in use}); sheets=sorted({mp[f] for f in folios});q_b=sorted({(x['quire'],x['bifolio']) for x in use});row['hands'][hand]={'pages':len(use),'folios':folios,'sheets':sheets,'q_b':q_b,'folio_count':len(folios),'sheet_count':len(sheets)}\n row['two_folios_each']=all(v['folio_count']>=2 for v in row['hands'].values());row['two_sheets_each']=all(v['sheet_count']>=2 for v in row['hands'].values());out.append(row)\nprint(json.dumps({'layout_sha256':hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest(),'lsi_sha256':hashlib.sha256(raw).hexdigest(),'pairs':out},indent=2))\n",
+  "analysis_output": {
+    "layout_sha256": "bb143baa728f9141206a1b7188f17e83a2429af5afbd971d28892d7a3e7af970",
+    "lsi_sha256": "3f3f2af18cde10efe75c582f49b07b651c3397022fcbfa5854fecc424c121afa",
+    "pairs": [
+      {
+        "pages": [
+          "f50v",
+          "f41r"
+        ],
+        "excluded_quires": [
+          "F",
+          "G"
+        ],
+        "hands": {
+          "2": {
+            "pages": 12,
+            "folios": [
+              "f26",
+              "f31",
+              "f33",
+              "f34",
+              "f39",
+              "f40"
+            ],
+            "sheets": [
+              [
+                "f26",
+                "f31"
+              ],
+              [
+                "f33",
+                "f40"
+              ],
+              [
+                "f34",
+                "f39"
+              ]
+            ],
+            "q_b": [
+              [
+                "D",
+                "2"
+              ],
+              [
+                "E",
+                "1"
+              ],
+              [
+                "E",
+                "2"
+              ]
+            ],
+            "folio_count": 6,
+            "sheet_count": 3
+          },
+          "5": {
+            "pages": 1,
+            "folios": [
+              "f57"
+            ],
+            "sheets": [
+              [
+                "f57",
+                "f66"
+              ]
+            ],
+            "q_b": [
+              [
+                "H",
+                "1"
+              ]
+            ],
+            "folio_count": 1,
+            "sheet_count": 1
+          }
+        },
+        "two_folios_each": false,
+        "two_sheets_each": false
+      },
+      {
+        "pages": [
+          "f50v",
+          "f66v"
+        ],
+        "excluded_quires": [
+          "G",
+          "H"
+        ],
+        "hands": {
+          "2": {
+            "pages": 16,
+            "folios": [
+              "f26",
+              "f31",
+              "f33",
+              "f34",
+              "f39",
+              "f40",
+              "f43",
+              "f46"
+            ],
+            "sheets": [
+              [
+                "f26",
+                "f31"
+              ],
+              [
+                "f33",
+                "f40"
+              ],
+              [
+                "f34",
+                "f39"
+              ],
+              [
+                "f43",
+                "f46"
+              ]
+            ],
+            "q_b": [
+              [
+                "D",
+                "2"
+              ],
+              [
+                "E",
+                "1"
+              ],
+              [
+                "E",
+                "2"
+              ],
+              [
+                "F",
+                "3"
+              ]
+            ],
+            "folio_count": 8,
+            "sheet_count": 4
+          },
+          "5": {
+            "pages": 3,
+            "folios": [
+              "f41",
+              "f48"
+            ],
+            "sheets": [
+              [
+                "f41",
+                "f48"
+              ]
+            ],
+            "q_b": [
+              [
+                "F",
+                "1"
+              ]
+            ],
+            "folio_count": 2,
+            "sheet_count": 1
+          }
+        },
+        "two_folios_each": true,
+        "two_sheets_each": false
+      }
+    ]
+  },
+  "prior_artifact": "experiments/P-L2-002/mubadala777/step.json",
+  "reproduce": "Extract plan.json, layout.py and control.py from the prior artifact, execute both from a pinned checkout to reproduce the stored hashes, then pass the generated layout.json and pinned LSI file to analysis_code."
+}

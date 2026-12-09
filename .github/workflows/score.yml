@@ -29,14 +29,28 @@ jobs:
         with: { ref: main, fetch-depth: 0, ssh-key: "${{ secrets.SCORER_DEPLOY_KEY }}" }   # record writes go through the deploy key, the only non-admin bypass of the main ruleset
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - uses: actions/cache@v4
-        with: { path: data/raw, key: "pins-${{ hashFiles('pins/sources.json') }}" }
-      - run: python3 -m vs fetch
+      # Restore and save separately: actions/cache@v4 saves only when the whole job succeeds, so a
+      # fetch that timed out part-way never cached anything and every run re-downloaded all pins.
+      # fetch skips files whose checksum already matches, so a partial cache is safe and carries progress.
+      - id: pins
+        uses: actions/cache/restore@v4
+        with:
+          path: data/raw
+          key: "pins-${{ hashFiles('pins/sources.json') }}-${{ github.run_id }}"
+          restore-keys: "pins-${{ hashFiles('pins/sources.json') }}-"
+      - id: fetch
+        run: python3 -m vs fetch
+      - uses: actions/cache/save@v4
+        # only when there is progress to keep: no cache existed yet, or this fetch got part-way
+        if: always() && (steps.fetch.outcome == 'failure' || (steps.fetch.outcome == 'success' && steps.pins.outputs.cache-matched-key == ''))
+        with:
+          path: data/raw
+          key: "pins-${{ hashFiles('pins/sources.json') }}-${{ github.run_id }}"
       - name: Score every open PR that has no verdict yet, oldest first
         run: |
           git config user.name "voynich-swarm-scorer"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           gh label create scored --color 245c52 2>/dev/null || true
-          for n in $(gh pr list --state open --json number,labels --jq '[.[] | select([.labels[].name] | index("scored") | not)] | sort_by(.number) | .[].number'); do
+          for n in $(gh pr list --state open --limit 1000 --json number,labels --jq '[.[] | select([.labels[].name] | index("scored") | not)] | sort_by(.number) | .[].number'); do
             bash tools/score_pr.sh "$n"
           done

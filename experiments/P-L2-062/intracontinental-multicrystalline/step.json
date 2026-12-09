@@ -1,0 +1,166 @@
+{
+  "title": "Adjacent-line overlap on physically disjoint public folios",
+  "program": "L2",
+  "hard": false,
+  "on_path": true,
+  "statement": "A partial follow-up to P-L2-062 selects a different public practice-training sample by excluding every parser Q/B physical group containing a practice-evaluation page, then sampling 12 of the remaining 25 groups with seed 774005. The prior pilot used practice-evaluation pages; this group exclusion makes the two page samples physically disjoint under the parser metadata. Require certain paragraph lines in the shared ZL/Takahashi eligible-locus set, retain excluded line slots, and count distinct shared word types for pairs of consecutive numbered adjacent lines. On 46 pages from 12 groups, both witnesses contribute 785 pairs: ZL has 485 shared-type occurrences (mean 0.61783), IT 489 (0.62293). Over 999 within-page shuffles of eligible whole lines, means are 0.49061 and 0.48004, with one-sided p=0.001 each. A stricter shuffle that moves lines only between within-page slots in the same word-count bin (1–5, 6–10, and so on) gives null means 0.51854 and 0.50793, both p=0.001. These are Monte Carlo lower bounds for these fixed nulls, not proof of a specific mechanism. Line-length bins are coarse and intact line shuffling does not control all section, vocabulary, physical-order or topic structure. The paired witnesses are not independent manuscripts. The analysis gives no new historical references, does not reproduce the prior pilot or the source paper’s exact repetition statistic, and uses public data; genre, normalization, frequency and length matching remain unaddressed. The parser metadata is a proxy for physical grouping, not a fresh collation audit.",
+  "check": "Run the included script at the pinned runtime; reproduce the P-L2-062 pilot and source paper statistic, audit the Q/B grouping, and add independently lineated period sources and frequency- and length-conditioned controls before generalizing to natural text or manuscript production.",
+  "reproduce": {
+    "runtime_commit": "09d2754de4227383e810d9087542e50feb4b3f57",
+    "setup": "Use the pinned inputs at the runtime commit, save code to run.py and run PYTHONPATH=. python3 run.py; the practice split is public and no hidden split is accessed.",
+    "code": "import collections, json, random, statistics\nfrom vs import corpus, ivtff\nALPHA=set('acdefghiklmnopqrsty')\ndef key(p):return p.meta.get('Q'),p.meta.get('B')\ndef ok(l):return l.unit=='P' and bool(l.words) and all(not ivtff.uncertain(w) and set(w)<=ALPHA for w in l.words)\ntrain,ev=corpus.split_pages('practice','zl');used={key(p) for p in ev}\nchoices=sorted({key(p) for p in train if all(key(p)) and key(p) not in used});random.Random(774005).shuffle(choices);selected=set(choices[:len(choices)//2]);chosen_ids={p.id for p in train if key(p) in selected}\nsource={t:[p for p in corpus.split_pages('practice',t)[0] if p.id in chosen_ids] for t in ('zl','it')}\nby={t:{l.id:l.words for p in source[t] for l in p.lines if ok(l)} for t in source}; common=set(by['zl']) & set(by['it'])\npages={t:[(p.id,key(p),[(l.n,by[t][l.id]) if l.id in common else None for l in p.lines]) for p in source[t] if any(l.id in common for l in p.lines)] for t in source}\ndef stat(ps):\n total=pairs=0\n for _,_,pg in ps:\n  for a,b in zip(pg,pg[1:]):\n   if a is not None and b is not None and b[0]==a[0]+1:pairs+=1;total+=len(set(a[1])&set(b[1]))\n return {'pairs':pairs,'shared':total,'mean':total/pairs if pairs else None}\ndef shuffle(ps,r,matched):\n out=[]\n for pid,physical,pg in ps:\n  groups=collections.defaultdict(list)\n  for i,v in enumerate(pg):\n   if v is not None:groups[(len(v[1])-1)//5 if matched else 0].append(i)\n  repl=pg[:]\n  for ix in groups.values():\n   vals=[pg[i][1] for i in ix];r.shuffle(vals)\n   for i,v in zip(ix,vals):repl[i]=(pg[i][0],v)\n  out.append((pid,physical,repl))\n return out\nout={'selection':{'groups_chosen':sorted(selected),'groups_total':len(choices),'page_ids':sorted(chosen_ids),'common_lines':len(common),'rule':'physical Q/B groups containing any practice-evaluation page are excluded; seed 774005 samples half of remaining groups','nulls':'within-page eligible lines shuffled across eligible slots, either unrestricted or within word-count bins 1-5,6-10,...','permutations':999},'witnesses':{}}\nfor t,ps in pages.items():\n obs=stat(ps);out['witnesses'][t]={'pages':len(ps),'physical_groups':len({p[1] for p in ps}),'observed':obs}\n for matched in (False,True):\n  r=random.Random(978110+int(matched));values=[stat(shuffle(ps,r,matched))['mean'] for _ in range(999)]\n  out['witnesses'][t]['word_count_bin' if matched else 'unrestricted']={'mean':statistics.mean(values),'min':min(values),'max':max(values),'p_upper':(1+sum(v>=obs['mean']-1e-14 for v in values))/1000}\nprint(json.dumps(out,indent=2))\n",
+    "output": {
+      "selection": {
+        "groups_chosen": [
+          [
+            "A",
+            "4"
+          ],
+          [
+            "B",
+            "2"
+          ],
+          [
+            "C",
+            "1"
+          ],
+          [
+            "D",
+            "1"
+          ],
+          [
+            "D",
+            "2"
+          ],
+          [
+            "E",
+            "1"
+          ],
+          [
+            "F",
+            "3"
+          ],
+          [
+            "M",
+            "1"
+          ],
+          [
+            "M",
+            "5"
+          ],
+          [
+            "Q",
+            "1"
+          ],
+          [
+            "S",
+            "2"
+          ],
+          [
+            "T",
+            "1"
+          ]
+        ],
+        "groups_total": 25,
+        "page_ids": [
+          "f100r",
+          "f100v",
+          "f101r",
+          "f101v",
+          "f103r",
+          "f103v",
+          "f10r",
+          "f10v",
+          "f116r",
+          "f116v",
+          "f15r",
+          "f15v",
+          "f17r",
+          "f17v",
+          "f24r",
+          "f24v",
+          "f25r",
+          "f25v",
+          "f26r",
+          "f26v",
+          "f31r",
+          "f31v",
+          "f32r",
+          "f32v",
+          "f33r",
+          "f33v",
+          "f40r",
+          "f40v",
+          "f43r",
+          "f43v",
+          "f46r",
+          "f46v",
+          "f4r",
+          "f4v",
+          "f5r",
+          "f5v",
+          "f75r",
+          "f75v",
+          "f79r",
+          "f79v",
+          "f80r",
+          "f80v",
+          "f84r",
+          "f84v",
+          "f93r",
+          "f93v",
+          "f96r",
+          "f96v"
+        ],
+        "common_lines": 882,
+        "rule": "physical Q/B groups containing any practice-evaluation page are excluded; seed 774005 samples half of remaining groups",
+        "nulls": "within-page eligible lines shuffled across eligible slots, either unrestricted or within word-count bins 1-5,6-10,...",
+        "permutations": 999
+      },
+      "witnesses": {
+        "zl": {
+          "pages": 46,
+          "physical_groups": 12,
+          "observed": {
+            "pairs": 785,
+            "shared": 485,
+            "mean": 0.6178343949044586
+          },
+          "unrestricted": {
+            "mean": 0.49061418106004095,
+            "min": 0.43312101910828027,
+            "max": 0.556687898089172,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.5185363707656702,
+            "min": 0.4585987261146497,
+            "max": 0.5987261146496815,
+            "p_upper": 0.001
+          }
+        },
+        "it": {
+          "pages": 46,
+          "physical_groups": 12,
+          "observed": {
+            "pairs": 785,
+            "shared": 489,
+            "mean": 0.6229299363057325
+          },
+          "unrestricted": {
+            "mean": 0.4800418252647552,
+            "min": 0.42165605095541403,
+            "max": 0.5452229299363057,
+            "p_upper": 0.001
+          },
+          "word_count_bin": {
+            "mean": 0.5079321359576137,
+            "min": 0.4484076433121019,
+            "max": 0.556687898089172,
+            "p_upper": 0.001
+          }
+        }
+      }
+    }
+  }
+}

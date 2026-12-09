@@ -1,0 +1,108 @@
+{
+  "title": "Reproduce matched-padding controls and the original support mismatch",
+  "program": "J",
+  "on_path": false,
+  "hard": false,
+  "statement": "Re-execute the prior P-J-050 artifact from https://github.com/Ayan-Bandyopadhyay/voynich-swarm/pull/848 on the four pinned German and French works, both directions. The extracted amended script SHA-256 is 09b4d37f1e15433ac2f91b875f59656c7e36d2776cde29a5854e3a12487a8ad9; its controls and all stored numerical comparison objects exactly match the prior amended results. The preliminary script SHA-256 is 2081c1b94080e3ff37c85e7f29f5bc96a160a300be2322e2a1e4f57ceb130aae and likewise reproduces its prior controls and comparison objects. The 18,278 exhaustive short-word round trips pass for all ten transformations, including repeated spaces. An additional independent wrapper checks every training and evaluation line in each of four work directions: decoding returns the source; lengths match within each four-mode expansion group; and, for the amended version, observed character alphabets match within each group. Identity/substitution and addB/substituted-addB predictive-bit totals agree at every order 0\u20138 with maximum absolute difference zero. The preliminary version\u2019s declared support matched but observed support differed in both expansion groups in all four directions, reproducing the reported need for the amendment. The prior protocol was recovered as a JSON object from the registry, not as the exact original serialized bytes; its previously published protocol-file hash therefore was not independently verified. The implementation handles only the explicitly specified suffix branch and does not establish the authors\u2019 unpublished full transformation rules. The works are fixed and paired, not independent repeated studies; there is no manuscript or hidden-page scoring.",
+  "check": "Extract the two scripts and protocol objects from the cited registry artifact, verify script and pinned-input hashes, run both versions, and execute the included wrapper against the archived step JSON. Recover the exact original protocol bytes and author transformation code before claiming byte-level or full alf/alfb replication; extend to independent works and report source-aware and output-normalized rates.",
+  "verification_code": "import json,random,sys\nimport matched_padding as m\nprior=json.load(open(sys.argv[1]))\namended=json.load(open('amended_results.json')); preliminary=json.load(open('preliminary_results.json'))\nout={'amended_equal':amended['comparisons']==prior['measurements']['comparisons'],'preliminary_equal':preliminary['comparisons']==prior['preliminary_measurements']['comparisons'],'amended_controls_equal':amended['controls']==prior['measurements']['controls'],'preliminary_controls_equal':preliminary['controls']==prior['preliminary_measurements']['controls'],'sources':{},'max_invariance_bit_error':0.}\nfor lang,a,b in m.protocol['work_pairs']:\n for direction,train_id,test_id in (('forward',a,b),('reverse',b,a)):\n  name=lang+'_'+direction; per={}\n  for part,source_id,n,seed in (('train',train_id,40000,40801),('eval',test_id,12000,40802)):\n   lines,meta=m.load_prefix(source_id,n);groups={};alphabet={}\n   for mode in m.MODES:\n    encoded=m.transform(lines,mode,seed);assert [m.decode_line(x,mode) for x in encoded]==lines\n    g='pair' if mode in m.PAIR_MODES else 'suffix' if mode in m.SUFFIX_MODES else 'base';lengths=[len(x) for x in encoded]\n    if g in groups:assert groups[g]==lengths\n    groups[g]=lengths\n    if g in ('pair','suffix'):\n     a=''.join(sorted(set(''.join(encoded))))\n     if g in alphabet:assert alphabet[g]==a\n     alphabet[g]=a\n   per[part]={'lines':len(lines),'roundtrip':True,'lengths_within_group_equal':True,'alphabet_within_group_equal':True,'alphabets':alphabet}\n  for a,b in (('identity','fixed_substitution'),('literal_addB','substitution_addB')):\n   x=amended['comparisons'][name]['modes'][a]['total_predictive_bits'];y=amended['comparisons'][name]['modes'][b]['total_predictive_bits'];out['max_invariance_bit_error']=max(out['max_invariance_bit_error'],max(abs(u-v) for u,v in zip(x,y)))\n  out['sources'][name]=per\nprint(json.dumps(out,indent=2))\n",
+  "verification_output": {
+    "amended_equal": true,
+    "preliminary_equal": true,
+    "amended_controls_equal": true,
+    "preliminary_controls_equal": true,
+    "sources": {
+      "german_forward": {
+        "train": {
+          "lines": 1203,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnoprstuvwxyz",
+            "suffix": " 9abcdefghijklmnoprstuvwxyz"
+          }
+        },
+        "eval": {
+          "lines": 531,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnoprstuvwxyz",
+            "suffix": " 9abcdefghijklmnoprstuvwxyz"
+          }
+        }
+      },
+      "german_reverse": {
+        "train": {
+          "lines": 1386,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnopqrstuvwxyz",
+            "suffix": " 9abcdefghijklmnopqrstuvwxyz"
+          }
+        },
+        "eval": {
+          "lines": 415,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnoprstuvwxyz",
+            "suffix": " 9abcdefghijklmnoprstuvwxyz"
+          }
+        }
+      },
+      "french_forward": {
+        "train": {
+          "lines": 994,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnopqrstuvxyz",
+            "suffix": " 9abcdefghijklmnopqrstuvxyz"
+          }
+        },
+        "eval": {
+          "lines": 529,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnopqrstuvxyz",
+            "suffix": " 9abcdefghijklmnopqrstuvxyz"
+          }
+        }
+      },
+      "french_reverse": {
+        "train": {
+          "lines": 1839,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnopqrstuvxyz",
+            "suffix": " 9abcdefghijklmnopqrstuvxyz"
+          }
+        },
+        "eval": {
+          "lines": 287,
+          "roundtrip": true,
+          "lengths_within_group_equal": true,
+          "alphabet_within_group_equal": true,
+          "alphabets": {
+            "pair": " Babcdefghijklmnopqrstuvxyz",
+            "suffix": " 9abcdefghijklmnopqrstuvxyz"
+          }
+        }
+      }
+    },
+    "max_invariance_bit_error": 0.0
+  },
+  "prior_artifact": "experiments/K-034-open-1/Pavlenko77/step.json",
+  "reproduce": "Extract reproduction.script, reproduction.preliminary_script, measurements.protocol and measurements.amendment from prior_artifact to the names used by the original script. Run each version and preserve results as amended_results.json and preliminary_results.json; place the supplied verification script beside them and pass the prior step JSON path. Use a voynich-swarm checkout with pinned raw files."
+}

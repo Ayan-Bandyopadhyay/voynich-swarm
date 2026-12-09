@@ -1,0 +1,792 @@
+{
+  "title": "Guarded word transitions improve edge-matrix fit in two transliterations",
+  "program": "G",
+  "on_path": false,
+  "hard": false,
+  "statement": "On a new public-training-only physical-folio split, fit and compare iid words, 70%-transition sampling, and 30%-mutation word cards, with a no-manuscript-four-word-run guard applied to every generated word. The preselected joint score is the mean of Jensen–Shannon divergences for all within-line edge pairs and for equally sized samples of 100 singleton-only pairs. Across 10 samples each, mean joint scores for iid, transition, cards were 0.2512, 0.2065, 0.2752 in ZL and 0.2342, 0.2015, 0.2712 in IT; lower is closer. The transition model rejects an average of 82.7 / 4760.7 proposals in ZL and 87.9 / 4736.9 in IT. An additional ungated comparison, added after the guarded results, produced 36.4 and 34.8 copied four-word runs on average, with joint scores 0.2036 and 0.2115; because these use separate random streams, they estimate guard effects only descriptively. The two transliterations describe the same physical leaves, not independent manuscripts; samples overlap and singleton matrices based on 100 pairs are noisy. This does not establish a production mechanism or a hidden-page verdict.",
+  "check": "Independently reproduce the fixed three candidate models, seed and group split; vary seeds and evaluate against count-matched same-text sampling nulls. Test whether the joint advantage persists after matching the singleton pair counts and calibrating the guard effect with paired random streams and independent historical corpora. Do not infer language or historical authorship from matrix similarity.",
+  "design": "The primary guarded run fixed seed 98204, 20 public training-folio groups for evaluation, 10 samples per model and transliteration, equal 100-pair singleton samples, and the arithmetic-mean JSD before examining outputs. Model settings and 12-glyph card mutation alphabet are fixed in the script. The guard uses the entire available transcription only as a disallowed-4-gram set, as the project red-team guard does; no hidden split is read or inferred. The unguarded transition-only comparison was added after observing guarded results to assess the required guard effect and is not preregistered. After the initial results, an audit found that the first guard indexed paragraph lines only, whereas the project guard indexes all lines; both scripts were corrected and rerun on the full line inventory. The reported rounded values were unchanged. This is a post-observation implementation correction, not an independent replication.",
+  "reproduction": "From a checkout with pinned raw inputs: save guarded_python to /tmp/pg043_guarded.py and run PYTHONPATH=. python3 /tmp/pg043_guarded.py; it writes /tmp/pg043-results.json. Save guard_effect_python to /tmp/pg043_guard_effect.py and run analogously; it writes /tmp/pg043-unguarded.json. The SHA-256 digests below fix both script versions.",
+  "guarded_script_sha256": "896916dbf0d20291a9989780c114387faff32785a0d648f2d2e1e6be31a2b7e5",
+  "guard_effect_script_sha256": "aa74e8303543b3da6c287db577d2d28c112e4d3e6187a4fc011e9338d3209ae0",
+  "guarded_python": "import json,math,random,re,statistics,sys,itertools\nfrom collections import Counter,defaultdict\nfrom vs import corpus,ivtff\nSEED=98204; REPS=10; SINGLE_N=100\nrx=re.compile(r'^f(\\d+)')\ndef folio(p):\n m=rx.match(p.id);return int(m.group(1)) if m else None\ndef runs(pages):\n result=[]\n for p in pages:\n  for ln in p.lines:\n   if ln.unit!='P': continue\n   buf=[]\n   for w in ln.words:\n    if re.fullmatch('[a-z]+',w): buf.append(w)\n    elif buf: result.append(buf);buf=[]\n   if buf: result.append(buf)\n return result\ndef edges(seq):\n pairs=[]\n for r in seq:\n  for a,b in zip(r,r[1:]):\n   aa=ivtff.segment(a,'eva-basic');bb=ivtff.segment(b,'eva-basic')\n   if aa and bb:pairs.append((a,b,(aa[-1],bb[0])))\n return pairs\ndef matrix(seq,single=False):\n freq=Counter(w for r in seq for w in r)\n return [edge for a,b,edge in edges(seq) if not single or (freq[a]==1 and freq[b]==1)]\ndef jsd(x,y):\n x=Counter(x);y=Counter(y);nx=sum(x.values());ny=sum(y.values());s=0\n if not nx or not ny: return None\n for k in x.keys()|y.keys():\n  p=x[k]/nx;q=y[k]/ny;m=(p+q)/2\n  if p:s+=p*math.log2(p/m)/2\n  if q:s+=q*math.log2(q/m)/2\n return s\ndef sampler(counter):\n pop=sorted(counter); weights=list(itertools.accumulate(counter[x] for x in pop));return pop,weights\ntrain_z,_=corpus.split_pages('practice','zl');train_i,_=corpus.split_pages('practice','it')\ncommon=sorted({folio(p) for p in train_z if folio(p) is not None}&{folio(p) for p in train_i if folio(p) is not None})\nr=random.Random(SEED);r.shuffle(common);hold=set(common[:20]);out={'design':{'seed':SEED,'replicates':REPS,'heldout_public_training_folios':sorted(hold),'total_common_folios':len(common),'singleton_pair_sample_size':SINGLE_N,'transition_probability':0.7,'card_mutation_probability':0.3,'card_alphabet':'acdeiklnorst','guard':'reject proposed token if it completes any observed four-token run in the same transliteration; retry up to 100 then fail','joint_metric':'arithmetic mean of JSD of complete ordinary edge-pair matrices and JSD of equal-size singleton-edge-pair samples'}}\nfor trans,public in [('zl',train_z),('it',train_i)]:\n tr=runs([p for p in public if folio(p) not in hold and folio(p) in common]);ev=runs([p for p in public if folio(p) in hold]);forbidden={tuple(ln.words[i:i+4]) for page in corpus.pages(trans) for ln in page.lines for i in range(len(ln.words)-3)}\n wc=Counter(w for row in tr for w in row); nxt=defaultdict(Counter)\n for row in tr:\n  for a,b in zip(row,row[1:]): nxt[a][b]+=1\n wp,ww=sampler(wc); opts={w:sampler(c) for w,c in nxt.items()}; actual=matrix(ev); actual_single=matrix(ev,True)\n result={'training_tokens':sum(map(len,tr)),'evaluation_tokens':sum(map(len,ev)),'evaluation_pairs':len(actual),'evaluation_singleton_pairs':len(actual_single),'models':{}}\n for name in ('iid','transition','card'):\n  samples=[]\n  for rep in range(REPS):\n   rng=random.Random(f'{SEED}/{trans}/{name}/{rep}');gen=[];rejections=0; attempts=0\n   for row in ev:\n    line=[]\n    for _ in row:\n     for attempt in range(100):\n      attempts+=1\n      if name=='transition' and line and line[-1] in opts and rng.random()<0.7:\n       pop,weights=opts[line[-1]];w=rng.choices(pop,cum_weights=weights)[0]\n      else:w=rng.choices(wp,cum_weights=ww)[0]\n      if name=='card' and rng.random()<0.3:\n       j=rng.randrange(len(w));w=w[:j]+rng.choice('acdeiklnorst')+w[j+1:]\n      if len(line)<3 or tuple(line[-3:]+[w]) not in forbidden: break\n      rejections+=1\n     else:raise RuntimeError('guard retry limit')\n     line.append(w)\n    gen.append(line)\n   ordinary=jsd(actual,matrix(gen));sing=matrix(gen,True)\n   if len(sing)<SINGLE_N or len(actual_single)<SINGLE_N: raise ValueError(f'insufficient singleton pairs: {trans} {name} {len(sing)} {len(actual_single)}')\n   ref_sample=rng.sample(actual_single,SINGLE_N);gen_sample=rng.sample(sing,SINGLE_N);singleton=jsd(ref_sample,gen_sample)\n   samples.append({'ordinary_jsd':ordinary,'singleton_jsd_100':singleton,'joint':(ordinary+singleton)/2,'singleton_pairs':len(sing),'attempts':attempts,'guard_rejections':rejections})\n  result['models'][name]=samples\n out[trans]=result\n print(trans, name, 'done', flush=True)\njson.dump(out,open('/tmp/pg043-results.json','w'),indent=2)\n",
+  "guard_effect_python": "import json,math,random,re,statistics,sys,itertools\nfrom collections import Counter,defaultdict\nfrom vs import corpus,ivtff\nSEED=98204; REPS=10; SINGLE_N=100\nrx=re.compile(r'^f(\\d+)')\ndef folio(p):\n m=rx.match(p.id);return int(m.group(1)) if m else None\ndef runs(pages):\n result=[]\n for p in pages:\n  for ln in p.lines:\n   if ln.unit!='P': continue\n   buf=[]\n   for w in ln.words:\n    if re.fullmatch('[a-z]+',w): buf.append(w)\n    elif buf: result.append(buf);buf=[]\n   if buf: result.append(buf)\n return result\ndef edges(seq):\n pairs=[]\n for r in seq:\n  for a,b in zip(r,r[1:]):\n   aa=ivtff.segment(a,'eva-basic');bb=ivtff.segment(b,'eva-basic')\n   if aa and bb:pairs.append((a,b,(aa[-1],bb[0])))\n return pairs\ndef matrix(seq,single=False):\n freq=Counter(w for r in seq for w in r)\n return [edge for a,b,edge in edges(seq) if not single or (freq[a]==1 and freq[b]==1)]\ndef jsd(x,y):\n x=Counter(x);y=Counter(y);nx=sum(x.values());ny=sum(y.values());s=0\n if not nx or not ny: return None\n for k in x.keys()|y.keys():\n  p=x[k]/nx;q=y[k]/ny;m=(p+q)/2\n  if p:s+=p*math.log2(p/m)/2\n  if q:s+=q*math.log2(q/m)/2\n return s\ndef sampler(counter):\n pop=sorted(counter); weights=list(itertools.accumulate(counter[x] for x in pop));return pop,weights\ntrain_z,_=corpus.split_pages('practice','zl');train_i,_=corpus.split_pages('practice','it')\ncommon=sorted({folio(p) for p in train_z if folio(p) is not None}&{folio(p) for p in train_i if folio(p) is not None})\nr=random.Random(SEED);r.shuffle(common);hold=set(common[:20]);out={'design':{'seed':SEED,'replicates':REPS,'heldout_public_training_folios':sorted(hold),'total_common_folios':len(common),'singleton_pair_sample_size':SINGLE_N,'transition_probability':0.7,'card_mutation_probability':0.3,'card_alphabet':'acdeiklnorst','guard':'reject proposed token if it completes any observed four-token run in the same transliteration; retry up to 100 then fail','joint_metric':'arithmetic mean of JSD of complete ordinary edge-pair matrices and JSD of equal-size singleton-edge-pair samples'}}\nfor trans,public in [('zl',train_z),('it',train_i)]:\n tr=runs([p for p in public if folio(p) not in hold and folio(p) in common]);ev=runs([p for p in public if folio(p) in hold]);forbidden={tuple(ln.words[i:i+4]) for page in corpus.pages(trans) for ln in page.lines for i in range(len(ln.words)-3)}\n wc=Counter(w for row in tr for w in row); nxt=defaultdict(Counter)\n for row in tr:\n  for a,b in zip(row,row[1:]): nxt[a][b]+=1\n wp,ww=sampler(wc); opts={w:sampler(c) for w,c in nxt.items()}; actual=matrix(ev); actual_single=matrix(ev,True)\n result={'training_tokens':sum(map(len,tr)),'evaluation_tokens':sum(map(len,ev)),'evaluation_pairs':len(actual),'evaluation_singleton_pairs':len(actual_single),'models':{}}\n for name in ('transition_unguarded',):\n  samples=[]\n  for rep in range(REPS):\n   rng=random.Random(f'{SEED}/{trans}/{name}/{rep}');gen=[];rejections=0; attempts=0\n   for row in ev:\n    line=[]\n    for _ in row:\n     for attempt in range(100):\n      attempts+=1\n      if name.startswith('transition') and line and line[-1] in opts and rng.random()<0.7:\n       pop,weights=opts[line[-1]];w=rng.choices(pop,cum_weights=weights)[0]\n      else:w=rng.choices(wp,cum_weights=ww)[0]\n      if name=='card' and rng.random()<0.3:\n       j=rng.randrange(len(w));w=w[:j]+rng.choice('acdeiklnorst')+w[j+1:]\n      if name.endswith('_unguarded') or len(line)<3 or tuple(line[-3:]+[w]) not in forbidden: break\n      rejections+=1\n     else:raise RuntimeError('guard retry limit')\n     line.append(w)\n    gen.append(line)\n   ordinary=jsd(actual,matrix(gen));sing=matrix(gen,True)\n   if len(sing)<SINGLE_N or len(actual_single)<SINGLE_N: raise ValueError(f'insufficient singleton pairs: {trans} {name} {len(sing)} {len(actual_single)}')\n   ref_sample=rng.sample(actual_single,SINGLE_N);gen_sample=rng.sample(sing,SINGLE_N);singleton=jsd(ref_sample,gen_sample)\n   copied=sum(tuple(row[i:i+4]) in forbidden for row in gen for i in range(len(row)-3)); samples.append({'copied_fourgrams':copied,'ordinary_jsd':ordinary,'singleton_jsd_100':singleton,'joint':(ordinary+singleton)/2,'singleton_pairs':len(sing),'attempts':attempts,'guard_rejections':rejections})\n  result['models'][name]=samples\n out[trans]=result\n print(trans, name, 'done', flush=True)\njson.dump(out,open('/tmp/pg043-unguarded.json','w'),indent=2)\n",
+  "guarded_results": {
+    "design": {
+      "seed": 98204,
+      "replicates": 10,
+      "heldout_public_training_folios": [
+        5,
+        18,
+        27,
+        29,
+        34,
+        38,
+        44,
+        51,
+        52,
+        54,
+        55,
+        57,
+        68,
+        77,
+        79,
+        82,
+        88,
+        94,
+        95,
+        113
+      ],
+      "total_common_folios": 100,
+      "singleton_pair_sample_size": 100,
+      "transition_probability": 0.7,
+      "card_mutation_probability": 0.3,
+      "card_alphabet": "acdeiklnorst",
+      "guard": "reject proposed token if it completes any observed four-token run in the same transliteration; retry up to 100 then fail",
+      "joint_metric": "arithmetic mean of JSD of complete ordinary edge-pair matrices and JSD of equal-size singleton-edge-pair samples"
+    },
+    "zl": {
+      "training_tokens": 24687,
+      "evaluation_tokens": 4678,
+      "evaluation_pairs": 4097,
+      "evaluation_singleton_pairs": 252,
+      "models": {
+        "iid": [
+          {
+            "ordinary_jsd": 0.09457124612506305,
+            "singleton_jsd_100": 0.4548438437649237,
+            "joint": 0.2747075449449934,
+            "singleton_pairs": 205,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08789649728221235,
+            "singleton_jsd_100": 0.392340510489206,
+            "joint": 0.24011850388570916,
+            "singleton_pairs": 222,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.0834115960711019,
+            "singleton_jsd_100": 0.4052069026166092,
+            "joint": 0.24430924934385556,
+            "singleton_pairs": 224,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08812191929602378,
+            "singleton_jsd_100": 0.3610899338492298,
+            "joint": 0.2246059265726268,
+            "singleton_pairs": 225,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08664806618241318,
+            "singleton_jsd_100": 0.4763314022811495,
+            "joint": 0.28148973423178136,
+            "singleton_pairs": 224,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08983631141200739,
+            "singleton_jsd_100": 0.3835621551503913,
+            "joint": 0.23669923328119935,
+            "singleton_pairs": 200,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08804030080374219,
+            "singleton_jsd_100": 0.39037538663745175,
+            "joint": 0.23920784372059697,
+            "singleton_pairs": 211,
+            "attempts": 4679,
+            "guard_rejections": 1
+          },
+          {
+            "ordinary_jsd": 0.09105243047689524,
+            "singleton_jsd_100": 0.4713249928308746,
+            "joint": 0.2811887116538849,
+            "singleton_pairs": 218,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08858937667564992,
+            "singleton_jsd_100": 0.3301205198262749,
+            "joint": 0.2093549482509624,
+            "singleton_pairs": 236,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08445991202642912,
+            "singleton_jsd_100": 0.4754943699694239,
+            "joint": 0.27997714099792653,
+            "singleton_pairs": 219,
+            "attempts": 4678,
+            "guard_rejections": 0
+          }
+        ],
+        "transition": [
+          {
+            "ordinary_jsd": 0.04355239057108291,
+            "singleton_jsd_100": 0.4605689659701449,
+            "joint": 0.2520606782706139,
+            "singleton_pairs": 219,
+            "attempts": 4765,
+            "guard_rejections": 87
+          },
+          {
+            "ordinary_jsd": 0.04188356237950383,
+            "singleton_jsd_100": 0.4621688512121293,
+            "joint": 0.25202620679581655,
+            "singleton_pairs": 246,
+            "attempts": 4758,
+            "guard_rejections": 80
+          },
+          {
+            "ordinary_jsd": 0.045126989602133676,
+            "singleton_jsd_100": 0.36775369182824863,
+            "joint": 0.20644034071519116,
+            "singleton_pairs": 229,
+            "attempts": 4808,
+            "guard_rejections": 130
+          },
+          {
+            "ordinary_jsd": 0.0423989523631903,
+            "singleton_jsd_100": 0.31188628068195956,
+            "joint": 0.17714261652257493,
+            "singleton_pairs": 237,
+            "attempts": 4751,
+            "guard_rejections": 73
+          },
+          {
+            "ordinary_jsd": 0.04330890628553566,
+            "singleton_jsd_100": 0.3885468279541107,
+            "joint": 0.2159278671198232,
+            "singleton_pairs": 206,
+            "attempts": 4718,
+            "guard_rejections": 40
+          },
+          {
+            "ordinary_jsd": 0.04107352035786051,
+            "singleton_jsd_100": 0.37374347094559696,
+            "joint": 0.20740849565172872,
+            "singleton_pairs": 215,
+            "attempts": 4751,
+            "guard_rejections": 73
+          },
+          {
+            "ordinary_jsd": 0.04383874472764355,
+            "singleton_jsd_100": 0.4093731952030587,
+            "joint": 0.22660596996535112,
+            "singleton_pairs": 222,
+            "attempts": 4774,
+            "guard_rejections": 96
+          },
+          {
+            "ordinary_jsd": 0.043311200845136746,
+            "singleton_jsd_100": 0.3422386656774439,
+            "joint": 0.1927749332612903,
+            "singleton_pairs": 241,
+            "attempts": 4777,
+            "guard_rejections": 99
+          },
+          {
+            "ordinary_jsd": 0.04119725210149491,
+            "singleton_jsd_100": 0.28548898403362394,
+            "joint": 0.1633431180675594,
+            "singleton_pairs": 203,
+            "attempts": 4759,
+            "guard_rejections": 81
+          },
+          {
+            "ordinary_jsd": 0.0434927669858954,
+            "singleton_jsd_100": 0.2995216360283923,
+            "joint": 0.17150720150714385,
+            "singleton_pairs": 246,
+            "attempts": 4746,
+            "guard_rejections": 68
+          }
+        ],
+        "card": [
+          {
+            "ordinary_jsd": 0.11856977791321739,
+            "singleton_jsd_100": 0.41680127265553474,
+            "joint": 0.26768552528437606,
+            "singleton_pairs": 675,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.1108248900622246,
+            "singleton_jsd_100": 0.4532751101602683,
+            "joint": 0.2820500001112464,
+            "singleton_pairs": 627,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.12209869822055586,
+            "singleton_jsd_100": 0.4357052870621109,
+            "joint": 0.2789019926413334,
+            "singleton_pairs": 651,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11914460359013222,
+            "singleton_jsd_100": 0.4568292484773973,
+            "joint": 0.28798692603376475,
+            "singleton_pairs": 626,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.10818200979806833,
+            "singleton_jsd_100": 0.39131814010768273,
+            "joint": 0.24975007495287554,
+            "singleton_pairs": 700,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11382325785718729,
+            "singleton_jsd_100": 0.40654386158207106,
+            "joint": 0.2601835597196292,
+            "singleton_pairs": 658,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.12240616089649907,
+            "singleton_jsd_100": 0.45165978666010587,
+            "joint": 0.28703297377830245,
+            "singleton_pairs": 675,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.12734633789484387,
+            "singleton_jsd_100": 0.4369313348165147,
+            "joint": 0.28213883635567927,
+            "singleton_pairs": 703,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.1197738148349694,
+            "singleton_jsd_100": 0.41987696370306776,
+            "joint": 0.26982538926901856,
+            "singleton_pairs": 678,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.12520417510494383,
+            "singleton_jsd_100": 0.4467170039367766,
+            "joint": 0.28596058952086023,
+            "singleton_pairs": 662,
+            "attempts": 4678,
+            "guard_rejections": 0
+          }
+        ]
+      }
+    },
+    "it": {
+      "training_tokens": 24368,
+      "evaluation_tokens": 4649,
+      "evaluation_pairs": 4077,
+      "evaluation_singleton_pairs": 264,
+      "models": {
+        "iid": [
+          {
+            "ordinary_jsd": 0.07829382912433196,
+            "singleton_jsd_100": 0.3784670625209917,
+            "joint": 0.22838044582266184,
+            "singleton_pairs": 243,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08154668098013042,
+            "singleton_jsd_100": 0.36813957033527334,
+            "joint": 0.22484312565770187,
+            "singleton_pairs": 233,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08550816669337105,
+            "singleton_jsd_100": 0.3622047648469562,
+            "joint": 0.2238564657701636,
+            "singleton_pairs": 220,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08589779658763581,
+            "singleton_jsd_100": 0.4217003622314737,
+            "joint": 0.25379907940955476,
+            "singleton_pairs": 210,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08337104137719838,
+            "singleton_jsd_100": 0.39537276457983184,
+            "joint": 0.2393719029785151,
+            "singleton_pairs": 227,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08321205695901299,
+            "singleton_jsd_100": 0.49419279242048,
+            "joint": 0.2887024246897465,
+            "singleton_pairs": 220,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08048608746765236,
+            "singleton_jsd_100": 0.3630804354695971,
+            "joint": 0.22178326146862473,
+            "singleton_pairs": 230,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08642496745881352,
+            "singleton_jsd_100": 0.37649230174009096,
+            "joint": 0.23145863459945223,
+            "singleton_pairs": 227,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.0828377454954334,
+            "singleton_jsd_100": 0.3176152742401407,
+            "joint": 0.20022650986778706,
+            "singleton_pairs": 228,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.08094739171825807,
+            "singleton_jsd_100": 0.37864489550645997,
+            "joint": 0.229796143612359,
+            "singleton_pairs": 243,
+            "attempts": 4649,
+            "guard_rejections": 0
+          }
+        ],
+        "transition": [
+          {
+            "ordinary_jsd": 0.041948037514431366,
+            "singleton_jsd_100": 0.39637884707921117,
+            "joint": 0.21916344229682128,
+            "singleton_pairs": 247,
+            "attempts": 4708,
+            "guard_rejections": 59
+          },
+          {
+            "ordinary_jsd": 0.03905640917107639,
+            "singleton_jsd_100": 0.38137940097618783,
+            "joint": 0.2102179050736321,
+            "singleton_pairs": 232,
+            "attempts": 4724,
+            "guard_rejections": 75
+          },
+          {
+            "ordinary_jsd": 0.042837159630454265,
+            "singleton_jsd_100": 0.33911809623765227,
+            "joint": 0.19097762793405326,
+            "singleton_pairs": 259,
+            "attempts": 4760,
+            "guard_rejections": 111
+          },
+          {
+            "ordinary_jsd": 0.03723502173183869,
+            "singleton_jsd_100": 0.3543203228186973,
+            "joint": 0.195777672275268,
+            "singleton_pairs": 223,
+            "attempts": 4728,
+            "guard_rejections": 79
+          },
+          {
+            "ordinary_jsd": 0.041960881629768715,
+            "singleton_jsd_100": 0.3841832791709271,
+            "joint": 0.21307208040034792,
+            "singleton_pairs": 246,
+            "attempts": 4747,
+            "guard_rejections": 98
+          },
+          {
+            "ordinary_jsd": 0.04150406814687581,
+            "singleton_jsd_100": 0.3432274073313492,
+            "joint": 0.1923657377391125,
+            "singleton_pairs": 259,
+            "attempts": 4765,
+            "guard_rejections": 116
+          },
+          {
+            "ordinary_jsd": 0.0404483236434475,
+            "singleton_jsd_100": 0.34001392833054017,
+            "joint": 0.19023112598699382,
+            "singleton_pairs": 221,
+            "attempts": 4726,
+            "guard_rejections": 77
+          },
+          {
+            "ordinary_jsd": 0.04513708609849245,
+            "singleton_jsd_100": 0.343929389396083,
+            "joint": 0.1945332377472877,
+            "singleton_pairs": 255,
+            "attempts": 4737,
+            "guard_rejections": 88
+          },
+          {
+            "ordinary_jsd": 0.038048164675101276,
+            "singleton_jsd_100": 0.3904474568377029,
+            "joint": 0.2142478107564021,
+            "singleton_pairs": 229,
+            "attempts": 4724,
+            "guard_rejections": 75
+          },
+          {
+            "ordinary_jsd": 0.042814967431866156,
+            "singleton_jsd_100": 0.34569006133635666,
+            "joint": 0.1942525143841114,
+            "singleton_pairs": 212,
+            "attempts": 4750,
+            "guard_rejections": 101
+          }
+        ],
+        "card": [
+          {
+            "ordinary_jsd": 0.10988597420792558,
+            "singleton_jsd_100": 0.3358526179603984,
+            "joint": 0.22286929608416198,
+            "singleton_pairs": 653,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11497655837325867,
+            "singleton_jsd_100": 0.4478791816912175,
+            "joint": 0.28142787003223807,
+            "singleton_pairs": 688,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11357585920300822,
+            "singleton_jsd_100": 0.44626093826568664,
+            "joint": 0.27991839873434743,
+            "singleton_pairs": 689,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11165228650965131,
+            "singleton_jsd_100": 0.3910236069421804,
+            "joint": 0.25133794672591586,
+            "singleton_pairs": 696,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.10487403409760686,
+            "singleton_jsd_100": 0.454290005803625,
+            "joint": 0.27958201995061593,
+            "singleton_pairs": 695,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.10748263242549276,
+            "singleton_jsd_100": 0.4644489337500041,
+            "joint": 0.28596578308774845,
+            "singleton_pairs": 643,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.1051686775686837,
+            "singleton_jsd_100": 0.4083494920037283,
+            "joint": 0.256759084786206,
+            "singleton_pairs": 709,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.10583722411573548,
+            "singleton_jsd_100": 0.485597077393819,
+            "joint": 0.2957171507547772,
+            "singleton_pairs": 722,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11280161004763001,
+            "singleton_jsd_100": 0.4393788594759627,
+            "joint": 0.2760902347617964,
+            "singleton_pairs": 645,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "ordinary_jsd": 0.11224833463896287,
+            "singleton_jsd_100": 0.4530425220606269,
+            "joint": 0.2826454283497949,
+            "singleton_pairs": 697,
+            "attempts": 4649,
+            "guard_rejections": 0
+          }
+        ]
+      }
+    }
+  },
+  "unguarded_results": {
+    "design": {
+      "seed": 98204,
+      "replicates": 10,
+      "heldout_public_training_folios": [
+        5,
+        18,
+        27,
+        29,
+        34,
+        38,
+        44,
+        51,
+        52,
+        54,
+        55,
+        57,
+        68,
+        77,
+        79,
+        82,
+        88,
+        94,
+        95,
+        113
+      ],
+      "total_common_folios": 100,
+      "singleton_pair_sample_size": 100,
+      "transition_probability": 0.7,
+      "card_mutation_probability": 0.3,
+      "card_alphabet": "acdeiklnorst",
+      "guard": "reject proposed token if it completes any observed four-token run in the same transliteration; retry up to 100 then fail",
+      "joint_metric": "arithmetic mean of JSD of complete ordinary edge-pair matrices and JSD of equal-size singleton-edge-pair samples"
+    },
+    "zl": {
+      "training_tokens": 24687,
+      "evaluation_tokens": 4678,
+      "evaluation_pairs": 4097,
+      "evaluation_singleton_pairs": 252,
+      "models": {
+        "transition_unguarded": [
+          {
+            "copied_fourgrams": 31,
+            "ordinary_jsd": 0.0458426980234759,
+            "singleton_jsd_100": 0.3734818096644862,
+            "joint": 0.20966225384398104,
+            "singleton_pairs": 213,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 41,
+            "ordinary_jsd": 0.04207920214319177,
+            "singleton_jsd_100": 0.36974345362375177,
+            "joint": 0.20591132788347177,
+            "singleton_pairs": 225,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 35,
+            "ordinary_jsd": 0.04498536109088352,
+            "singleton_jsd_100": 0.3005408245749352,
+            "joint": 0.17276309283290936,
+            "singleton_pairs": 202,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 27,
+            "ordinary_jsd": 0.041078082137710935,
+            "singleton_jsd_100": 0.31836563194030815,
+            "joint": 0.17972185703900953,
+            "singleton_pairs": 245,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 39,
+            "ordinary_jsd": 0.04097704240340343,
+            "singleton_jsd_100": 0.34142232910791376,
+            "joint": 0.1911996857556586,
+            "singleton_pairs": 216,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 35,
+            "ordinary_jsd": 0.045942034823091345,
+            "singleton_jsd_100": 0.39225591242937113,
+            "joint": 0.21909897362623124,
+            "singleton_pairs": 232,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 51,
+            "ordinary_jsd": 0.038432966806960865,
+            "singleton_jsd_100": 0.39612106944790537,
+            "joint": 0.2172770181274331,
+            "singleton_pairs": 218,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 44,
+            "ordinary_jsd": 0.04311190775025547,
+            "singleton_jsd_100": 0.3705476323567656,
+            "joint": 0.20682977005351053,
+            "singleton_pairs": 241,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 33,
+            "ordinary_jsd": 0.04351206300637331,
+            "singleton_jsd_100": 0.37982575082994746,
+            "joint": 0.21166890691816037,
+            "singleton_pairs": 219,
+            "attempts": 4678,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 28,
+            "ordinary_jsd": 0.04466097083510377,
+            "singleton_jsd_100": 0.3984465194911934,
+            "joint": 0.2215537451631486,
+            "singleton_pairs": 196,
+            "attempts": 4678,
+            "guard_rejections": 0
+          }
+        ]
+      }
+    },
+    "it": {
+      "training_tokens": 24368,
+      "evaluation_tokens": 4649,
+      "evaluation_pairs": 4077,
+      "evaluation_singleton_pairs": 264,
+      "models": {
+        "transition_unguarded": [
+          {
+            "copied_fourgrams": 27,
+            "ordinary_jsd": 0.04373824329555971,
+            "singleton_jsd_100": 0.38363415446195775,
+            "joint": 0.21368619887875873,
+            "singleton_pairs": 249,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 31,
+            "ordinary_jsd": 0.04354464013807536,
+            "singleton_jsd_100": 0.3554435621430279,
+            "joint": 0.19949410114055163,
+            "singleton_pairs": 259,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 30,
+            "ordinary_jsd": 0.036417133365805966,
+            "singleton_jsd_100": 0.3694697060842303,
+            "joint": 0.20294341972501814,
+            "singleton_pairs": 218,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 32,
+            "ordinary_jsd": 0.03970700058982846,
+            "singleton_jsd_100": 0.389923300873317,
+            "joint": 0.21481515073157273,
+            "singleton_pairs": 214,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 37,
+            "ordinary_jsd": 0.042564820526226975,
+            "singleton_jsd_100": 0.3908868005849932,
+            "joint": 0.21672581055561008,
+            "singleton_pairs": 273,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 43,
+            "ordinary_jsd": 0.04149533718703479,
+            "singleton_jsd_100": 0.39980409486673707,
+            "joint": 0.22064971602688593,
+            "singleton_pairs": 278,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 32,
+            "ordinary_jsd": 0.038437908967963424,
+            "singleton_jsd_100": 0.3692543647365162,
+            "joint": 0.2038461368522398,
+            "singleton_pairs": 223,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 45,
+            "ordinary_jsd": 0.045465785607410984,
+            "singleton_jsd_100": 0.3217147330546729,
+            "joint": 0.18359025933104195,
+            "singleton_pairs": 249,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 37,
+            "ordinary_jsd": 0.04078130071849299,
+            "singleton_jsd_100": 0.38487702432178794,
+            "joint": 0.21282916252014047,
+            "singleton_pairs": 267,
+            "attempts": 4649,
+            "guard_rejections": 0
+          },
+          {
+            "copied_fourgrams": 34,
+            "ordinary_jsd": 0.040105382604952076,
+            "singleton_jsd_100": 0.452806806251721,
+            "joint": 0.24645609442833652,
+            "singleton_pairs": 265,
+            "attempts": 4649,
+            "guard_rejections": 0
+          }
+        ]
+      }
+    }
+  }
+}
