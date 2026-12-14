@@ -39,5 +39,15 @@ gh pr edit "$PR" --add-label scored >/dev/null
 if grep -q '"verdict": "REFUSED"' verdict.txt; then gh pr close "$PR" --comment "Refused before scoring. Fix it and open a new PR."; exit 0; fi
 git add registry ledger pins results
 git commit -q -m "record: scored #$PR" || true
-for t in 1 2 3 4 5; do git pull -q --rebase origin main && git push -q origin HEAD:main && break; sleep 7; done
+pushed=0
+for t in 1 2 3 4 5; do
+  if git pull --rebase origin main && git push origin HEAD:main; then pushed=1; break; fi
+  echo "record push attempt $t failed; retrying"
+  sleep 7
+done
+if [ "$pushed" != 1 ]; then
+  gh pr comment "$PR" --body "FAULT: the verdict was computed but its record commit could not be pushed to main, so this PR is left unmerged and nothing goes on the record. This is our record pipeline failing, not the submission; it will be retried. See issue #1740." || true
+  echo "REFUSING TO MERGE: record commit did not reach main" >&2
+  exit 1
+fi
 gh pr merge "$PR" --squash --delete-branch || true
